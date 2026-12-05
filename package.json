@@ -1,0 +1,12 @@
+{
+  "name": "hsr-config-viewer",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "data": "node --expose-gc tools/build-data.mjs",
+    "build": "node --expose-gc tools/build-site.mjs",
+    "preview": "node tools/serve.mjs --dist"
+  }
+}

@@ -1,0 +1,30 @@
+import {S} from '../core/state.js';
+import {h, $} from './dom.js';
+import {imgEl} from './images.js';
+import {GROUPS} from './sidebar.js';
+import {SECTIONS} from './stages.js';
+import {openEntity} from './text.js';
+import {render} from './app.js';
+import {getBoot} from '../core/remote.js';
+
+/* what the Viewer holds, one card per type */
+function homePage(){
+  const b=getBoot();
+  const card=g=>{
+    const all=S.ents.filter(e=>e.group===g&&!e.hidden);if(!all.length)return null;
+    const some=all.filter(e=>e.score&&e.sub!=='Trial').slice(-6).reverse();
+    return h('section',{class:'card'},h('h3',null,g),h('div',{class:'mute small'},all.length+' entries'),
+      h('div',null,some.map(e=>h('button',{class:'item',onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))),
+      /* the same switch as the sidebar's own "Show all" / "Show fewer"; opening shows only this group, so the others are collapsed
+         and back to their short lists */
+      S.expanded[g]?h('button',{class:'link small',onclick:()=>{S.expanded[g]=false;render()}},'Show fewer in the sidebar')
+        :h('button',{class:'link small',onclick:()=>{S.expanded={[g]:true};S.closed={};for(const x of GROUPS)if(x!==g)S.closed[x]=true;render();$('list').parentElement.scrollTop=0}},'Show all in the sidebar'));
+  };
+  return h('div',null,h('h2',null,'Honkai: Star Rail config data'),
+    h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, with skill IDs and ability definitions), or start from a type. Data loads as you open pages.'),
+    h('div',{class:'cards'},GROUPS.map(card),h('section',{class:'card'},h('h3',null,'Stages'),h('div',{class:'mute small'},'Echo of War and endgame'),
+      SECTIONS.map(x=>h('button',{class:'item',onclick:()=>{S.mode='stages';S.stageNav.section=x.key;render()}},x.name)))),
+    h('p',{class:'mute small'},b.defCount.toLocaleString('en-US')+' definitions from '+b.fileCount.toLocaleString('en-US')+' files · data built '+b.built.slice(0,16).replace('T',' ')+' UTC'),
+    b.skipped.length||b.failed.length?h('details',{class:'skipped small'},h('summary',null,'Source files not used ('+(b.skipped.length+b.failed.length)+')'),h('ul',null,[...b.failed,...b.skipped].map(x=>h('li',{class:'mono'},x)))):null);
+}
+export {homePage};

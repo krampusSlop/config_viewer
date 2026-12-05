@@ -1,0 +1,72 @@
+import {stableHash, stem, isObj} from './decode.js';
+import {S} from './state.js';
+import {classify} from './classify.js';
+import {exRank, buildEntities} from './entities.js';
+
+function addParsed(path,d){
+  const kind=classify(path,d);
+  if(kind==='other'||kind==='layout')return kind;
+  S.files.set(path,{kind,d});return kind;
+}
+
+function rebuild(){
+  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();
+  /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
+  const strings=new Set(['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread']);
+  /* with hashes.json loaded, hashing every string in the files would only waste time */
+  const guess=![...S.files.values()].some(f=>f.kind==='hashes');
+  const gather=o=>{if(!guess)return;if(Array.isArray(o))o.forEach(gather);else if(isObj(o))for(const k in o){strings.add(k);gather(o[k])}else if(typeof o==='string'&&o.length<=120)strings.add(o)};
+  const resolved=new Map();
+  const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
+  for(const [path,{kind,d}] of S.files){
+    if(kind==='textmap'){S.textmap=Object.assign(S.textmap||{},d);continue}
+    if(kind==='hashes'){for(const [k,v] of Object.entries(d))resolved.set(Number(k),[...(resolved.get(Number(k))||[]),...v]);continue}
+    if(kind==='config'){S.configs.set(stem(path),{path,d});gather(d);continue}
+    if(kind==='enums'){for(const [n,e] of Object.entries(d.ConfigList))S.enums.set(n,new Map(Object.entries(e.Values||{}).map(([k,v])=>[v,k])));continue}
+    if(kind==='pool'){gather(d);for(const p of d.PoolList){if(!isObj(p)||!p.UniqueName)continue;addDef('pool',p.UniqueName,p,path);S.pools.push({name:p.UniqueName,pool:p,file:path})}continue}
+    if(kind==='ability'){
+      S.abilityFiles.push(path);gather(d);
+      const mods=(m,parent)=>{if(isObj(m))for(const [n,b] of Object.entries(m))addDef('modifier',n,b,path,parent)};
+      for(const a of d.AbilityList||[]){addDef('ability',a.Name,a,path);mods(a.Modifiers,a.Name)}
+      mods(d.GlobalModifiers,null);
+      mods(d.ModifierMap,null);if(d.ModifierMap)S.sharedFiles.add(path);
+      for(const t of Array.isArray(d.GlobalTemplates)?d.GlobalTemplates:[])addDef('template',t.Name,t,path);
+      continue;
+    }
+    (S.tables[kind]=S.tables[kind]||[]).push(...d.map(r=>Object.assign({},r,{__file:path})));
+  }
+  /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
+     the current file of the same name has it; anything only the old copy has is kept */
+  S.oldFiles=new Set(S.abilityFiles.filter(f=>{const a=S.files.get(f).d.AbilityList||[];return a.some(x=>(x.DynamicValues||{}).Values)&&!a.some(x=>(x.DynamicValues||{}).Floats)}));
+  for(const [name,list] of S.defs){
+    const kept=list.filter(d=>!S.oldFiles.has(d.file)||!list.some(c=>c.kind===d.kind&&!S.oldFiles.has(c.file)&&stem(c.file)===stem(d.file)));
+    kept.sort((a,b)=>S.oldFiles.has(a.file)-S.oldFiles.has(b.file));
+    S.defs.set(name,kept);
+  }
+  const defined=new Set([...S.defs.values()].flat().map(d=>d.file));
+  S.abilityFiles=S.abilityFiles.filter(f=>!S.oldFiles.has(f)||defined.has(f));
+  for(const s of strings)S.names.set(stableHash(s),s);
+  /* every candidate is kept when a hash has more than one match */
+  for(const [k,v] of resolved)S.names.set(k,[...new Set([S.names.get(k),...v].filter(Boolean))].join(' or '));
+  if(S.tables.avatarExRank)S.tables.avatarExRank=S.tables.avatarExRank.map(exRank).filter(Boolean);
+  /* backlinks: any string in a definition that equals another definition's name. Also the modifiers AddModifier makes
+     from a template (ReferenceModifierName): such a name needs no definition of its own, it is the template's copy */
+  for(const list of S.defs.values())for(const def of list){
+    const walk=(o,key)=>{
+      if(Array.isArray(o))o.forEach(x=>walk(x,key));
+      else if(isObj(o)){
+        const made=typeof o.ReferenceModifierName==='string'&&(isObj(o.ModifierName)?o.ModifierName.Value:o.ModifierName);
+        if(typeof made==='string'){if(!S.instances.has(made))S.instances.set(made,new Set());S.instances.get(made).add(o.ReferenceModifierName)}
+        for(const k in o){if(def.kind==='ability'&&k==='Modifiers'&&o===def.body)continue;if(k==='Name'&&o===def.body)continue;walk(o[k],k)}
+      }
+      else if(typeof o==='string'&&S.defs.has(o)){if(!S.back.has(o))S.back.set(o,new Map());S.back.get(o).set(def.id,def)}
+    };
+    walk(def.body);
+  }
+  const all=[...S.defs.values()].flat(),abilities=all.filter(d=>d.kind==='ability');
+  const byFile=list=>{const m=new Map();for(const d of list){if(!m.has(d.file))m.set(d.file,[]);m.get(d.file).push(d)}return m};
+  S.index={all,abilities,abilitiesIn:byFile(abilities),defsIn:byFile(all),order:new Map(all.map((d,i)=>[d,i]))};
+  buildEntities();
+}
+
+export {addParsed, rebuild};

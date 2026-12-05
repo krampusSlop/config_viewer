@@ -1,0 +1,347 @@
+/* Turns the raw game data into small files the site loads on demand.
+   It runs the site's own model code (web/js/core) over the whole data set, so the site and the build cannot disagree.
+   Source files are only read. Output: .data/current.json and .data/<build id>/… */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {ROOT,config,walk,needData} from './config.mjs';
+
+const FORMAT=1,STAGE_SHARD=400;
+const JSON_FILE=n=>/\.json$/i.test(n)&&!/\.layout\.json$/i.test(n);
+const IMAGE=/\.(png|webp|jpe?g)$/i;
+
+/* changes when a source file, the model code or this script changes */
+export function fingerprint(){
+  needData();
+  const hash=crypto.createHash('sha1').update('format '+FORMAT+config.language+'|'+(config.languages||[]).join(','));
+  for(const f of walk(config.dataDir,JSON_FILE)){const s=fs.statSync(path.join(config.dataDir,f));hash.update(f+s.size+':'+s.mtimeMs)}
+  for(const f of walk(path.join(ROOT,'web/js/core'),()=>true))hash.update(fs.readFileSync(path.join(ROOT,'web/js/core',f)));
+  hash.update(fs.readFileSync(path.join(ROOT,'tools/build-data.mjs')));
+  return hash.digest('hex').slice(0,12);
+}
+export const current=()=>{try{return JSON.parse(fs.readFileSync(path.join(config.outDir,'current.json'),'utf8'))}catch{return null}};
+
+/* One build at a time, across processes. Two builds at once (two dev servers, or `npm run data` beside `npm run dev`)
+   once shared a temporary folder: one cleared it while the other was writing, and the folder was published with 8
+   tables missing. The lock file holds the builder's process ID; a lock whose process is gone, or that is older than
+   LOCK_STALE, is taken over. Returns the function that releases it. */
+const LOCK=path.join(config.outDir,'build.lock'),LOCK_STALE=5*60e3;
+const alive=pid=>{try{process.kill(pid,0);return true}catch(e){return e.code==='EPERM'}};
+export async function lock(log=console.log){
+  fs.mkdirSync(config.outDir,{recursive:true});
+  for(let told=false;;){
+    try{fs.writeFileSync(LOCK,String(process.pid),{flag:'wx'});break}catch(e){if(e.code!=='EEXIST')throw e}
+    let pid,age;
+    try{pid=Number(fs.readFileSync(LOCK,'utf8'))||0;age=Date.now()-fs.statSync(LOCK).mtimeMs}catch{continue}
+    /* an empty lock file is one being written at this moment */
+    if(pid&&!alive(pid)||age>LOCK_STALE){fs.rmSync(LOCK,{force:true});continue}
+    if(!told){log('waiting for another data build to finish'+(pid?' (process '+pid+')':''));told=true}
+    await new Promise(r=>setTimeout(r,200));
+  }
+  const release=()=>{try{if(fs.readFileSync(LOCK,'utf8')===String(process.pid))fs.rmSync(LOCK)}catch{}};
+  process.once('exit',release);
+  return release;
+}
+
+/* builds unless the data is up to date; a build that waited for another one usually finds it is */
+export async function buildData(log=console.log,{force=false}={}){
+  const release=await lock(log);
+  try{
+    const id=fingerprint(),cur=current();
+    if(!force&&cur&&cur.build===id&&fs.existsSync(path.join(config.outDir,id,'boot.json'))){log('data is up to date ('+id+')');return id}
+    /* this process's own folder, so no other build can write into it or clear it */
+    const tmp=path.join(config.outDir,id+'.'+process.pid+'.tmp');
+    try{return await build(id,tmp,log)}catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e}
+  }finally{release()}
+}
+
+async function build(id,tmp,log){
+  const t0=Date.now();
+  const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
+  const {reset}=await imp('state.js');
+  const {parseGame,stem,xxh64}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
+  const {novaView,isNovaName,skillRows,hasNova,linkedEntities}=await imp('queries.js'),{hpChanges,sharedHP,monsterEventInfo,eventCreators}=await imp('scans.js');
+  const {gameName,buildEntities}=await imp('entities.js');
+  reset();
+  const state=(await imp('state.js')).S,skipped=[],failed=[];
+  /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
+     default language (settings.ini) is read with everything else; the others are read one at a time at the end, so
+     only one large TextMap is in memory at once. */
+  const LANG_FILE=/^TextMap(?:Main)?([A-Za-z]+?)(?:_\d+)?$/,langOf=f=>{const m=LANG_FILE.exec(stem(f));return m?m[1].toLowerCase():null};
+  const textFiles=new Map();
+  let sources=0;
+  const read=f=>{
+    try{const k=addParsed(f,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')));if(k==='other')skipped.push(f);else sources++}
+    catch(e){failed.push(f+': '+e.message)}
+  };
+  for(const f of walk(config.dataDir,JSON_FILE)){
+    const l=langOf(f);
+    /* a language left out by the languages setting is not read at all */
+    if(l&&config.languages&&l!==config.language&&!config.languages.includes(l))continue;
+    if(l){if(!textFiles.has(l))textFiles.set(l,[]);textFiles.get(l).push(f);if(l!==config.language)continue}
+    read(f);
+  }
+  /* without the default language's TextMap, the first language found becomes the default */
+  let lang=config.language;
+  if(!textFiles.has(lang)&&textFiles.size){lang=[...textFiles.keys()].sort()[0];log(`warning: no TextMap for language "${config.language}"; using "${lang}"`);textFiles.get(lang).forEach(read)}
+  const languages=textFiles.size?[lang,...[...textFiles.keys()].filter(l=>l!==lang).sort()]:[lang];
+  log(`read ${sources} files (${skipped.length} unsupported, ${failed.length} failed); languages: ${languages.join(', ')}`);
+  rebuild();
+  if(!state.textmap)log('warning: no TextMap found, text will appear as hashes');
+
+  const textmap=state.textmap||{};
+  fs.rmSync(tmp,{recursive:true,force:true});
+  let bytes=0,count=0;
+  const write=(name,value)=>{const p=path.join(tmp,name+'.json');fs.mkdirSync(path.dirname(p),{recursive:true});const s=JSON.stringify(value);bytes+=s.length;count++;fs.writeFileSync(p,s)};
+
+  /* text: each chunk gets the strings its values refer to, by hash or by text key. Every chunk's keys are kept, so
+     the other languages need only their lookups. */
+  const keyHash=new Map(),chunks=[];
+  const textKeys=value=>{
+    const out=new Map();
+    const visit=o=>{
+      if(Array.isArray(o))return o.forEach(visit);
+      if(o&&typeof o==='object'){if('Hash' in o)out.set(String(o.Hash),String(o.Hash));for(const k in o)if(k!=='__file'&&k!=='__raw')visit(o[k]);return}
+      if(typeof o==='number'&&Number.isInteger(o))return;
+      /* text keys look like AvatarRankName_150401 */
+      if(typeof o==='string'&&o.length<=100&&/^[A-Za-z][\w-]*$/.test(o)){
+        if(!keyHash.has(o))keyHash.set(o,String(xxh64(o)));
+        out.set(o,keyHash.get(o));
+      }
+    };
+    visit(value);return [...out];
+  };
+  const pick=(keys,map)=>{const out={};for(const [k,h] of keys)if(Object.hasOwn(map,h))out[k]=map[h];return out};
+  /* text/<language>/<name>: written now for the default language, at the end for the others */
+  const writeText=(name,value)=>{const keys=textKeys(value).filter(([,h])=>languages.length>1||Object.hasOwn(textmap,h));chunks.push({name,keys});write(`text/${lang}/${name}`,pick(keys,textmap))};
+  const images=new Set();
+  const gatherImages=o=>{if(Array.isArray(o))o.forEach(gatherImages);else if(o&&typeof o==='object')for(const k in o)gatherImages(o[k]);else if(typeof o==='string'&&IMAGE.test(o))images.add(o.toLowerCase())};
+  /* rows keep their source file; consecutive rows of one file are stored together */
+  const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
+
+  const counts={},rowAt=new Map();
+  for(const [kind,list] of Object.entries(state.tables)){
+    counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));gatherImages(list);
+    if(kind==='stage'){
+      /* by far the largest table, and only ever read by stage ID */
+      const first=new Map();for(const r of list)if(!first.has(r.StageID))first.set(r.StageID,r);
+      const ids=[...first.keys()].sort((a,b)=>a-b),shards=[];
+      for(let i=0;i<ids.length;i+=STAGE_SHARD){const part=ids.slice(i,i+STAGE_SHARD).map(x=>first.get(x)),n=shards.length;shards.push(part[0].StageID);write('stage/'+n,pack(part));writeText('stage/'+n,part)}
+      write('stage/index',{ids,shards});continue;
+    }
+    write('table/'+kind,pack(list));writeText('table/'+kind,list);
+  }
+
+  /* definitions: names and places in one index, bodies per source file */
+  const all=state.index.all,defNo=new Map(all.map((d,i)=>[d,i])),files=[...new Set(all.map(d=>d.file))],fileNo=new Map(files.map((f,i)=>[f,i]));
+  const byId=new Map(all.map((d,i)=>[d.id,i])),perFile=files.map(()=>[]);
+  all.forEach((d,i)=>perFile[fileNo.get(d.file)].push(i));
+  const KINDS=['ability','modifier','template','pool'];
+  const parents=[...new Set(all.map(d=>d.parent).filter(Boolean))],parentNo=new Map(parents.map((p,i)=>[p,i]));
+  const back=name=>[...(state.back.get(name)||new Map()).keys()].map(x=>byId.get(x)).filter(x=>x!==undefined);
+  /* several definitions can share one id (the same name twice in a file), so an index is not enough to merge them */
+  const poolBack={};for(const p of state.pools)poolBack[p.name]=back(p.name);
+  write('defs',{files,parents,old:[...state.oldFiles].map(f=>fileNo.get(f)).filter(x=>x!==undefined),shared:[...state.sharedFiles].map(f=>fileNo.get(f)).filter(x=>x!==undefined),
+    abilityFiles:state.abilityFiles.map(f=>fileNo.has(f)?fileNo.get(f):f),pools:state.pools.map(p=>({name:p.name,file:p.file,def:all.findIndex(d=>d.body===p.pool)})),poolBack,
+    lc:[...state.lc].map(([k,v])=>[k,[...v]]),relics:[...state.relics].map(([k,v])=>[k,[...v]]),instances:[...state.instances].map(([k,v])=>[k,[...v].sort()]),
+    name:all.map(d=>d.name),kind:all.map(d=>KINDS.indexOf(d.kind)).join(''),file:all.map(d=>fileNo.get(d.file)),parent:all.map(d=>d.parent?parentNo.get(d.parent):-1)});
+
+  /* for a plain ability file: the character or servant whose config lists the ability (first match, as in skillOf) */
+  const owners=new Map();
+  for(const e of state.ents)if(e.group==='Characters'||e.group==='Servants')for(const nova of [false,true]){
+    const x=nova?novaView(e):e,cfg=x.config&&state.configs.get(x.config);if(!cfg)continue;
+    for(const s of cfg.d.SkillAbilityList||[])for(const n of s.AbilityList||[])if(isNovaName(n)===nova&&!owners.has(n))owners.set(n,[e.key,nova?1:0]);
+  }
+  perFile.forEach((list,n)=>{
+    const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={};
+    for(const name of names){const b=back(name);if(b.length)links[name]=b}
+    for(const name of new Set(list.flatMap(i=>[all[i].name,all[i].parent])))if(owners.has(name))own[name]=owners.get(name);
+    write('def/'+n,{bodies,back:links,owners:own});writeText('def/'+n,bodies);
+  });
+
+  const configs=[...state.configs];
+  configs.forEach(([,c],n)=>write('config/'+n,c.d));
+  write('names',Object.fromEntries(state.names));
+  write('enums',[...state.enums].map(([n,m])=>[n,[...m]]));
+
+  /* whole-data scans: one monster would need dozens of files, "created by" all of them */
+  const drop=m=>[...m].filter(([,v])=>v.length);
+  const monsters=state.ents.filter(e=>e.group==='Monsters');
+  for(const e of monsters){hpChanges(e);sharedHP(e);monsterEventInfo(e)}
+  eventCreators(0);const ec=state.idx.get('eventCreators');
+  write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),monsterEvents:drop(state.idx.get('monsterEvents')),
+    eventDefs:[...ec.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),eventMonsters:[...ec.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])])});
+
+  /* entities: what the sidebar needs, plus where the rest of each one lives */
+  const at=r=>rowAt.get(r),icon=e=>{const r=e.row||{},t=e.template;return (e.group==='Monsters'?t&&(t.RoundIconPath||t.IconPath):r.AvatarSideIconPath||r.DefaultAvatarHeadIconPath||r.HeadIcon||r.ThumbnailPath||r.SetIconPath)||undefined};
+  /* skills, for search: ID, name, trigger, table, and the entries whose pages show the skill (a character's page also
+     shows its memosprites' skills, so the character counts too). A monster counts for the skills of all its variants. */
+  const SKILL_KIND={Characters:'avatarSkill',Servants:'servantSkill','Battle Events':'beSkill','Light Cones':'equipSkill','Skill pools':'commonSkill'};
+  const skillOwners=new Map(),skillIds=state.ents.map(()=>new Set());
+  state.ents.forEach((e,i)=>{
+    const add=(kind,id)=>{const k=kind+'|'+id;if(!skillOwners.has(k))skillOwners.set(k,new Set());skillOwners.get(k).add(i);skillIds[i].add(id)};
+    if(e.group==='Monsters'){for(const v of e.variants)for(const id of v.SkillList||[])add('monsterSkill',id);return}
+    const kind=SKILL_KIND[e.group];if(!kind)return;
+    for(const v of e.group==='Characters'&&hasNova(e)?[e,novaView(e)]:[e])for(const r of skillRows(v))add(kind,r.SkillID);
+    if(e.group==='Characters')for(const x of linkedEntities(e))if(SKILL_KIND[x.en.group])for(const r of skillRows(x.en))add(SKILL_KIND[x.en.group],r.SkillID);
+  });
+  const skillFiles=[],skillFileNo=new Map(),skills=[],skillSource=[];
+  for(const kind of [...Object.values(SKILL_KIND),'monsterSkill']){
+    const seen=new Set();
+    for(const r of state.tables[kind]||[]){
+      if(seen.has(r.SkillID))continue;seen.add(r.SkillID);
+      const f=stem(r.__file||'');if(!skillFileNo.has(f)){skillFileNo.set(f,skillFiles.length);skillFiles.push(f)}
+      skills.push([r.SkillID,skillFileNo.get(f),r.SkillTriggerKey||'',gameName(r.SkillName)||'',[...(skillOwners.get(kind+'|'+r.SkillID)||[])]]);skillSource.push(r);
+    }
+  }
+  write('skills',{files:skillFiles,list:skills});
+
+  const search=[];
+  const entities=state.ents.map((e,i)=>{
+    search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e)};
+    if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
+    if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
+    else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}
+    else if(e.row)o.row=at(e.row);
+    return o;
+  });
+  write('search',search);
+  write('boot',{language:lang,languages,counts,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('imagepaths',[...images].sort());
+
+  /* names in every language: the entries' (made by the same code, with that language's TextMap) and the skills' */
+  const names=()=>{const label=new Map(state.ents.map(e=>[e.key,e.label]));return [entities.map(e=>label.get(e.group+':'+e.id)??e.label),skillSource.map(r=>gameName(r.SkillName)||'')]};
+  const writeNames=l=>{const [labels,skillNames]=names();write(`text/${l}/labels`,labels);write(`text/${l}/skills`,skillNames)};
+  writeNames(lang);
+
+  /* Per language, every term in the tooltip lists with the underlined strings that stand for it in that language's
+     text: text/<lang>/aliases, term ID → {name, aliases (most used first)}. The page looks there when its matching
+     rules (core/terms.js) place no term for an underline, and loads the file only then.
+     An underline stands for a term when the rules say so. In other languages it also does when it lines up with the
+     default language's version of the same text: as many underlines, one phrase (once or repeated) that no rule
+     places, and exactly one term the default language matched and this one did not (French "guérit" where English
+     underlines "reinstates"). Such a phrase is kept for that term only when it lines up in at least half of the texts
+     that list the term and underline the phrase without a rule placing it, so a phrase a translation underlines on its
+     own (Portuguese "Dano Contínuo", in 74 texts) is not taken from the two where it happens to line up. Repeated, an
+     alias found in one text can settle another (Indonesian "Suhu" stands next to "memperbaiki"). */
+  const {termsFor,aliasKey}=await imp('terms.js'),{noWrapTags,noRuby}=await imp('text.js');
+  const termRows=new Map((state.tables.extraEffect||[]).map(r=>[r.ExtraEffectID,r]));
+  const listOf=(kind,f)=>kind==='guideTag'?'EffectID':/^Simple/.test(f)?'SimpleExtraEffectIDList':'ExtraEffectIDList';
+  /* every text that lists terms: its text key and the term IDs */
+  const termTexts=[];
+  {const seen=new Set();
+   for(const [kind,list] of Object.entries(state.tables))for(const r of list)for(const [f,v] of Object.entries(r)){
+     const ids=r[listOf(kind,f)];if(!Array.isArray(ids)||!ids.length)continue;
+     const key=v&&typeof v==='object'&&'Hash' in v?String(v.Hash):typeof v==='string'&&v.length<=100&&/^[A-Za-z][\w-]*$/.test(v)?v:null;if(!key)continue;
+     const k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k})}
+   }}
+  const lookup=(map,key)=>{if(/^-?\d+$/.test(key))return map[key];if(!keyHash.has(key))keyHash.set(key,String(xxh64(key)));return map[keyHash.get(key)]};
+  /* the underlined phrases as the page shows them, in order, without linked-skill phrases (✵, ∞) and empty ones */
+  const underlines=raw=>[...noWrapTags(String(raw)).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'')
+    .matchAll(/<u>([\s\S]*?)<\/u>/gi)].map(m=>noRuby(m[1]).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim()).filter(p=>!/[✵∞]/.test(p)&&aliasKey(p));
+  const termNames=ids=>ids.map(id=>{const r=termRows.get(id);return {id,name:(r&&gameName(r.ExtraEffectName))||'Term '+id}});
+  /* the texts with underlines in one language (copies of one text once, when distinct): phrases and the terms the
+     rules place for each */
+  const placed=(map,distinct)=>{const out=[],seen=new Set();
+    for(const x of termTexts){
+      const raw=lookup(map,x.key);if(typeof raw!=='string'||!/<u>/i.test(raw))continue;
+      if(distinct){const d=raw+'|'+x.ids.join(',');if(seen.has(d))continue;seen.add(d)}
+      const terms=termNames(x.ids),ps=underlines(raw);if(!ps.length)continue;
+      out.push({x,ps,keys:ps.map(aliasKey),rule:ps.map(p=>termsFor(p,terms).map(t=>t.id)),strict:ps.map(p=>termsFor(p,terms,true).map(t=>t.id))});
+    }
+    return out};
+  /* the default language's matched terms per text, to line the other languages up with */
+  const reference=new Map();
+  /* how many underlines matched each term */
+  const perTerm=lists=>{const m=new Map();for(const ids of lists)for(const id of ids)m.set(id,(m.get(id)||0)+1);return m};
+  for(const t of placed(textmap,false)){const got=new Set(t.rule.flat());if(got.size)reference.set(t.x.k,{got,count:t.ps.length,per:perTerm(t.rule)})}
+  const writeAliases=(l,map)=>{
+    const texts=placed(map,true);
+    /* a phrase that is exactly another term's name is that keyword, not a different wording of this one */
+    const names=new Set([...termRows.values()].map(r=>aliasKey(gameName(r.ExtraEffectName)||'')).filter(Boolean));
+    /* phrase (aliasKey) → the terms it lined up with */
+    const lined=new Map();
+    const place=(t,i)=>{if(t.rule[i].length)return t.rule[i];const s=lined.get(t.keys[i]);return s?t.x.ids.filter(id=>s.has(id)):[]};
+    for(let pass=0;pass<3&&l!==lang;pass++){
+      const support=new Map(),applies=new Map(),add=(m,a)=>m.set(a,(m.get(a)||0)+1);
+      for(const t of texts){
+        const matched=new Set(),open=new Set();
+        t.ps.forEach((p,i)=>{const ids=place(t,i);if(ids.length)ids.forEach(id=>matched.add(id));else open.add(t.keys[i])});
+        for(const k of open)for(const id of t.x.ids)add(applies,k+'\n'+id);
+        const ref=reference.get(t.x.k);if(!ref||open.size!==1||t.ps.length!==ref.count)continue;
+        const left=[...ref.got].filter(id=>!matched.has(id)),[k]=open;if(left.length!==1||names.has(k))continue;
+        /* every other term underlined as often as in the default language: otherwise the phrase may stand for one of
+           those (Russian drops "Khaslana's" from one underline, so Khaslana's term is left over, while the open phrase
+           "доп. ударов" is the second of two Additional DMG underlines) */
+        const per=perTerm(t.ps.map((p,i)=>place(t,i)));
+        if([...new Set([...ref.per.keys(),...per.keys()])].every(id=>id===left[0]||(ref.per.get(id)||0)===(per.get(id)||0)))add(support,k+'\n'+left[0]);
+      }
+      let added=0;
+      for(const [a,n] of support)if(n*2>=applies.get(a)){
+        const [k,id]=a.split('\n');if(!lined.has(k))lined.set(k,new Set());
+        if(!lined.get(k).has(Number(id))){lined.get(k).add(Number(id));added++}
+      }
+      if(!added)break;
+    }
+    /* every term in the tooltip lists, with its underlined strings, most used first. A string the rules gave a term
+       only because its text lists nothing closer is left out: the page would carry it to texts where the rules find
+       it closer to other terms */
+    const tally=new Map();for(const x of termTexts)for(const id of x.ids)if(!tally.has(id))tally.set(id,new Map());
+    for(const t of texts)t.ps.forEach((p,i)=>{for(const id of t.rule[i].length?t.strict[i]:place(t,i)){const m=tally.get(id);m.set(p,(m.get(p)||0)+1)}});
+    const out={};let used=0;
+    for(const [id,m] of [...tally].sort((a,b)=>a[0]-b[0])){
+      const r=termRows.get(id);if(m.size)used++;
+      out[id]={name:(r&&gameName(r.ExtraEffectName))||'',aliases:[...m].sort((a,b)=>b[1]-a[1]).map(([p])=>p)};
+    }
+    write(`text/${l}/aliases`,out);
+    return `${tally.size} terms, ${used} with underlined strings, ${[...lined.values()].reduce((n,s)=>n+s.size,0)} lined up with ${lang}`;
+  };
+  log(`  term aliases in ${lang}: ${writeAliases(lang,textmap)}`);
+  for(const l of languages.slice(1)){
+    const t1=Date.now(),map={};
+    for(const f of textFiles.get(l))try{Object.assign(map,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')))}catch(e){failed.push(f+': '+e.message)}
+    for(const c of chunks)write(`text/${l}/${c.name}`,pick(c.keys,map));
+    const saved={textmap:state.textmap,ents:state.ents,idx:state.idx,lc:state.lc,relics:state.relics,sel:state.sel};
+    state.textmap=map;state.idx=new Map();buildEntities();writeNames(l);const aliases=writeAliases(l,map);Object.assign(state,saved);
+    /* free this language before reading the next (only possible when node runs with --expose-gc, as the npm scripts do) */
+    globalThis.gc?.();
+    log(`  text in ${l}: ${Object.keys(map).length} strings, term aliases: ${aliases}, ${((Date.now()-t1)/1000).toFixed(1)} s`);
+  }
+
+  /* nothing is published unless every file written is still there */
+  const found=walk(tmp,()=>true).length;
+  if(found!==count)throw Error(`wrote ${count} files, but ${found} are in ${tmp}`);
+  const final=path.join(config.outDir,id);
+  fs.rmSync(final,{recursive:true,force:true});fs.renameSync(tmp,final);
+  /* replaced in one step, so the server never sends half of it */
+  const next=path.join(config.outDir,'current.json.'+process.pid);
+  fs.writeFileSync(next,JSON.stringify({build:id}));fs.renameSync(next,path.join(config.outDir,'current.json'));
+  /* older builds and what interrupted builds left behind; with the lock held, no other build is running */
+  for(const d of fs.readdirSync(config.outDir))if(/^[0-9a-f]{12}(\.\d+)?(\.tmp)?$|^current\.json\.\d+$/.test(d)&&d!==id)fs.rmSync(path.join(config.outDir,d),{recursive:true,force:true});
+  log(`built ${id}: ${count} files, ${(bytes/1e6).toFixed(1)} MB, ${all.length} definitions, ${state.ents.length} entities, ${((Date.now()-t0)/1000).toFixed(1)} s`);
+  if(failed.length)log('failed:\n  '+failed.join('\n  '));
+  return id;
+}
+
+/* which of the images the data mentions exist: {path without extension: file}; matched without regard to case or extension */
+export function imageManifest(){
+  const cur=current();if(!cur)return {};
+  const wanted=new Set(JSON.parse(fs.readFileSync(path.join(config.outDir,cur.build,'imagepaths.json'),'utf8')).map(p=>p.replace(IMAGE,'')));
+  const out={};
+  for(const f of walk(config.imageDir,n=>IMAGE.test(n))){
+    /* the folder may be SpriteOutput's parent, SpriteOutput itself, or anything above */
+    const parts=f.toLowerCase().replace(IMAGE,'').split('/');
+    for(let i=0;i<=parts.length;i++){
+      const k=i<parts.length?parts.slice(i).join('/'):'spriteoutput/'+parts.join('/');
+      if(wanted.has(k)){if(!out[k]||/\.webp$/i.test(f))out[k]=f;break}
+    }
+  }
+  return {wanted:wanted.size,found:Object.keys(out).length,files:out};
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  try{await buildData(console.log,{force:process.argv.includes('--force')})}catch(e){console.error(e.message);process.exit(1)}
+  const m=imageManifest();console.log(`images: ${m.found} of ${m.wanted} referenced paths found in ${config.imageDir}`);
+}

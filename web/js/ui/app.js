@@ -1,0 +1,79 @@
+import {S} from '../core/state.js';
+import {text} from '../core/text.js';
+import {gameName, monsterView} from '../core/entities.js';
+import {hasNova, novaView} from '../core/queries.js';
+import {h, $} from './dom.js';
+import {renderList} from './sidebar.js';
+import {imgEl} from './images.js';
+import {overview} from './overview.js';
+import {abilitiesTab} from './ability.js';
+import {textTab} from './text.js';
+import {renderStageList, stagesPage, stageBanner} from './stages.js';
+import {trackPlace, settlePlace, setRendering, resolveDef, resolveStage} from './router.js';
+import {Pending, loadAll} from '../core/remote.js';
+import {homePage} from './home.js';
+import {searchPage} from './search.js';
+import {prefetchFor} from './prefetch.js';
+
+/* Draws the current place. If data is missing it is fetched and the page drawn again; the old page stays visible,
+   dimmed, meanwhile. A newer render makes an unfinished one stop. */
+let turn=0;
+/* which page is shown: another entity or stage page starts at the top; tabs, definitions and settings keep the scroll */
+const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='stages'?'stages|'+S.stageNav.section+'|'+S.stageNav.group[S.stageNav.section]:S.mode==='viewer'&&S.sel?S.sel.key:'home';
+let shown=null;
+function render(){
+  const mine=++turn;
+  trackPlace();setRendering(true);
+  document.querySelectorAll('dialog.popup').forEach(d=>d.close());
+  prefetchFor();
+  const attempt=()=>{
+    if(mine!==turn)return;
+    let page;
+    try{page=buildPage()}
+    catch(e){
+      if(e instanceof Pending){document.body.classList.add('waiting');loadAll(e.keys).then(attempt,fail);return}
+      fail(e);return;
+    }
+    show(page);
+  };
+  const fail=e=>{
+    if(mine!==turn)return;
+    console.error(e);
+    show([h('div',{class:'note error',role:'alert'},h('b',null,'This page could not be shown. '),String(e.message||e),' ',h('button',{onclick:render},'Try again'))]);
+  };
+  const show=page=>{
+    document.body.classList.remove('waiting');
+    const m=$('main'),y=m.scrollTop,p=pageOf();m.replaceChildren(...page);m.scrollTop=p===shown?y:0;shown=p;
+    $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';
+    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.query?'Search: '+S.query+' · ':'Search · '):'')+'HSR Config Viewer';
+    settlePlace();setRendering(false);
+  };
+  $('search').hidden=S.mode==='stages';
+  if(S.mode==='stages')renderStageList();else renderList();
+  attempt();
+}
+/* the elements of the page; reads data freely and changes nothing on screen, so it can be repeated */
+function buildPage(){
+  if(S.notFound)return [h('h2',null,'Nothing here'),h('p',null,'No page for ',h('span',{class:'mono'},S.notFound),'.')];
+  if(S.mode==='stages')return [stagesPage()];
+  if(S.mode==='search')return [searchPage()];
+  resolveDef();
+  const en=S.sel;
+  if(en&&en.group==='Monsters'&&S.mode==='viewer')resolveStage();
+  if(!en||S.mode==='home')return [homePage()];
+  const head=h('div',{class:'head'});
+  const mv=monsterView(en),monster=en.group==='Monsters';
+  const pic=monster?en.template&&(en.template.RoundIconPath||en.template.IconPath):en.row&&(en.row.DefaultAvatarHeadIconPath||en.row.HeadIcon||en.row.ThumbnailPath);
+  if(pic){const i=imgEl(pic,en.label,'portrait');if(i)head.append(i)}
+  head.append(h('div',null,h('h2',null,monster&&gameName(mv.row.MonsterName)||en.label),h('div',{class:'mute small'},en.group+(en.sub?' · '+en.sub:'')+(en.row&&text(en.row.AvatarFullName)?' · '+text(en.row.AvatarFullName):''))));
+  const tabs=h('div',{class:'tabs',role:'tablist'},[['overview','Overview'],['abilities','Abilities'],['text','Skill text']].map(([k,l])=>h('button',{class:S.tab===k?'on':'',role:'tab','aria-selected':String(S.tab===k),onclick:()=>{S.tab=k;render()}},l)));
+  /* Novaflare is the default version; trial rows have no Novaflare skill or trace rows, so they start on Normal */
+  const v=monster?mv:hasNova(en)&&(S.nova[en.key]??en.sub!=='Trial')?novaView(en):en;
+  const versions=hasNova(en)?h('div',{class:'row versions',role:'group','aria-label':'Character version'},[[false,'Normal'],[true,'Novaflare']].map(([k,l])=>{const on=!!v.nova===k;return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(on)return;S.nova[en.key]=k;S.def=null;S.skillLevel=null;render()}},l)})):null;
+  const picker=monster&&en.variants.length>1?h('div',{class:'row versions'},h('label',null,'Variant ',h('select',{id:'variant',onchange:e=>{S.variant[en.key]=+e.target.value;render()}},
+    en.variants.map(r=>h('option',{value:r.MonsterID,selected:r===v.row},r.MonsterID+' · '+(gameName(r.MonsterName)||'unnamed'))))),h('span',{class:'mute small'},en.variants.length+' variants')):null;
+  if(!monster)S.stageCtx=null;
+  return [head,...[versions,picker,monster?stageBanner():null].filter(Boolean),tabs,S.tab==='overview'?overview(v):S.tab==='abilities'?abilitiesTab(v):textTab(v)];
+}
+
+export {render};

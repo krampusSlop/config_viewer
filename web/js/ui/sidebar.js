@@ -1,0 +1,33 @@
+import {S} from '../core/state.js';
+import {h, $} from './dom.js';
+import {imgEl} from './images.js';
+import {isLoaded, need, load} from '../core/remote.js';
+import {render} from './app.js';
+
+const GROUPS=['Characters','Monsters','Battle Events','Servants','Light Cones','Relics','Skill pools','Ability files'],PREVIEW=8;
+function renderList(){
+  const q=$('search').value.trim().toLowerCase(),box=$('list'),side=box.parentElement,top=side.scrollTop;
+  /* names and IDs are searched at once; file names once their list has arrived */
+  const extra=isLoaded('search')?need('search'):null;
+  if(q&&!extra)load('search').then(renderList,()=>{});
+  box.replaceChildren();
+  for(const g of GROUPS){
+    let all=S.ents.filter(e=>e.group===g&&!e.hidden&&(!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra?extra[e.no]:e.search||'')).toLowerCase().includes(q)));
+    if(!all.length)continue;
+    const open=!!S.expanded[g];
+    /* short list: entities with loaded abilities first; full list: in ID order; trial characters always go last */
+    const trial=e=>g==='Characters'&&e.sub==='Trial',order=open?(a,b)=>typeof a.id==='number'?a.id-b.id:String(a.label).localeCompare(b.label):(a,b)=>(b.score>0)-(a.score>0);
+    all.sort((a,b)=>trial(a)-trial(b)||order(a,b));
+    const limit=open?all.length:q?40:PREVIEW;
+    const sec=h('details',{class:'grp',open:!!q||!S.closed[g]},h('summary',{class:'cap'},g+' ('+all.length+')'));
+    sec.addEventListener('toggle',()=>{if(!q)S.closed[g]=!sec.open});
+    for(const e of all.slice(0,limit))sec.append(h('button',{class:'item'+(S.mode==='viewer'&&e===S.sel?' on':''),onclick:()=>{Object.assign(S,{sel:e,def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:null,wantStage:null,mode:'viewer'});render()}},imgEl(e.icon,'','thumb'),e.label,e.sub?h('span',{class:'mute small'},' '+e.sub):null,open&&typeof e.id==='number'&&!String(e.label).includes(e.id)?h('span',{class:'mute small'},' '+e.id):null,e.score?h('span',{class:'badge'},e.score+(e.score>1?' abilities':' ability')):null));
+    if(all.length>limit||open&&all.length>PREVIEW)sec.append(h('button',{class:'link small',onclick:()=>{S.expanded[g]=!open;if(S.mode==='home'||!S.sel)render();else renderList()}},open?'Show fewer':'Show all '+all.length));
+    box.append(sec);
+  }
+  /* file names are searched once their list has arrived */
+  if(q&&!box.children.length)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'”.':'Searching…'));
+  side.scrollTop=top;
+}
+
+export {GROUPS, renderList, PREVIEW};

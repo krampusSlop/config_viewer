@@ -1,0 +1,71 @@
+import {stem, val} from '../core/decode.js';
+import {S} from '../core/state.js';
+import {rows, text, keyText} from '../core/text.js';
+import {uniqueBy} from '../core/entities.js';
+import {abilityGroups, linkedEntities, entityLink, stats} from '../core/queries.js';
+import {eventCreators} from '../core/scans.js';
+import {h, fmt, list, round2, stat3} from './dom.js';
+import {imageRefs} from './images.js';
+import {pathName, elementName} from './format.js';
+import {monsterOverview} from './monster.js';
+import {poolSkills, ref} from './ability.js';
+
+function overview(en){
+  if(en.group==='Monsters')return monsterOverview(en);
+  const out=h('div'),r=en.row||{};
+  if(en.group==='Skill pools'){
+    const users=[...(S.back.get(en.id)||new Map()).values()].filter(d=>d.kind!=='pool');
+    return h('div',null,h('dl',{class:'facts'},h('dt',null,'File'),h('dd',null,stem(en.file)+'.json'),
+        h('dt',null,'Granted by'),h('dd',null,users.length?users.map((d,i)=>[i?', ':'',ref(d.name),h('span',{class:'mute small'},' ('+d.kind+', '+stem(d.file)+')')]):h('span',{class:'mute'},'nothing in the data folder'))),
+      h('div',{class:'scroll'},h('table',null,h('tr',null,['Skill ID','Name','Trigger','Type','Use','Target','Abilities'].map(x=>h('th',null,x))),
+        poolSkills(en.pool).map(sk=>h('tr',null,h('td',null,sk.id),h('td',null,sk.title||h('span',{class:'mute'},rows('commonSkill').length?'not in CommonAvatarSkillConfig':'—')),h('td',null,sk.name||''),h('td',null,sk.cfg.SkillType||''),h('td',null,sk.cfg.UseType||''),h('td',null,(sk.cfg.TargetInfo||{}).TargetType||''),h('td',null,sk.abilities.map((n,i)=>[i?', ':'',ref(n,null,true)])))))),
+      h('div',{class:'small mute'},'Skills an ability grants by naming this pool. Names, text and parameters come from CommonAvatarSkillConfig'+(rows('commonSkill').length?' (see Skill text).':', which is not in the data folder.')));
+  }
+  if(en.group==='Ability files'){const g=abilityGroups(en);return h('p',null,g.count+' abilities, '+g.mods.length+' modifiers and '+g.templates.length+' templates in this file.')}
+  const facts=[];const f=(k,v)=>{if(v!==undefined&&v!==''&&v!==null)facts.push(h('dt',null,k),h('dd',null,v))};
+  f('ID',en.id);
+  const links=linkedEntities(en);
+  if(links.length)f(links[0].relation+(links.length>1?'s':''),h('span',null,links.map((x,i)=>[i?', ':'',entityLink(x.en)])));
+  if(en.group==='Characters'){f('Rarity',(String(r.Rarity||'').match(/\d+$/)||[r.Rarity])[0]);f('Path',pathName(r.AvatarBaseType));f('Element',elementName(r.DamageType));f('Energy',r.SPNeed&&val(r.SPNeed));f('Max Eidolon rank',r.MaxRank);f('Skill IDs',list(r.SkillList));
+    const from=rows('avatarComefrom').find(x=>x.ID===en.id);if(from&&from.Desc)f('Available from',text(from.Desc)||'text hash '+val(from.Desc))}
+  if(en.group==='Light Cones'){f('Rarity',(String(r.Rarity||'').match(/\d+$/)||[r.Rarity])[0]);f('Path',pathName(r.AvatarBaseType));f('Skill ID',en.skillId)}
+  if(en.group==='Relics'&&r.SetID){f('Kind',r.IsPlanarSuit?'Planar Ornament':'Cavern Relic');f('Released in version',r.ReleaseVersion)}
+  if(en.group==='Battle Events'){const c=en.cfgRow||{};f('Team',c.Team);f('Subtype',c.EventSubType);f('Speed',c.Speed&&val(c.Speed));/* an entry without a Value is treated as 0 (assumed: the export leaves out zeros; not checked in game) */
+  const ov=c.OverrideProperty||[],noValue=ov.some(p=>p.Value===undefined);
+  f('Override properties',ov.length?h('span',null,'{ ',ov.map((p,i)=>[i?', ':'',p.PropertyType+': ',p.Value===undefined?h('span',{class:'tip',title:'No value in the data; assumed 0'},'0'):fmt(val(p.Value))]),' }',
+    noValue?h('div',{class:'small mute'},'Underlined 0: no value in the data, assumed to be 0.'):null):'');f('Event parameters',(c.ParamList||[]).length?list(c.ParamList):'');f('Config file',en.config);f('Skill IDs',list((en.dataRow||{}).SkillIDList))}
+  /* who creates this Battle Event (fixed EventID in a CreateBattleEvent task) */
+  if(en.group==='Battle Events'){
+    const cr=eventCreators(en.id);
+    if(cr.monsters.length)f('Created by monsters',h('span',null,cr.monsters.map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},entityLink(x.en))])));
+    const defs=uniqueBy(cr.defs,d=>d.name);
+    if(defs.length)f('Created in',h('span',null,defs.map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
+    if(!cr.monsters.length&&!defs.length)f('Created by',h('span',{class:'mute'},'no fixed EventID for it in the abilities (it may be created by a stage, or by an ID from a parameter)'));
+  }
+  if(en.group==='Servants'){f('HP base / inherit',r.HPBase+' / '+r.HPInherit);f('Speed base / inherit',r.SpeedBase+' / '+r.SpeedInherit);f('Config file',en.config);f('Skill IDs',list(r.SkillIDList))}
+  out.append(h('dl',{class:'facts'},facts));
+  const promo=en.group==='Characters'?rows('avatarPromo').filter(x=>x.AvatarID===en.id):en.group==='Light Cones'?rows('equipPromo').filter(x=>x.EquipmentID===en.id):null;
+  if(promo){
+    out.append(h('h3',null,'Base stats by level'));
+    if(!promo.length)out.append(h('div',{class:'note'},(en.group==='Characters'?'AvatarPromotionConfig':'EquipmentPromotionConfig')+' has no rows for this ID, so there are no stats by level.'));
+    else{
+      const max=Math.max(...promo.map(x=>x.MaxLevel)),box=h('div',{class:'stats'}),lab=h('b'),asc=h('input',{type:'checkbox',id:'asc'}),ascL=h('label',null,asc,' after ascension');
+      const slider=h('input',{type:'range',id:'lv',min:1,max,value:Math.min(S.levels[en.key]||max,max),'aria-label':'Level'});
+      const draw=()=>{const L=+slider.value;S.levels[en.key]=L;const s=stats(promo,L,asc.checked);lab.textContent='Lv. '+L;ascL.hidden=!s.canAscend;
+        box.replaceChildren(...Object.entries(s.values).filter(([,v])=>v!==undefined).map(([k,v])=>h('div',{class:'stat'},k,h('b',null,k.startsWith('CRIT')?fmt(v*100)+'%':/^(HP|ATK|DEF|SPD)$/.test(k)?stat3(v):round2(v)))))};
+      slider.addEventListener('input',()=>{asc.checked=false;draw()});asc.addEventListener('change',draw);
+      out.append(h('div',{class:'row'},slider,lab,ascL),box,h('div',{class:'small mute'},'Calculated as base + per-level increase × (level − 1) for the matching ascension. Check a few values against the game.'));draw();
+    }
+  }
+  if(en.group==='Relics'){
+    const pieces=uniqueBy(rows('relicPiece').filter(x=>x.SetID===en.id),x=>x.Type);
+    if(pieces.length)out.append(h('h3',null,'Pieces (RelicDataInfo)'),h('dl',{class:'facts'},pieces.flatMap(p=>[h('dt',null,p.Type),h('dd',null,keyText(p.RelicName)||p.RelicName)])));
+    if(!rows('relicSet').length||!rows('relicSkill').length)out.append(h('div',{class:'note'},'RelicSetConfig or RelicSetSkillConfig is not in the data folder, so set names or effects are missing.'));
+  }
+  const gallery=imageRefs(r);if(gallery)out.append(gallery);
+  const clean=Object.assign({},r);delete clean.__file;
+  out.append(h('details',null,h('summary',null,'Raw table data'),h('pre',null,JSON.stringify(clean,null,2))));
+  return out;
+}
+
+export {overview};

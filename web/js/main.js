@@ -1,0 +1,46 @@
+import {start, onBusy, onFailure, load, languages, chooseLanguage} from './core/remote.js';
+import {S} from './core/state.js';
+import {$, h} from './ui/dom.js';
+import {render} from './ui/app.js';
+import {renderList} from './ui/sidebar.js';
+import {startRouter, goBack, goForward} from './ui/router.js';
+
+const status=(...x)=>$('status').replaceChildren(...x);
+onBusy.add(n=>{document.body.classList.toggle('busy',n>0)});
+onFailure(e=>{console.error(e);status('Could not load data: '+(e.message||e))});
+
+let typing;
+$('search').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(renderList,80)});
+$('search').addEventListener('focus',()=>{load('search').catch(()=>{})},{once:true});
+/* Enter: every match, with IDs, on the search page */
+$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();Object.assign(S,{mode:'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
+$('back').addEventListener('click',goBack);
+$('forward').addEventListener('click',goForward);
+$('home').addEventListener('click',e=>{e.preventDefault();Object.assign(S,{mode:'home',notFound:null,stageCtx:null,wantStage:null});render()});
+$('modeViewer').addEventListener('click',()=>{S.mode=S.sel?'viewer':'home';S.notFound=null;render()});
+$('modeStages').addEventListener('click',()=>{S.mode='stages';S.notFound=null;render()});
+/* "/" goes to the search box */
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!$('search').hidden){e.preventDefault();$('search').focus()}});
+/* span buttons: Enter and Space press them; a disabled one does nothing; a click that ends a text selection
+   inside one (dragging over the name to copy it) does not navigate */
+document.addEventListener('keydown',e=>{const b=e.target;if((e.key==='Enter'||e.key===' ')&&b instanceof HTMLElement&&b.matches('span[role=button]')){e.preventDefault();b.click()}});
+document.addEventListener('click',e=>{
+  const b=e.target instanceof Element&&e.target.closest('span[role=button]');if(!b)return;
+  const sel=getSelection(),selecting=sel&&!sel.isCollapsed&&sel.toString().trim()&&sel.containsNode(b,true);
+  if(b.getAttribute('aria-disabled')==='true'||selecting){e.stopPropagation();e.preventDefault()}
+},true);
+
+try{
+  await start('data/');
+  /* the language of the game text: one per TextMap in the data folder */
+  const L=languages(),NAMES={en:'English',jp:'日本語',chs:'简体中文',cht:'繁體中文',kr:'한국어',de:'Deutsch',es:'Español',fr:'Français',id:'Bahasa Indonesia',pt:'Português',ru:'Русский',th:'ไทย',vi:'Tiếng Việt'};
+  document.documentElement.lang={jp:'ja',chs:'zh-Hans',cht:'zh-Hant',kr:'ko'}[L.current]||L.current;
+  if(L.all.length>1){const sel=$('lang');sel.replaceChildren(...L.all.map(l=>h('option',{value:l,selected:l===L.current},NAMES[l]||l.toUpperCase())));sel.hidden=false;sel.addEventListener('change',()=>chooseLanguage(sel.value))}
+  /* the index that nearly every page needs comes early, without holding up the first page */
+  load('defs').catch(()=>{});
+  if(location.hash.startsWith('#/files/'))await load('defs');
+  startRouter();
+}catch(e){
+  console.error(e);
+  $('main').replaceChildren(h('div',{class:'note error',role:'alert'},h('b',null,'The data could not be loaded. '),'Reload the page to try again. ('+e.message+') If you run the site yourself: ',h('code',null,'npm run dev'),' builds the data.'));
+}

@@ -1,0 +1,316 @@
+import {$, h, fmt, stat3} from './dom.js';
+import {mapAll} from '../core/remote.js';
+import {imgEl} from './images.js';
+import {afterRender, stagePath, openStagePath} from './router.js';
+import {evaluate, val} from '../core/decode.js';
+import {S} from '../core/state.js';
+import {rows} from '../core/text.js';
+import {uniqueBy, gameName} from '../core/entities.js';
+import {paramMap} from '../core/queries.js';
+import {monsterEvents, sharedHP, hpChanges} from '../core/scans.js';
+import {elementName, percent, array} from './format.js';
+import {monsterStat, eliteInfo, byKey, warnMark} from './monster.js';
+import {textBody, openEntity} from './text.js';
+import {render} from './app.js';
+
+/* ---------- stages: Echo of War and endgame modes ---------- */
+const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
+const SECTIONS=[{key:'eow',name:'Echo of War'},...ENDGAME];
+const STAGE_FILES='StageConfig, StageInfiniteGroup, StageInfiniteWaveConfig, StageInfiniteMonsterGroup, InfiniteEliteGroup, the Challenge… tables, ScheduleDataChallenge…, MazeBuff, CocoonConfig and MappingInfo';
+function renderStageList(){
+  const box=$('list'),item=sec=>h('button',{class:'item'+(S.stageNav.section===sec.key?' on':''),onclick:()=>{S.stageNav.section=sec.key;render()}},sec.name);
+  box.replaceChildren(h('div',{class:'cap'},'Echo of War'),item(SECTIONS[0]),h('div',{class:'cap'},'Endgame'),...ENDGAME.map(item));
+}
+/* StageConfigData is a list of {key, value} pairs under scrambled field names; the key starts with "_" */
+function stageData(s){
+  const o={};
+  for(const x of s.StageConfigData||[]){const v=Object.values(x),k=v.find(y=>typeof y==='string'&&y.startsWith('_'));if(k)o[k]=v.find(y=>y!==k)}
+  return o;
+}
+/* Pure Fiction's wave ability adds ATK (#ADF_1 = ParamList[0]) and HP (#ADF_2 = ParamList[1]) as AddedRatio; inferred */
+const WAVE_BONUS=/^FantasticStory_Wave_Ability_/;
+const HANDLED_DATA=new Set(['_Wave','_IsEliteBattle','_StageInfiniteGroup','_CreateBattleEvent','_BindingMazeBuff','_MainMonster','_BGM']);
+function stageModel(id){
+  const s=byKey('stage','StageID').get(id);if(!s)return {id,missing:true};
+  const cfg=stageData(s),ig=cfg._StageInfiniteGroup?byKey('infGroup','WaveGroupID').get(+cfg._StageInfiniteGroup):null;
+  /* infinite waves (Pure Fiction, Anomaly Arbitration) replace the stage's own MonsterList */
+  const waves=ig?ig.WaveIDList.map((wid,i)=>{
+      const w=byKey('infWave','InfiniteWaveID').get(wid)||{},params=(w.ParamList||[]).map(x=>Number(val(x)));
+      return {n:i+1,id:wid,infinite:true,missing:!byKey('infWave','InfiniteWaveID').has(wid),maxSpawn:w.MaxMonsterCount,maxField:w.MaxTeammateCount,ability:w.Ability||'',params,
+        bonus:WAVE_BONUS.test(w.Ability||'')?{atk:params[0]||0,hp:params[1]||0,ability:w.Ability}:null,
+        groups:(w.MonsterGroupIDList||[]).map(g=>{const m=byKey('infMonsters','InfiniteMonsterGroupID').get(g);return {id:g,missing:!m,monsters:m?m.MonsterList||[]:[],elite:m&&m.EliteGroup!==undefined?m.EliteGroup:s.EliteGroup,fromStage:!(m&&m.EliteGroup!==undefined)}})};
+    })
+    :(s.MonsterList||[]).map((w,i)=>({n:i+1,groups:[{monsters:Object.values(w).filter(x=>typeof x==='number'),elite:s.EliteGroup,fromStage:true}]}));
+  return {id,row:s,cfg,level:s.Level,hardLevelGroup:s.HardLevelGroup,elite:s.EliteGroup,waves,infinite:!!ig,infiniteMissing:!!cfg._StageInfiniteGroup&&!ig,
+    events:String(cfg._CreateBattleEvent||'').split(/[^0-9]+/).filter(Boolean).map(Number),
+    binding:cfg._BindingMazeBuff?+cfg._BindingMazeBuff:null,mainIds:String(cfg._MainMonster||'').split(/[^0-9]+/).filter(Boolean).map(Number),
+    other:Object.entries(cfg).filter(([k])=>!HANDLED_DATA.has(k))};
+}
+function monsterEntry(id){
+  let m=S.idx.get('monsterEnt');
+  if(!m){m=new Map();for(const en of S.ents)if(en.group==='Monsters')for(const r of en.variants)m.set(r.MonsterID,{en,row:r});S.idx.set('monsterEnt',m)}
+  return m.get(id);
+}
+const nameOf=id=>{const m=monsterEntry(id);return m?gameName(m.row.MonsterName)||m.en.label:'Monster '+id};
+const levelRowOf=(group,level)=>rows('hardLevel').find(x=>x.HardLevelGroup===group&&x.Level===level);
+/* stats of one variant in a stage, per phase (PhaseList ratios as on the monster page) */
+function stageStats(id,ctx){
+  const m=monsterEntry(id);if(!m||!m.en.template)return null;
+  const {en,row:r}=m,t=en.template,lr=levelRowOf(ctx.hardLevelGroup,ctx.level);
+  const hp=monsterStat(r,t,lr,'HPBase','HPModifyRatio','HPRatio',undefined,undefined,ctx);
+  const tough=monsterStat(r,t,lr,'StanceBase','StanceModifyRatio','StanceRatio','StanceModifyValue',undefined,ctx);
+  const spd=monsterStat(r,t,lr,'SpeedBase','SpeedModifyRatio','SpeedRatio',undefined,'SpeedModifyValue',ctx);
+  const cfg=en.config&&S.configs.get(en.config),pm=paramMap(Object.assign({},en,{row:r}),null);
+  const num=x=>x===undefined?undefined:typeof x==='number'?x:evaluate(x,pm);
+  const phases=(cfg&&(cfg.d.PhaseList||[]).length?cfg.d.PhaseList:[{}]).map(p=>{
+    const hr=p.PhaseMaxHPRatio===undefined?1:num(p.PhaseMaxHPRatio),sr=p.PhaseStanceRatio===undefined?1:num(p.PhaseStanceRatio);
+    return {hp:hp&&hr!==undefined?hp.value*hr:undefined,tough:tough&&sr!==undefined?tough.value*sr:undefined,bars:p.PhaseStanceCount?num(p.PhaseStanceCount):t.StanceCount};
+  });
+  return {en,r,t,hp,tough,spd,phases,noLevel:!lr};
+}
+/* consecutive equal values are shown once with ×N */
+function grouped(list,show,mark){
+  /* an element (a value with a hover) is compared by its text and hover */
+  const key=k=>k instanceof Element?k.textContent+'|'+(k.title||''):k;
+  const out=[];list.forEach((x,i)=>{const k=show(x),m=mark?mark(x,i):null,last=out[out.length-1];if(last&&key(last.k)===key(k)&&!m&&!last.m)last.n++;else out.push({k,n:1,m})});
+  return out.map((x,i)=>[i?' → ':'',x.k,x.m,x.n>1?h('span',{class:'mute'},' ×'+x.n):null]);
+}
+function stageMonsterLink(id,ctx,cls){
+  const m=monsterEntry(id);if(!m)return h('span',{class:'missing',title:'Not in MonsterConfig'},'Monster '+id);
+  const shared=sharedHP(m.en);
+  return [shared.length?h('span',{class:'linkhp',title:'Linked HP: main target of a DefineHPSharedGroup ('+uniqueBy(shared,x=>x.chain.join('>')).map(x=>x.chain.join(' → ')).join('; ')+')','aria-label':'Linked HP'},'\u{1F517} '):null,h('button',{class:'link'+(cls?' '+cls:''),title:'Monster ID '+id+' (opens with this stage’s values)',onclick:()=>{S.variant[m.en.key]=id;S.levels[m.en.key]=ctx.level;S.tab='overview';openEntity(m.en,ctx)}},nameOf(id))];
+}
+function eventLink(id){
+  const e=S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
+  return e?h('button',{class:'link',title:'Battle Event '+id,onclick:()=>openEntity(e)},e.label):h('span',{class:'missing',title:'Not in the Battle Event tables'},'Battle Event '+id);
+}
+/* Battle Events that a monster's own abilities create with a fixed ID */
+/* opens the ability file that defines an ability, on its Abilities tab with that ability selected */
+function abilityLink(name){
+  const d=(S.defs.get(name)||[])[0],en=d&&S.ents.find(x=>x.group==='Ability files'&&x.file===d.file);
+  if(!en)return h('span',{class:d?'mono':'missing',title:d?'Defined in '+d.file:'Not defined in the data folder'},name);
+  return h('button',{class:'link',title:'Opens '+en.label+' on the Abilities tab',onclick:()=>{Object.assign(S,{sel:en,def:d,tab:'abilities',skillLevel:null,stageCtx:null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}},name);
+}
+/* a MazeBuff; InBattleBindingKey names the ability it adds to the battle */
+/* Places in a monster's own abilities (and the modifiers they add) that write a max HP property. Not calculated;
+   only flagged. The phase comes from a "_P3_" or "Phase2HP"-style tag in the ability or modifier names, if there
+   is one ("_Phase01", two digits, in skill names is a step of the skill, not a monster phase). */
+const hpNote=x=>'An ability changes max HP ('+x.prop+'): '+x.chain.join(' → ')+(x.unsure?' (it is unclear whether this enemy or another one holds it)':'')+'; not included';
+/* the "!" for one phase (phase number 1-based), or for changes with no known phase when phase is null */
+const hpMark=(en,phase)=>{const l=hpChanges(en).filter(x=>x.phase===phase);return l.length?warnMark(l.map(hpNote)):null};
+function buffBlock(id,note){
+  const b=byKey('stageBuff','ID').get(id);
+  if(!b)return h('div',{class:'buff small'},h('span',{class:'missing'},'Buff '+id),' (not in MazeBuff)');
+  return h('div',{class:'buff'},imgEl(b.BuffIcon,'','icon'),h('b',null,gameName(b.BuffName)||'Buff '+id),h('span',{class:'mute small'},' '+id+(note?' · '+note:'')),textBody(b.BuffDesc,b.ParamList),
+    b.InBattleBindingKey?h('div',{class:'small'},h('span',{class:'k'},'Ability: '),abilityLink(b.InBattleBindingKey)):null);
+}
+const elements=list=>(list||[]).length?array(list.map(elementName)):h('span',{class:'mute'},'none listed');
+const eliteText=id=>{const e=eliteInfo(id);if(!e)return 'none';if(!e.row)return h('span',{class:'missing'},'group '+id+' (not found)');
+  return ['HP × '+fmt(val(e.row.HPRatio))+', ATK × '+fmt(val(e.row.AttackRatio)),h('span',{class:'mute small'},' (group '+id+(e.table==='InfiniteEliteGroup'?', InfiniteEliteGroup':'')+')'),
+    ['DefenceRatio','SpeedRatio','StanceRatio'].filter(k=>e.row[k]!==undefined&&Number(val(e.row[k]))!==1).map(k=>', '+k+' × '+fmt(val(e.row[k])))]};
+const RANK_ORDER={BigBoss:5,Elite:4,LittleBoss:3,MinionLv2:2,Minion:1};
+const rankOf=id=>{const m=monsterEntry(id);return m&&m.en.template?RANK_ORDER[m.en.template.Rank]||0:0};
+/* the main enemy: _MainMonster if the stage names one (no endgame stage does); otherwise the highest-rank enemy of
+   the last wave, but only when no other enemy in that wave has the same rank */
+function mainEnemy(model){
+  const all=model.waves.flatMap(w=>w.groups.flatMap(g=>g.monsters.map(id=>({id,w,g}))));
+  const named=all.find(x=>model.mainIds.includes(x.id));if(named)return Object.assign(named,{why:'_MainMonster'});
+  const w=model.waves[model.waves.length-1];if(!w)return null;
+  const last=w.groups.flatMap(g=>g.monsters.map(id=>({id,w,g})));if(!last.length)return null;
+  const top=Math.max(...last.map(x=>rankOf(x.id))),best=last.filter(x=>rankOf(x.id)===top);
+  return best.length===1?Object.assign(best[0],{why:'the only highest-rank enemy in the last wave'}):null;
+}
+/* from: the stage page's address, for "Back to stage"; group: the wave's monster group (infinite waves can have several, with their own elite group) */
+const ctxFor=(model,title,w,g,from=stagePath())=>({title,stageId:model.id,level:model.level,hardLevelGroup:model.hardLevelGroup,elite:g?g.elite:model.elite,waveBonus:w&&w.bonus||null,wave:w&&w.n,group:w&&g?w.groups.indexOf(g):undefined,from});
+/* a stage context from a link: what the stage page would have made, with a plainer title */
+function ctxFromLink({stage,wave,group,from}){
+  const model=stageModel(stage);if(model.missing)return null;
+  const w=model.waves.find(x=>x.n===wave),g=w&&w.groups[group||0];
+  const sec=SECTIONS.find(x=>x.key===String(from||'').split('/')[0]);
+  return ctxFor(model,(sec?sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from);
+}
+/* weaknesses, toughness, SPD, HP per phase and RES of 40% or more of one enemy in a stage */
+function enemyFacts(id,ctx,note){
+  const st=stageStats(id,ctx);if(!st)return [];
+  const r=st.r,facts=[];const f=(k,v)=>facts.push(h('div',null,h('span',{class:'k'},k+': '),v));
+  f('Weaknesses',elements(r.StanceWeakList));
+  f('Toughness',st.tough?grouped(st.phases,p=>p.tough===undefined?'?':((p.bars||1)>1?p.bars+' × ':'')+String(Math.round(p.tough/3*100)/100)):h('span',{class:'mute'},'none (no StanceBase)'));
+  if(st.spd)f('SPD',stat3(st.spd.value));
+  f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(st.en,i+1)),hpMark(st.en,null)]);
+  const res=(r.DamageTypeResistance||[]).filter(y=>Number(val(y.Value))>=0.4);
+  if(res.length)f('RES 40% or more',h('span',null,res.map((y,i)=>[i?', ':'',elementName(y.DamageType),' ',percent(y.Value)])));
+  if(note&&st.phases.length>1)facts.unshift(h('div',{class:'small mute'},st.phases.length+' phases; toughness as displayed in game'));
+  if(st.noLevel)facts.push(h('div',{class:'note small'},'No level row for Lv. '+ctx.level+' in hard level group '+ctx.hardLevelGroup+'; HP and speed leave out the level ratio.'));
+  return facts;
+}
+/* each listed enemy with its count and stats in this stage, and below it what it summons and the Battle Events it
+   creates; the main enemy comes first, centred, then the rest by rank */
+function enemyEntries(ids,ctx,counts,main){
+  const order=[],n=new Map();for(const id of ids){if(!n.has(id))order.push(id);n.set(id,(n.get(id)||0)+1)}
+  order.sort((a,b)=>(main&&b===main.id)-(main&&a===main.id)||rankOf(b)-rankOf(a));
+  return mapAll(order,id=>{
+    const m=monsterEntry(id),rank=m&&m.en.template&&m.en.template.Rank,isMain=main&&id===main.id;
+    const summons=m?(m.row.SummonIDList||[]):[],events=m?monsterEvents(m.en):[];
+    const facts=enemyFacts(id,ctx,true);
+    return h('div',{class:isMain?'enemy boss':'enemy'},isMain?h('div',{class:'cap',title:main.why},'Main enemy'):null,
+      h(isMain?'div':'span',{class:isMain?'bossname':''},m&&m.en.template?imgEl(m.en.template.RoundIconPath||m.en.template.IconPath,'',isMain?'portrait':'thumb'):null,stageMonsterLink(id,ctx),counts?h('b',null,' ×'+n.get(id)):null,rank?h('span',{class:'mute small'},' '+rank):null),
+      facts.length?h('div',{class:'facts small'},facts):null,
+      summons.length||events.length?h('div',{class:'under small'},
+        summons.length?h('div',null,h('span',{class:'k'},'Summons: '),summons.map((s,i)=>[i?', ':'',stageMonsterLink(s,ctx),summons.filter(x=>nameOf(x)===nameOf(s)).length>1?h('span',{class:'mute'},' '+s):null])):null,
+        events.length?h('div',null,h('span',{class:'k'},'Battle Events: '),events.map((e,i)=>[i?', ':'',eventLink(e)])):null):null);
+  });
+}
+function waveBlock(model,w,title,main){
+  const out=h('div',{class:'wave'},h('h4',null,'Wave '+w.n));
+  const elites=uniqueBy(w.groups,g=>g.elite);
+  for(const g of elites)out.append(h('div',{class:'small'},h('span',{class:'k'},'Elite ratio: '),eliteText(g.elite),g.fromStage&&w.infinite?h('span',{class:'mute'},' (from the stage)'):null));
+  /* fixed waves set no limits in the data, so nothing is listed for them */
+  if(w.infinite)out.append(h('div',{class:'small'},h('span',{class:'k'},'Max on field: '),String(w.maxField??'?'),h('span',{class:'k'},' · Max spawned from the list: '),String(w.maxSpawn??'?')));
+  if(w.bonus)out.append(h('div',{class:'small'},h('span',{class:'k'},'Wave bonus: '),h('span',{class:'stagef'},'HP +'+fmt(w.bonus.hp*100)+'%, ATK +'+fmt(w.bonus.atk*100)+'%'),h('span',{class:'mute'},' (included in the stats; '),abilityLink(w.ability),h('span',{class:'mute'},')')));
+  else if(w.ability)out.append(h('div',{class:'small'},h('span',{class:'k'},'Wave ability: '),abilityLink(w.ability),' ',h('span',{class:'mono'},'['+w.params.map(fmt).join(', ')+']'),h('span',{class:'mute'},' (not interpreted)')));
+  if(w.missing)out.append(h('div',{class:'note small'},'Wave '+w.id+' is not in StageInfiniteWaveConfig.'));
+  mapAll(w.groups,g=>{
+    if(g.missing)out.append(h('div',{class:'note small'},'Monster group '+g.id+' is not in StageInfiniteMonsterGroup.'));
+    out.append(...enemyEntries(g.monsters,ctxFor(model,title+' · wave '+w.n,w,g),true,main&&main.w===w&&main.g===g?main:null));
+  });
+  return out;
+}
+function stageBlock(id,title,shownBuffs){
+  const model=stageModel(id);
+  if(model.missing)return h('div',{class:'note small'},'Stage '+id+' is not in StageConfig.');
+  const out=h('div');
+  const name=gameName(model.row.StageName);
+  out.append(h('div',{class:'small mute'},'Stage '+id+(name?' · '+name:'')));
+  out.append(h('div',{class:'cap'},'Level'),h('div',null,h('b',null,'Lv. '+model.level),h('span',{class:'mute small'},' for all enemies · hard level group '+model.hardLevelGroup)));
+  out.append(h('div',{class:'small'},h('span',{class:'k'},'Stage elite ratio: '),model.elite!==undefined?eliteText(model.elite):h('span',{class:'mute'},'none; set per wave')));
+  if(model.binding&&!shownBuffs.has(model.binding))out.append(h('div',{class:'cap'},'Stage buff (_BindingMazeBuff)'),buffBlock(model.binding));
+  const main=mainEnemy(model);
+  if(model.events.length)out.append(h('div',{class:'small'},h('span',{class:'k'},'Stage Battle Events (_CreateBattleEvent): '),model.events.map((e,i)=>[i?', ':'',eventLink(e)])));
+  if(model.infiniteMissing)out.append(h('div',{class:'note small'},'This stage uses StageInfiniteGroup '+model.cfg._StageInfiniteGroup+', which has no row in that table; its own MonsterList is not shown.'));
+  out.append(...mapAll(model.waves,w=>waveBlock(model,w,title,main)));
+  if(model.other.length)out.append(h('details',{class:'small'},h('summary',null,'Other stage settings ('+model.other.length+')'),h('div',{class:'mono'},model.other.map(([k,v])=>h('div',null,k+': '+v)))));
+  /* music is a sound detail, so it follows the “Hide visual, sound, UI and timing details” box */
+  if(model.cfg._BGM&&!S.hideFx)out.append(h('details',{class:'small'},h('summary',null,'Music (_BGM)'),h('div',{class:'mono'},model.cfg._BGM)));
+  return out;
+}
+function nodeCard(node,shownBuffs){
+  const out=h('div',{class:'node'},h('h3',null,node.title));
+  if(node.elements)out.append(h('div',{class:'small'},h('span',{class:'k'},'Recommended elements: '),elements(node.elements)));
+  if((node.buffs||[]).length)out.append(h('div',{class:'cap'},node.buffLabel||'Buffs: pick one'),...node.buffs.map(b=>buffBlock(b)));
+  if((node.tags||[]).length)out.append(h('div',{class:'cap'},node.tagLabel||'Stage effects'),...node.tags.map(b=>buffBlock(b)));
+  for(const id of node.events||[])out.append(stageBlock(id,node.ctxTitle||node.title,shownBuffs));
+  if(!(node.events||[]).length)out.append(h('div',{class:'note small'},'No stage listed.'));
+  return out;
+}
+/* rotation picker: previous / next wrap round; a list jumps directly */
+function rotationNav(list,at,label,onPick){
+  const go=i=>onPick(list[(i+list.length)%list.length]);
+  return h('div',{class:'rot'},h('button',{'aria-label':'Previous',onclick:()=>go(at-1)},'◀'),
+    h('select',{'aria-label':'Rotation',onchange:e=>onPick(list[+e.target.value])},list.map((x,i)=>h('option',{value:i,selected:i===at},label(x)))),
+    h('button',{'aria-label':'Next',onclick:()=>go(at+1)},'▶'),h('span',{class:'mute small'},(at+1)+' of '+list.length));
+}
+const nowText=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':00'};
+function diffButtons(list,current,set){
+  return h('div',{class:'row versions',role:'group','aria-label':'Difficulty'},list.map(([k,l])=>h('button',{class:k===current?'on':'','aria-pressed':String(k===current),onclick:()=>set(k)},l)));
+}
+/* the extra mode of a rotation (Starward in Apocalyptic Shadow), read by value shape: its ID is the group's TierceID */
+function tierceOf(g){
+  if(!g.TierceID)return null;
+  const row=rows('chTierce').find(x=>Object.values(x).includes(g.TierceID));if(!row)return null;
+  const v=Object.values(row),mazes=byKey('chMaze','ID'),stages=byKey('stage','StageID');
+  const pre=v.find(x=>typeof x==='number'&&x!==g.TierceID&&mazes.has(x));
+  const arrays=v.filter(x=>Array.isArray(x)&&x.length&&x.every(y=>typeof y==='number'));
+  /* the stage list is the array of stage IDs; the monster preview list holds template IDs that are not stages */
+  const events=arrays.find(a=>a.every(y=>stages.has(y))&&a.every(y=>!byKey('monsterTemplate','MonsterTemplateID').has(y)));
+  const dmg=v.find(x=>Array.isArray(x)&&x.length&&x.every(y=>typeof y==='string'));
+  return {id:g.TierceID,pre,events:events||[],elements:dmg,row};
+}
+function challengePage(sec){
+  const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
+  if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
+  const sched=g=>byKey('schedule','ID').get(g.ScheduleDataID),now=nowText();
+  /* default: the newest rotation that has started */
+  const started=groups.filter(g=>{const s=sched(g);return s&&s.BeginTime<=now});
+  let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||started[started.length-1]||groups[groups.length-1];
+  const at=groups.indexOf(g),s=sched(g);
+  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()}));
+  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.BeginTime.slice(0,10)+' to '+s.EndTime.slice(0,10)+(s.BeginTime<=now&&now<s.EndTime?' · current':s.BeginTime>now?' · upcoming':''):' · no schedule')));
+  const mazes=rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID);
+  if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
+  const key=sec.key+':'+g.GroupID;let m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
+  out.append(diffButtons(mazes.map((x,i)=>[x.ID,(sec.key==='moc'?'Floor ':'Difficulty ')+(x.Floor??i+1)]),m.ID,id=>{S.stageNav.diff[key]=id;render()}));
+  const extra=byKey('chGroupExtra','GroupID').get(g.GroupID)||{},mazeExtra=byKey('chMazeExtra','ID').get(m.ID)||{},tierce=tierceOf(g);
+  const shown=new Set();
+  /* buffs that hold for every stage of this difficulty */
+  const common=h('div');
+  if(m.MazeBuffID){shown.add(m.MazeBuffID);common.append(h('div',{class:'cap'},'All stages'),buffBlock(m.MazeBuffID))}
+  if(g.MazeBuffID&&g.MazeBuffID!==m.MazeBuffID)common.append(h('div',{class:'small mute'},'The group also names buff '+g.MazeBuffID+' (MazeBuffID), which these stages do not bind.'));
+  if(sec.key==='pf'){
+    if((extra.SubMazeBuffList||[]).length)common.append(h('div',{class:'cap'},'Active in all 3 stages (SubMazeBuffList)'),...extra.SubMazeBuffList.map(b=>buffBlock(b)));
+  }
+  if(Object.keys(mazeExtra).length>1)common.append(h('div',{class:'small mute'},Object.entries(mazeExtra).filter(([k])=>!/^(ID|__file)$/.test(k)&&!/^MonsterID\d$/.test(k)).map(([k,v])=>k+': '+JSON.stringify(v)).join(' · ')));
+  out.append(common);
+  /* Apocalyptic Shadow lists buffs per node; Pure Fiction has one BuffList, and one of it is picked in each node */
+  const nodeBuffs=n=>sec.key==='as'?extra['BuffList'+n]||[]:sec.key==='pf'?extra.BuffList||[]:[];
+  const nodes=[1,2].filter(n=>(m['EventIDList'+n]||[]).length).map(n=>({title:'Node '+n,ctxTitle:sec.name+' '+(gameName(m.Name)||'')+' · node '+n,events:m['EventIDList'+n],elements:m['DamageType'+n],buffs:nodeBuffs(n)}));
+  if(tierce&&tierce.pre===m.ID)nodes.push({title:'Node 3 · Starward',ctxTitle:sec.name+' '+(gameName(g.GroupName)||'')+' · Starward',events:tierce.events,elements:tierce.elements,buffs:nodeBuffs(3)});
+  out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
+  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,groupExtra:extra,maze:m,mazeExtra,tierce:tierce&&tierce.row},(k,v)=>k==='__file'?undefined:v,2))));
+  return out;
+}
+function peakPage(){
+  const groups=[...rows('peakGroup')].sort((a,b)=>a.ID-b.ID);
+  if(!groups.length)return h('div',{class:'note'},'No Anomaly Arbitration groups in the data folder. They come from ChallengePeakGroupConfig, ChallengePeakConfig and ChallengePeakBossConfig.');
+  /* no schedule table is known, so the highest ID is the default */
+  const g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1],at=groups.indexOf(g);
+  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.Title)||'Group '+x.ID)+' ('+x.ID+')',x=>{S.stageNav.group.aa=x.ID;render()}));
+  out.append(h('h3',null,gameName(g.Title)||'Group '+g.ID),h('div',{class:'small mute'},'Group '+g.ID+' · each runs for one patch; there is no schedule table, so the newest ID is shown first'));
+  /* in-game names: Knight (I/II/III), King in Check, King in Check: Plight; the normal King is the default */
+  const mode=S.stageNav.diff['aa:'+g.ID]||'normal';
+  const kingName=gameName(byKey('peakLevel','ID').get(g.BossLevelID)?.Title)||'King',plightName=gameName(byKey('peakBoss','ID').get(g.BossLevelID)?.HardTitle)||kingName+': Plight';
+  out.append(diffButtons([['normal',kingName],['plight',plightName]],mode,k=>{S.stageNav.diff['aa:'+g.ID]=k;render()}));
+  const lv=byKey('peakLevel','ID'),boss=byKey('peakBoss','ID').get(g.BossLevelID)||{},king=lv.get(g.BossLevelID)||{},shown=new Set();
+  const nodes=(g.PreLevelIDList||[]).map((id,i)=>{const r=lv.get(id)||{};return {title:gameName(r.Title)||'Knight '+(i+1),events:r.EventIDList,elements:r.DamageType,tags:r.TagList,tagLabel:'Stage effects (TagList)'}});
+  if(mode==='plight')nodes.push({title:plightName,events:boss.HardEventIDList,elements:king.DamageType,tags:boss.HardTagList,tagLabel:'Stage effects (HardTagList)',buffs:boss.BuffList,buffLabel:'Buffs: pick one (BuffList)'});
+  else nodes.push({title:kingName,events:king.EventIDList,elements:king.DamageType,tags:king.TagList,tagLabel:'Stage effects (TagList)',buffs:boss.BuffList,buffLabel:'Buffs: pick one (BuffList)'});
+  for(const n of nodes)n.ctxTitle='Anomaly Arbitration '+(gameName(g.Title)||g.ID)+' · '+n.title;
+  out.append(h('div',{class:'small mute'},'Both Kings share the pickable buffs; their stage effects differ (Plight has the stronger “+” versions). Hard level group 3 has levels 1–100 and a single Lv. 120 row, which the Plight King uses.'));
+  out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
+  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:v,2))));
+  return out;
+}
+function echoPage(){
+  const all=rows('cocoon').filter(r=>r.CocoonType==='TYPE_WEEK');
+  if(!all.length)return h('div',{class:'note'},'No Echo of War rows in the data folder. They come from CocoonConfig, with names from MappingInfo.');
+  const ids=[...new Set(all.map(r=>r.ID))].sort((a,b)=>a-b);
+  const name=id=>{const r=all.find(x=>x.ID===id),mi=rows('mappingInfo').filter(x=>x.ID===r.MappingInfoID);const m=mi.find(x=>x.WorldLevel===undefined)||mi[0];return (m&&gameName(m.Name))||'Echo of War '+id};
+  const id=ids.includes(S.stageNav.group.eow)?S.stageNav.group.eow:ids[ids.length-1],at=ids.indexOf(id);
+  const out=h('div',null,rotationNav(ids,at,x=>name(x)+' ('+x+')',x=>{S.stageNav.group.eow=x;render()}));
+  /* the row per world level is Difficulty I–VI in game; world level 0 has a row but cannot be entered in game */
+  const wl=x=>x.WorldLevel??0,levels=all.filter(r=>r.ID===id).sort((a,b)=>wl(a)-wl(b)),key='eow:'+id;
+  if(!levels.length)return out.append(h('div',{class:'note'},'No difficulties for '+name(id)+'.')),out;
+  const roman=n=>['0','I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n);
+  const r=levels.find(x=>wl(x)===S.stageNav.diff[key])||levels[levels.length-1],label='Difficulty '+roman(wl(r));
+  out.append(h('h3',null,name(id)),h('div',{class:'small mute'},'CocoonConfig '+id+' · '+r.StaminaCost+' power · '+r.MaxChallengeCnt+' runs per week · Difficulty '+roman(wl(r))+' is world level '+wl(r)),
+    wl(r)===0?h('div',{class:'note small'},'World level 0: this row is in the data but cannot be reached in game.'):null);
+  out.append(diffButtons(levels.map(x=>[wl(x),'Difficulty '+roman(wl(x))+(wl(x)===0?' (not in game)':'')]),wl(r),k=>{S.stageNav.diff[key]=k;render()}));
+  out.append(h('div',{class:'nodes'},nodeCard({title:name(id)+' · '+label,ctxTitle:'Echo of War '+name(id)+' · '+label,events:r.StageIDList,elements:r.DamageType},new Set())));
+  return out;
+}
+function stagesPage(){
+  const sec=SECTIONS.find(x=>x.key===S.stageNav.section)||SECTIONS[0];
+  if(!rows('stage').length)return h('div',null,h('h2',null,sec.name),h('div',{class:'note'},'StageConfig and the mode tables are not in the data folder: '+STAGE_FILES+'.'));
+  const page=sec.key==='eow'?echoPage():sec.key==='aa'?peakPage():challengePage(sec);
+  return h('div',null,h('h2',null,sec.name),h('div',{class:'small mute'},'Click an enemy to open it with this stage’s level and multipliers.'),
+    h('label',{class:'small'},h('input',{type:'checkbox',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),page);
+}
+/* shown on a monster page opened from a stage */
+function stageBanner(){
+  const c=S.stageCtx;if(!c)return null;
+  return h('div',{class:'stagebanner'},h('div',null,'Opened from ',h('b',null,c.title),'. ',h('span',{class:'stagef'},'Coloured'),' numbers come from the stage.'),
+    h('div',{class:'small'},'Stage '+c.stageId+' · Lv. '+c.level+' (hard level group '+c.hardLevelGroup+') · elite ratio: ',c.elite!==undefined?eliteText(c.elite):'none',
+      c.waveBonus?[' · wave ability: ',h('span',{class:'stagef'},'HP +'+fmt(c.waveBonus.hp*100)+'%, ATK +'+fmt(c.waveBonus.atk*100)+'%')]:null),
+    h('div',{class:'row'},h('button',{onclick:()=>openStagePath(c.from)},'Back to stage'),h('button',{title:'Shows the monster’s own values and removes the stage from the address',onclick:()=>{S.stageCtx=null;render()}},'Show without stage')));
+}
+
+export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, tierceOf, challengePage, peakPage, echoPage, stagesPage, stageBanner};
