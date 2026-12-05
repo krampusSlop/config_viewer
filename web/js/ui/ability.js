@@ -194,8 +194,11 @@ function node(v,key,ctx){
   if(v.$type)box.append(...summary(v,ctx));
   for(const [k,x] of Object.entries(v)){
     if(k==='$type'||k==='Event'||S.hideFx&&FX_FIELDS.test(k))continue;
-    /* projectile flight data is visual; it is kept if it ever holds tasks of its own */
-    if(S.hideFx&&k==='NewProjectile'&&!NEST.test(JSON.stringify(x)))continue;
+    /* projectile data (Projectile, NewProjectile: effects, path and flight time; in the overworld also its collider and
+       reach) is hidden with the visual details, in battle and overworld alike (user's choice, 2026-12-05). What the
+       projectile does is in OnProjectileHit / OnProjectileLifetimeFinish and its targets in TargetType, which stay.
+       It is kept if it ever holds tasks of its own (none do in the data checked). */
+    if(S.hideFx&&(k==='NewProjectile'||k==='Projectile')&&!NEST.test(JSON.stringify(x)))continue;
     const s=inline(x,k,ctx),a=s!==null?annotate(k,x,ctx,v):null;
     box.append(s!==null?h('div',{class:'kv'},h('span',{class:'k'},(LABEL[k]||k)+': '),s,a?h('span',{class:'mute small'},a):null):h('div',{class:'kv'},h('span',{class:'k'},LABEL[k]||k),node(x,k,ctx)));
   }
