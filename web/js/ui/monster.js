@@ -9,7 +9,7 @@ import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
 import {ref, inline} from './ability.js';
-import {textBody, textBlock, shortBlock, paramLine} from './text.js';
+import {textBody, textBlock, shortBlock, paramLine, skillHeading} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
 
 /* stat = template value × variant ratio × elite group ratio × level ratio; undefined if the template has no such value.
@@ -134,6 +134,17 @@ function delayRatio(v){
   const x=Number(val(v)),change=fmt(Math.abs(1-x)*100)+'%';
   return fmt(x)+(x<1?' (first action advanced '+change+')':x>1?' (first action delayed '+change+')':'');
 }
+/* a skill's DelayRatio: after the skill, its user's next action comes at ratio × base action value (confirmed by the
+   user), so 1.25 reads "Next action delay: 25%" and 0.5 "Next action AA: 50%". [label, amount, ratio], or null for 1. */
+function nextAction(v){
+  const x=Number(val(v));if(!(x>0)||x===1)return null;
+  return [x>1?'Next action delay':'Next action AA',fmt(Math.abs(x-1)*100)+'%',fmt(x)];
+}
+/* the same as a line of a skill's Skill text (class add: an addition over the single-file viewer, ARCHITECTURE.md) */
+function nextActionLine(row){
+  const n=row&&row.DelayRatio!==undefined?nextAction(row.DelayRatio):null;
+  return n?h('div',{class:'small add'},h('span',{class:'k'},n[0]+': '),n[1],h('span',{class:'mute'},' (DelayRatio '+n[2]+')')):null;
+}
 function monsterOverview(en){
   const out=h('div'),r=en.row||{},t=en.template;
   const intro=textBlock(r,'Introduction','MonsterIntroduction');if(intro)out.append(intro);
@@ -175,10 +186,10 @@ function monsterText(en){
   const r=en.row||{},sr=skillRows(en),out=h('div');
   if(!S.textmap)out.append(h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as hashes.'));
   if(!sr.length)out.append(h('div',{class:'note'},'No MonsterSkillConfig rows for this monster.'));
-  for(const row of sr)out.append(h('article',{class:'skill','data-skill':row.SkillID},h('h3',null,withIcon(row.IconPath,'icon',gameName(row.SkillName)||row.SkillTriggerKey||'Skill '+row.SkillID)),
+  for(const row of sr)out.append(h('article',{class:'skill','data-skill':row.SkillID},h('h3',null,withIcon(row.IconPath,'icon',skillHeading(en,row,gameName(row.SkillName)||row.SkillTriggerKey||'Skill '+row.SkillID))),
     h('div',{class:'small mute'},['ID '+row.SkillID,row.SkillTriggerKey,text(row.SkillTypeDesc),text(row.SkillTag),(row.PhaseList||[]).length?'Phases '+row.PhaseList.join(', '):null].filter(Boolean).join(' · ')),
     row.DamageType||row.SPHitBase?h('div',{class:'small'},row.DamageType?[h('span',{class:'k'},'Element: '),elementName(row.DamageType),' ']:null,row.SPHitBase?[h('span',{class:'k'},' SPHitBase: '),h('span',{class:'formula'},fmt(val(row.SPHitBase)))]:null):null,
-    overrideNote(row),
+    nextActionLine(row),overrideNote(row),
     textBlock(row,'Description','SkillDesc',row.ParamList),paramLine(row.ParamList||[])));
   const missing=(r.SkillList||[]).filter(id=>!sr.some(x=>x.SkillID===id));
   if(sr.length&&missing.length)out.append(h('div',{class:'note small'},'Skill IDs without a MonsterSkillConfig row: '+list(missing)));
@@ -192,4 +203,4 @@ function statusBox(def){
     (s.ReadParamList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'ReadParamList: '),array(s.ReadParamList)):null);
 }
 
-export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, monsterOverview, monsterGuide, monsterText, statusBox};
+export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, monsterOverview, monsterGuide, monsterText, statusBox};

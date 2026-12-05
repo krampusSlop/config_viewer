@@ -129,7 +129,7 @@ function ctxFromLink({stage,wave,group,from}){
   const sec=SECTIONS.find(x=>x.key===String(from||'').split('/')[0]);
   return ctxFor(model,(sec?sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from);
 }
-/* weaknesses, toughness, SPD, HP per phase and RES of 40% or more of one enemy in a stage */
+/* weaknesses, toughness, SPD, HP per phase, RES of 40% or more and the first-action advance of one enemy in a stage */
 function enemyFacts(id,ctx,note){
   const st=stageStats(id,ctx);if(!st)return [];
   const r=st.r,facts=[];const f=(k,v)=>facts.push(h('div',null,h('span',{class:'k'},k+': '),v));
@@ -139,6 +139,10 @@ function enemyFacts(id,ctx,note){
   f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(st.en,i+1)),hpMark(st.en,null)]);
   const res=(r.DamageTypeResistance||[]).filter(y=>Number(val(y.Value))>=0.4);
   if(res.length)f('RES 40% or more',h('span',null,res.map((y,i)=>[i?', ':'',elementName(y.DamageType),' ',percent(y.Value)])));
+  /* the first action comes at InitialDelayRatio × base action value: 0.5 is shown as Initial AA: 50% (per the user) */
+  const t=st.en&&st.en.template,idr=t&&t.InitialDelayRatio!==undefined?Number(val(t.InitialDelayRatio)):1;
+  /* class add: an addition over the single-file viewer (ARCHITECTURE.md) */
+  if(idr!==1&&idr>0)facts.push(h('div',{class:'add'},h('span',{class:'k'},(idr<1?'Initial AA':'Initial delay')+': '),fmt(Math.abs(1-idr)*100)+'%'));
   if(note&&st.phases.length>1)facts.unshift(h('div',{class:'small mute'},st.phases.length+' phases; toughness as displayed in game'));
   if(st.noLevel)facts.push(h('div',{class:'note small'},'No level row for Lv. '+ctx.level+' in hard level group '+ctx.hardLevelGroup+'; HP and speed leave out the level ratio.'));
   return facts;

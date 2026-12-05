@@ -6,7 +6,7 @@ import {rows, text, keyText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote} from '../core/entities.js';
 import {seriesRows, participantId, abilityGroups, lcDefault, skillRows, linkedEntities, entityLink, levelsOf, STANCE, skillOf, paramMap} from '../core/queries.js';
 import {ELEMENT, elementName} from './format.js';
-import {statusBox} from './monster.js';
+import {statusBox, nextAction} from './monster.js';
 import {openEntity} from './text.js';
 import {render} from './app.js';
 
@@ -202,6 +202,8 @@ function node(v,key,ctx){
   return box;
 }
 
+/* a monster skill's DelayRatio in its reference line (class add: an addition over the single-file viewer) */
+const nextActionSpan=r=>{const n=r.DelayRatio!==undefined?nextAction(r.DelayRatio):null;return n?h('span',{class:'small add'},' · '+n[0]+' '+n[1]+' (DelayRatio '+n[2]+')'):null};
 /* energy and toughness come from the skill table, not from the ability file */
 function referenceBox(def,skill){
   if(def.kind!=='ability'||!skill)return null;
@@ -209,7 +211,7 @@ function referenceBox(def,skill){
     if(!skill.list.length)return null;
     return h('div',{class:'ref'},skill.list.map(r=>h('div',null,h('b',null,skill.trigger+(gameName(r.SkillName)?' ('+gameName(r.SkillName)+')':'')),h('span',{class:'mute small sid'},' · ID '+r.SkillID),
       h('span',{class:'small'},[r.DamageType?[' · ',elementName(r.DamageType)]:null,r.SPHitBase?' · SPHitBase '+fmt(val(r.SPHitBase)):null,' · parameters '+list(r.ParamList)]),
-      overrideNote(r))));
+      nextActionSpan(r),overrideNote(r))));
   }
   const box=h('div',{class:'ref'}),r=skill.row;
   if(!r){box.append(h('div',{class:'small mute'},'No skill row for '+skill.trigger+', so its energy and toughness are unknown.'));return box}
@@ -221,6 +223,7 @@ function referenceBox(def,skill){
   if(num('SPNeed')!==undefined)f('Energy cost (SPNeed)',fmt(num('SPNeed')));
   if(num('BPAdd')>0)f('Skill points gained (BPAdd)',fmt(num('BPAdd')));
   if(num('BPNeed')>0)f('Skill point cost (BPNeed)',fmt(num('BPNeed')));
+  {const n=r.DelayRatio!==undefined?nextAction(r.DelayRatio):null;if(n)facts.push(h('dt',{class:'add'},n[0]+' (DelayRatio)'),h('dd',{class:'add'},n[1]+' ('+n[2]+')'))}
   if(r.ShowStanceList){
     f('Toughness (ShowStanceList)',['{ '+Object.values(STANCE).map(([i,label])=>label+': '+fmt(val(r.ShowStanceList[i]||0))).join(', ')+' }',
       r.StanceDamageType&&r.StanceDamageType!=='None'?[' · ',elementName(r.StanceDamageType)]:null]);

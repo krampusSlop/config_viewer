@@ -131,11 +131,17 @@ TextMaps of 13 languages). Pointing `dataDir` at a whole game data dump has not 
 files the site does not use.
 
 ## Additions over the single-file viewer
-The site grew out of a single-file viewer. Text it adds to what that viewer showed carries a class: `sid` (skill IDs, Participant IDs)
-and `via` ("from template" notes). A local comparison test kept outside the project leaves those out, so give new
-additions of that kind the same classes.
+The site grew out of a single-file viewer. Text it adds to what that viewer showed carries a class: `sid` (skill IDs, Participant IDs),
+`via` ("from template" notes) and `add` (other added values: Initial AA on stage pages, a skill's next action delay).
+A local comparison test kept outside the project leaves those out, so give new additions the same classes (`add` when
+no other fits).
 
-Other additions: on the Skill text tab a skill's name links to its section on the Abilities tab (`abilityOfSkill` in
-`ui/text.js`). A skill whose level follows another character's Eidolon (Aeon ★ Aha's Eidolon 0/2, `AvatarSeriesSkill`)
+A skill's `DelayRatio` (MonsterSkillConfig; also two Battle Event skills) sets its user's next action at ratio × base
+action value, as the template's `InitialDelayRatio` does for the first action (both confirmed by the user). Shown,
+where not 1, as "Next action delay: 25%" / "Next action AA: 60%" on Skill text and in the Abilities tab's skill
+reference values (`nextAction` in `ui/monster.js`), and the initial one on stage pages as "Initial AA: 50%".
+
+Other additions: on the Skill text tab a skill's name links to its section on the Abilities tab (`skillHeading` and
+`abilityOfSkill` in `ui/text.js`; characters, servants, Battle Events and monsters). A skill whose level follows another character's Eidolon (Aeon ★ Aha's Eidolon 0/2, `AvatarSeriesSkill`)
 has the same Eidolon buttons on the Abilities tab as on the Skill text tab (`eidolonPicker` in `ui/ability.js`), in
 place of the skill level menu, which does not apply to it.

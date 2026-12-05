@@ -8,7 +8,7 @@ import {S} from '../core/state.js';
 import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {words, termsFor, aliasKey} from '../core/terms.js';
 import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
-import {byKey, monsterText} from './monster.js';
+import {byKey, monsterText, nextActionLine} from './monster.js';
 import {ref, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
 
@@ -136,6 +136,11 @@ function abilityOfSkill(en,row){
   const names=g?g.names.filter(n=>S.defs.has(n)):[],name=names.find(n=>!/Camera/i.test(n))||names[0];return name?S.defs.get(name)[0]:null;
 }
 function openAbility(d){S.tab='abilities';S.def=d;render();afterRender(()=>{const x=document.querySelector('#main .item.on');if(x)x.scrollIntoView({block:'center'})})}
+/* a skill's name, linking to its section on the Abilities tab where it has one */
+function skillHeading(en,row,label){
+  const d=abilityOfSkill(en,row);
+  return d?h('button',{class:'link',title:'Opens '+d.name+' on the Abilities tab',onclick:()=>openAbility(d)},label):label;
+}
 /* one block per skill, at the selected level or the entity's default */
 function skillArticles(en,sr){
   return [...new Set(sr.map(r=>r.SkillID))].map(id=>{
@@ -145,11 +150,10 @@ function skillArticles(en,sr){
     const pid=participantId(id),withPid=list=>[PARTICIPANT_TERM,...(list||[]).filter(x=>x!==PARTICIPANT_TERM)];
     const trow=pid===undefined?row:Object.assign({},row,{ExtraEffectIDList:withPid(row.ExtraEffectIDList),SimpleExtraEffectIDList:withPid(row.SimpleExtraEffectIDList)});
     const pterm=pid===undefined?null:termsOf([PARTICIPANT_TERM])[0];
-    /* the name links to the skill's section on the Abilities tab, where it has one */
-    const label=text(row.SkillName)||row.SkillTriggerKey||'Skill '+id,d=abilityOfSkill(en,row);
-    return h('article',{class:'skill','data-skill':id},h('h3',null,withIcon(row.SkillIcon||row.UltraSkillIcon,'icon',d?h('button',{class:'link',title:'Opens '+d.name+' on the Abilities tab',onclick:()=>openAbility(d)},label):label)),
+    return h('article',{class:'skill','data-skill':id},h('h3',null,withIcon(row.SkillIcon||row.UltraSkillIcon,'icon',skillHeading(en,row,text(row.SkillName)||row.SkillTriggerKey||'Skill '+id))),
       h('div',{class:'small mute'},['ID '+id,row.SkillTriggerKey,kind,text(row.SkillTypeDesc),text(row.SkillTag),row.Level?'Lv. '+row.Level:null].filter(Boolean).join(' · ')),
       pid===undefined?null:h('div',{class:'small sid'},h('span',pterm&&pterm.plain?{class:'k tip',title:pterm.plain}:{class:'k'},pterm&&pterm.name!=='Term '+PARTICIPANT_TERM?pterm.name:'Participant ID'),': ',h('b',null,String(pid))),
+      nextActionLine(row),
       text(row.SkillName)===undefined&&row.SkillName?h('div',{class:'mono small mute'},'name hash '+val(row.SkillName)):null,
       textBlock(trow,'Description','SkillDesc',params),shortBlock(trow,'SimpleSkillDesc',row.SimpleParamList||params,en.key+':'+id),
       seriesBlock(id,en),linkedBlock(id),paramLine(params));
@@ -212,4 +216,4 @@ function textTab(en){
   return out;
 }
 
-export {gameText, termsOf, termIds, popup, linkedSkillIds, linkedSkills, withTerms, textBody, textBlock, shortBlock, openEntity, linkedBlock, paramLine, keyBlock, rankArticle, skillArticles, seriesBlock, openTrace, textTab};
+export {skillHeading, gameText, termsOf, termIds, popup, linkedSkillIds, linkedSkills, withTerms, textBody, textBlock, shortBlock, openEntity, linkedBlock, paramLine, keyBlock, rankArticle, skillArticles, seriesBlock, openTrace, textTab};
