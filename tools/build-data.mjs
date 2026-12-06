@@ -174,7 +174,7 @@ async function build(id,tmp,log){
     eventDefs:[...ec.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),eventMonsters:[...ec.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])])});
 
   /* entities: what the sidebar needs, plus where the rest of each one lives */
-  const at=r=>rowAt.get(r),icon=e=>{const r=e.row||{},t=e.template;return (e.group==='Monsters'?t&&(t.RoundIconPath||t.IconPath):r.AvatarSideIconPath||r.DefaultAvatarHeadIconPath||r.HeadIcon||r.ThumbnailPath||r.SetIconPath)||undefined};
+  const at=r=>rowAt.get(r),icon=e=>{const r=e.row||{},t=e.template;return e.icon||(e.group==='Monsters'?t&&(t.RoundIconPath||t.IconPath):r.AvatarSideIconPath||r.DefaultAvatarHeadIconPath||r.HeadIcon||r.ThumbnailPath||r.SetIconPath)||undefined};
   /* skills, for search: ID, name, trigger, table, and the entries whose pages show the skill (a character's page also
      shows its memosprites' skills, so the character counts too). A monster counts for the skills of all its variants. */
   const SKILL_KIND={Characters:'avatarSkill',Servants:'servantSkill','Battle Events':'beSkill','Light Cones':'equipSkill','Skill pools':'commonSkill'};
@@ -200,7 +200,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e)};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}
@@ -212,7 +212,8 @@ async function build(id,tmp,log){
   write('imagepaths',[...images].sort());
 
   /* names in every language: the entries' (made by the same code, with that language's TextMap) and the skills' */
-  const names=()=>{const label=new Map(state.ents.map(e=>[e.key,e.label]));return [entities.map(e=>label.get(e.group+':'+e.id)??e.label),skillSource.map(r=>gameName(r.SkillName)||'')]};
+  /* a Currency Wars entry's subtitle is game text too (its type: Diamond, Hacking Component, …), so it comes as [label, sub] */
+  const names=()=>{const label=new Map(state.ents.map(e=>[e.key,e.cw&&e.sub?[e.label,e.sub]:e.label]));return [entities.map(e=>label.get(e.group+':'+e.id)??e.label),skillSource.map(r=>gameName(r.SkillName)||'')]};
   const writeNames=l=>{const [labels,skillNames]=names();write(`text/${l}/labels`,labels);write(`text/${l}/skills`,skillNames)};
   writeNames(lang);
 

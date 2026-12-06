@@ -1,7 +1,9 @@
 import {start, onBusy, onFailure, load, languages, chooseLanguage} from './core/remote.js';
 import {S} from './core/state.js';
 import {$, h} from './ui/dom.js';
-import {render} from './ui/app.js';
+import {render, rememberBox} from './ui/app.js';
+import {isCwMode} from './ui/cw.js';
+import {isCw} from './core/cw.js';
 import {renderList} from './ui/sidebar.js';
 import {startRouter, goBack, goForward} from './ui/router.js';
 
@@ -10,15 +12,18 @@ onBusy.add(n=>{document.body.classList.toggle('busy',n>0)});
 onFailure(e=>{console.error(e);status('Could not load data: '+(e.message||e))});
 
 let typing;
-$('search').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(renderList,80)});
+$('search').addEventListener('input',()=>{rememberBox();clearTimeout(typing);typing=setTimeout(renderList,80)});
 $('search').addEventListener('focus',()=>{load('search').catch(()=>{})},{once:true});
 /* Enter: every match, with IDs, on the search page */
-$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();Object.assign(S,{mode:'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
+/* in Currency Wars, its own search page */
+$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();Object.assign(S,{mode:isCwMode()?'cwsearch':'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
 $('back').addEventListener('click',goBack);
 $('forward').addEventListener('click',goForward);
 $('home').addEventListener('click',e=>{e.preventDefault();Object.assign(S,{mode:'home',notFound:null,stageCtx:null,wantStage:null});render()});
-$('modeViewer').addEventListener('click',()=>{S.mode=S.sel?'viewer':'home';S.notFound=null;render()});
+/* each section's button returns to where that section was last */
+$('modeViewer').addEventListener('click',()=>{const l=S.last.viewer;if(S.mode!=='viewer'&&l)Object.assign(S,{sel:l.sel,tab:l.tab,def:l.def,wantDef:null,skillLevel:null});S.mode=S.sel&&!isCw(S.sel)?'viewer':'home';S.notFound=null;render()});
 $('modeStages').addEventListener('click',()=>{S.mode='stages';S.notFound=null;render()});
+$('modeCW').addEventListener('click',()=>{if(S.mode==='cw')return;const l=S.last.cw;Object.assign(S,{mode:'cw',sel:l?l.sel:null,tab:l?l.tab:'overview',def:l?l.def:null,wantDef:null,skillLevel:null,notFound:null,stageCtx:null,wantStage:null});render()});
 /* "/" goes to the search box */
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!$('search').hidden){e.preventDefault();$('search').focus()}});
 /* span buttons: Enter and Space press them; a disabled one does nothing; a click that ends a text selection

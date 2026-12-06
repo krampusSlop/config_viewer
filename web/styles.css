@@ -108,3 +108,9 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 /* search page */
 .searchpage table{width:100%;margin:4px 0 6px}.searchpage td .thumb{width:20px;height:20px;margin-right:6px;vertical-align:middle}
 .results{margin:16px 0}.results h3{margin:0 0 4px}tr.idmatch td{background:var(--sunk)}
+/* Currency Wars */
+.cwseason{margin:0 0 6px}.cwseason button{padding:2px 10px}
+.cwtop{font-weight:600}
+.cwgrp{margin-left:8px}.cwgrp>summary{margin:8px 0 2px}
+.recipes{margin:6px 0 10px}.recipe{padding:3px 0;border-bottom:1px solid var(--line)}.recipe .thumb{width:20px;height:20px;margin-right:4px}
+.cwpair{position:sticky;top:-12px;z-index:3;background:var(--panel);padding:6px 0 4px;margin-top:4px}

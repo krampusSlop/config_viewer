@@ -21,6 +21,8 @@ function abilityGroups(en,countOnly){
   else if(en.group==='Skill pools'){for(const sk of poolSkills(en.pool))add('Skill '+sk.id+(sk.name?' '+sk.name:''),sk.abilities,{trigger:sk.name,skillId:sk.id});basis='From '+stem(en.file)+'.json (ConfigCommonSkillPool).'}
   else if(en.group==='Light Cones'){const table=rows('equipSkill').filter(r=>r.SkillID===en.skillId).map(r=>r.AbilityName);add('Light Cone abilities',[...table,...(S.lc.get(en.id)||[])].filter(Boolean));basis='Linked by EquipmentSkillConfig, or by the ID in the ability or modifier name.'}
   else if(en.group==='Relics'){const by={};const linked=new Map(S.relics.get(en.id)||[]);for(const r of relicRows(en))if(r.AbilityName)linked.set(r.AbilityName,r.RequireNum);for(const [n,pieces] of linked)(by[pieces||0]=by[pieces||0]||[]).push(n);for(const k of Object.keys(by).sort())add(+k?k+'-piece effect':'Abilities (piece count not stated)',by[k]);basis='Linked by RelicSetSkillConfig, or by the set ID in the ability’s inputs or modifier names.'}
+  /* Currency Wars equipment: the ability its GridFightEquipment row names; values come from the row (paramMap) */
+  else if(en.cw){if(en.row.AbilityName)add('Equipment ability',[en.row.AbilityName]);basis='The ability named by GridFightEquipment (AbilityName).'}
   else{
     if(en.cfgRow){add('Listed in BattleEventConfig',en.cfgRow.AbilityList||[]);basis='Listed names come from BattleEventConfig. '}
     if(cfg){fromConfig();basis+='Skill groups come from '+en.config+'.json.'}
@@ -209,6 +211,10 @@ function skillOf(en,def){
 /* hash -> {label,value} for inputs mapped to skill parameters by the config or by the ability itself */
 function paramMap(en,def){
   const out=new Map();if(!en)return out;
+  /* Currency Wars equipment abilities read their values as #ADF_1, #ADF_2, …: the equipment's ParamList[0], [1], …
+     (every #ADF_n these abilities read is within the row's ParamList, and descriptions' #n are the same positions;
+     values confirmed in game by the user on Anti-Grav Boots, 12% / 24%) */
+  if(en.cw){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1)+': GridFightEquipment ParamList['+i+']',value:val(x)}));return out}
   /* an Advanced ability always takes Novaflare values, whichever version is on screen */
   if(def&&isNovaName(ownerName(def)))en=novaView(en);
   const skill=def?skillOf(en,def):null,who=skill?skill.en:en;

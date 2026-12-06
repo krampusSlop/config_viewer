@@ -13,6 +13,7 @@ const BY_GROUP={
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill monsterStatus'),text:T('relicSkill extraEffect')},
   'Skill pools':{overview:T('commonSkill'),abilities:T('commonSkill monsterStatus elationSkill'),text:T('commonSkill extraEffect elationSkill')},
   'Ability files':{overview:[],abilities:T('monsterStatus avatar avatarSkill'),text:[]},
+  'Currency Wars equipment':{overview:T('cwEquip cwConsumable cwItem cwCategory cwTag cwCraft cwSeasonCraft cwProperty avatarProperty extraEffect cwConst'),abilities:T('cwEquip cwItem monsterStatus'),recipes:T('cwEquip cwConsumable cwItem cwCraft cwSeasonCraft')},
 };
 const STAGE=[...T('stageBuff monster monsterTemplate hardLevel eliteGroup infElite monsterSkill'),'stages','scans'];
 const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters'),pf:T('infGroup infWave infMonsters')};
@@ -21,6 +22,8 @@ function prefetchFor(){
   const keys=['defs','names','enums'];
   if(S.mode==='search')keys.push('search','skills');
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['eow','aa'].includes(S.stageNav.section)?[]:CHALLENGE));
+  else if(S.mode==='cwsearch')keys.push('search');
+  else if(S.mode==='cw'&&S.sel&&S.sel.cw)keys.push(...BY_GROUP[S.sel.group][S.tab]||[]);
   else if(S.mode==='viewer'&&S.sel){
     const e=S.sel;keys.push(...BY_GROUP[e.group][S.tab]||[]);
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));

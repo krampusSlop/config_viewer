@@ -11,6 +11,8 @@ import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
 import {byKey, monsterText, nextActionLine} from './monster.js';
 import {ref, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
+import {isCw} from '../core/cw.js';
+import {openCw} from './cw.js';
 
 /* why a page has no skill text: the entity lists no skills (most GridFight Battle Events), or none of its skill IDs has a row */
 function noSkillText(en){
@@ -96,7 +98,8 @@ function shortBlock(row,f,params,key,title){
   d.addEventListener('toggle',()=>{S.openShort[key]=d.open});
   return d;
 }
-function openEntity(e,ctx){S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
+/* a Currency Wars entry opens in its own section */
+function openEntity(e,ctx){if(isCw(e))return openCw(e);S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));

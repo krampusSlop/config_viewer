@@ -5,6 +5,11 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeStoryGroupExtra:'chGroupExtra',ChallengeBossGroupExtra:'chGroupExtra',ChallengeStoryMazeExtra:'chMazeExtra',ChallengeBossMazeExtra:'chMazeExtra',
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
   ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo'};
+/* Currency Wars (GridFight) equipment tables; the game has about 200 GridFight tables, many of the same shapes, so
+   these are matched by exact file name too */
+const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',
+  GridFightSeasonItem:'cwSeasonItem',GridFightCraftConfig:'cwCraft',GridFightSeasonCraft:'cwSeasonCraft',GridFightEquipUpgrade:'cwUpgrade',
+  GridFightEquipTag:'cwTag',GridFightConstCommon:'cwConst',GridFightRolePropertyConfig:'cwProperty'};
 function classify(name,d){
   if(/\.layout$/i.test(stem(name)))return 'layout';
   if(isObj(d)){
@@ -35,6 +40,9 @@ function classify(name,d){
     if(has('ElationSkillID'))return 'elationSkill';
     /* stage and endgame tables: several share a shape, so they are matched by exact file name */
     if(Object.hasOwn(STAGE_TABLES,table))return STAGE_TABLES[table];
+    if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
+    /* the game's names of character stats (Break Effect, …) */
+    if(table==='AvatarPropertyConfig')return 'avatarProperty';
     /* monster tables come first: their skill rows would otherwise pass for Battle Event skills */
     if(has('MonsterID','MonsterTemplateID','SkillList'))return 'monster';
     if(has('MonsterTemplateID','JsonConfig'))return 'monsterTemplate';
@@ -77,4 +85,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, classify};
+export {STAGE_TABLES, CW_TABLES, classify};

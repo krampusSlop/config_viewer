@@ -8,6 +8,7 @@ import {imgEl} from './images.js';
 import {openEntity, openTrace} from './text.js';
 import {GROUPS} from './sidebar.js';
 import {render} from './app.js';
+import {isCw} from '../core/cw.js';
 
 const FIRST=100,MOST=2000;
 const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',pool:'Skill pool',made:'Modifier made from a template'};
@@ -42,11 +43,12 @@ function searchPage(){
   const missing=['search','skills','defs'].filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
   const extra=need('search'),num=/^\d+$/.test(q),withHidden=!!S.searchHidden;
   const matches=e=>(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra[e.no]||'')).toLowerCase().includes(low);
-  const hidden=S.ents.filter(e=>e.hidden),hiddenMatches=hidden.filter(matches).length;
+  /* Currency Wars entries have their own section and search page */
+  const hidden=S.ents.filter(e=>e.hidden&&!isCw(e)),hiddenMatches=hidden.filter(matches).length;
   const hiddenPools=new Set(hidden.filter(e=>e.group==='Skill pools').map(e=>e.id));
 
   /* entries: what the sidebar finds, all of it, with the reason */
-  const ents=S.ents.filter(e=>(withHidden||!e.hidden)&&matches(e)).map(e=>{
+  const ents=S.ents.filter(e=>!isCw(e)&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
     const exact=String(e.id)===q||(e.ids||[]).some(x=>String(x)===q)||skillsOf(e.no).some(s=>String(s[0])===q);
     const variant=e.group==='Monsters'&&(e.ids||[]).find(x=>String(x).includes(low)&&x!==e.id);
     const skill=skillsOf(e.no).find(s=>String(s[0])===q)||skillsOf(e.no).find(s=>String(s[0]).includes(low));

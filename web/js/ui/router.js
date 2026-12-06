@@ -6,6 +6,8 @@ import {need, Pending, loadAll} from '../core/remote.js';
 import {$} from './dom.js';
 import {render} from './app.js';
 import {ctxFromLink} from './stages.js';
+import {cwById, cwSeason, latestSeason, inSeason} from '../core/cw.js';
+import {CW_TAB_KEYS} from './cw.js';
 
 const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
@@ -26,6 +28,15 @@ function urlOf(){
   if(S.mode==='home')return '#/';
   if(S.mode==='search'){const p=[S.query?'q='+enc(S.query):null,S.searchHidden?'hidden=1':null].filter(Boolean);return '#/search'+(p.length?'?'+p.join('&'):'')}
   if(S.mode==='stages')return '#/stages/'+stagePath();
+  /* Currency Wars: #/cw (landing page), #/cw/equipment/ID, #/cw/search?q=; season= when it is not the latest */
+  if(S.mode==='cwsearch')return '#/cw/search'+(S.query?'?q='+enc(S.query):'');
+  if(S.mode==='cw'){
+    const q=[],e=S.sel&&S.sel.cw?S.sel:null;
+    if(e&&S.tab!=='overview')q.push('tab='+S.tab);
+    if(e&&S.tab==='abilities'&&S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}
+    if(cwSeason()!==latestSeason())q.push('season='+cwSeason());
+    return '#/cw'+(e?'/equipment/'+e.id:'')+(q.length?'?'+q.join('&'):'');
+  }
   const q=[];
   const e=S.sel;if(!e)return '#/';
   if(S.tab!=='overview')q.push('tab='+S.tab);
@@ -48,6 +59,17 @@ function readUrl(hash){
   S.stageCtx=null;S.wantStage=null;S.def=null;S.skillLevel=null;S.wantDef=null;
   if(!parts.length){S.mode='home';S.sel=null;return true}
   if(parts[0]==='search'&&parts.length===1){S.mode='search';S.query=q.q||'';S.searchHidden=q.hidden==='1';S.searchAll={};return true}
+  if(parts[0]==='cw'){
+    const season=/^\d+$/.test(q.season||'')?+q.season:undefined;
+    if(parts[1]==='search'&&parts.length===2){S.mode='cwsearch';S.query=q.q||'';return true}
+    if(parts.length===1){S.mode='cw';S.sel=null;S.cwSeason=season;return true}
+    const e=parts[1]==='equipment'&&parts.length===3&&/^\d+$/.test(parts[2])?cwById(+parts[2]):null;if(!e)return false;
+    S.mode='cw';S.sel=e;S.tab=CW_TAB_KEYS.includes(q.tab)?q.tab:'overview';S.cwSeason=season;
+    /* an entry of another season opens in its own (latest) season */
+    if(!inSeason(e,cwSeason()))S.cwSeason=e.cw.seasons[e.cw.seasons.length-1];
+    if(q.def)S.wantDef={name:q.def,n:+q.n||1};
+    return true;
+  }
   if(parts[0]==='stages'){
     const num=x=>/^\d+$/.test(x)?+x:x;
     if(parts[1]&&!SECTION_KEYS.includes(parts[1]))return false;
@@ -66,13 +88,14 @@ function readUrl(hash){
   return true;
 }
 
-const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
+const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden]:S.mode==='cwsearch'?['cwsearch',S.query]
+  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,cwSeason()]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,cwSeason:S.cwSeason});
 function applySnap(p){
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchAll:{}});
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchAll:{},cwSeason:p.cwSeason});
 }
 /* the stage page an address names ("as/3022/1"); without one, the last stage page */
 function openStagePath(from){
@@ -132,7 +155,7 @@ function go(st){
     pendingScroll=0;S.notFound=found?null:location.hash;
   }
   /* the search box shows what a search page searched for */
-  if(S.mode==='search')$('search').value=S.query;
+  if(S.mode==='search'||S.mode==='cwsearch')$('search').value=S.query;
   render();
 }
 function startRouter(){

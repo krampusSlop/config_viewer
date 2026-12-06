@@ -3,6 +3,7 @@ import {S} from './state.js';
 import {rows, text, keyText} from './text.js';
 import {abilityGroups, hasNova, novaView} from './queries.js';
 import {h, list} from '../ui/dom.js';
+import {cwEntities} from './cw.js';
 
 function exRank(r){
   const v=Object.entries(r).filter(([k])=>k!=='__file').map(x=>x[1]);
@@ -76,6 +77,8 @@ function buildEntities(){
   for(const p of S.pools){const dir=p.file.split('/').slice(-2,-1)[0];e.push({group:'Skill pools',id:p.name,label:p.name,sub:dir==='ConfigCommonSkillPool'?'':dir,pool:p.pool,file:p.file,hidden:/^(FateRin|GridFight)$/.test(dir)||/^(FateRin|GridFight)/.test(stem(p.file))||/GridFight/.test(p.name)})}
   for(const f of S.abilityFiles)e.push({group:'Ability files',id:f,label:stem(f),sub:stems.get(stem(f))>1?f.split('/').slice(-2,-1)[0]||'':'',file:f});
   e.push(...monsterEntities());
+  /* Currency Wars equipment: its own section, not in the Viewer's lists (core/cw.js) */
+  e.push(...cwEntities());
   for(const x of e){
     x.key=x.group+':'+x.id;
     const g=abilityGroups(x,true);x.score=g.count;

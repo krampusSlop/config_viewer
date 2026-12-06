@@ -162,7 +162,9 @@ async function start(dataRoot){
   /* the entries' names in the chosen language (the build's default language is in boot) */
   const labels=await getJson(`text/${lang}/labels`).catch(()=>null);
   S.remote=true;S.textmap={};S.imageFiles=images.files||{};
-  S.ents=b.entities.map((x,i)=>makeEntity(labels&&typeof labels[i]==='string'?{...x,label:labels[i]}:x,i));
+  /* a label, or [label, subtitle] where the subtitle is game text too (Currency Wars types) */
+  const named=(x,l)=>typeof l==='string'?{...x,label:l}:Array.isArray(l)?{...x,label:l[0],sub:l[1]}:x;
+  S.ents=b.entities.map((x,i)=>makeEntity(labels?named(x,labels[i]):x,i));
   S.configs=new Map(b.configs.map(([name,path],n)=>[name,{path,get d(){return need('config:'+n)}}]));
   S.configNo=new Map(b.configs.map(([name],n)=>[name,n]));
   for(const k of ['defs','pools','abilityFiles','oldFiles','sharedFiles','lc','relics','back','index','instances'])Object.defineProperty(S,k,{configurable:true,get:()=>need('defs')[k]});

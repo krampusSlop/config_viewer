@@ -320,7 +320,7 @@ function abilitiesTab(en){
   const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
-  if(pm.size)out.append(h('div',{class:'small mute'},'In formulas, hover an underlined number to see its source: SkillP01[2] means parameter index 2 of SkillP01 (counting from 0). A name in place of a number has no known value.'));
+  if(pm.size)out.append(h('div',{class:'small mute'},en.cw?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':'In formulas, hover an underlined number to see its source: SkillP01[2] means parameter index 2 of SkillP01 (counting from 0). A name in place of a number has no known value.'));
   if(en.group==='Monsters'&&skillRows(en).some(x=>x.overriddenAt))out.append(h('div',{class:'small mute'},OVERRIDE_NOTE));
   if(skillRows(en).length&&!['Light Cones','Monsters'].includes(en.group))out.append(h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),LEVEL_NOTE));
   const view=S.def?h('div',null,mine.has(S.def.name)?null:h('div',{class:'small mute'},'Followed a link outside this entity’s lists.'),defView(S.def,pm,skill)):h('div',{class:'note'},'No definitions to show: the data folder has no ability definitions for this entity.');

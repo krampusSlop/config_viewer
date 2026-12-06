@@ -14,12 +14,24 @@ import {Pending, loadAll} from '../core/remote.js';
 import {homePage} from './home.js';
 import {searchPage} from './search.js';
 import {prefetchFor} from './prefetch.js';
+import {isCwMode, renderCwList, cwPage, cwSearchPage} from './cw.js';
 
 /* Draws the current place. If data is missing it is fetched and the page drawn again; the old page stays visible,
    dimmed, meanwhile. A newer render makes an unfinished one stop. */
 let turn=0;
 /* which page is shown: another entity or stage page starts at the top; tabs, definitions and settings keep the scroll */
-const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='stages'?'stages|'+S.stageNav.section+'|'+S.stageNav.group[S.stageNav.section]:S.mode==='viewer'&&S.sel?S.sel.key:'home';
+/* the two versions of one Currency Wars equipment (Advanced / Privileged) count as one page */
+const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='cwsearch'?'cwsearch|'+S.query:S.mode==='cw'?'cw|'+(S.sel&&S.sel.cw?Math.min(S.sel.id,S.sel.cw.pair??S.sel.id):'home')
+  :S.mode==='stages'?'stages|'+S.stageNav.section+'|'+S.stageNav.group[S.stageNav.section]:S.mode==='viewer'&&S.sel?S.sel.key:'home';
+/* the Viewer and Currency Wars share the search box; each keeps its own text */
+const sectionOf=m=>m==='cw'||m==='cwsearch'?'cw':m==='stages'?'stages':'viewer';
+const boxText={};let boxSection=null;
+function syncSearchBox(){
+  const sec=sectionOf(S.mode);if(sec===boxSection)return;boxSection=sec;
+  $('search').value=S.mode==='search'||S.mode==='cwsearch'?S.query||'':boxText[sec]||'';
+  $('search').placeholder=sec==='cw'?'Search equipment: name, ID or type':'Search name, ID or file';
+}
+const rememberBox=()=>{boxText[sectionOf(S.mode)]=$('search').value};
 let shown=null;
 function render(){
   const mine=++turn;
@@ -44,12 +56,14 @@ function render(){
   const show=page=>{
     document.body.classList.remove('waiting');
     const m=$('main'),y=m.scrollTop,p=pageOf();m.replaceChildren(...page);m.scrollTop=p===shown?y:0;shown=p;
-    $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';
-    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.query?'Search: '+S.query+' · ':'Search · '):'')+'HSR Config Viewer';
+    $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';$('modeCW').className=isCwMode()?'on':'';
+    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':'')+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':'')+'HSR Config Viewer';
+    /* where each section was last, for its button in the top bar */
+    if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def};
     settlePlace();setRendering(false);
   };
-  $('search').hidden=S.mode==='stages';
-  if(S.mode==='stages')renderStageList();else renderList();
+  $('search').hidden=S.mode==='stages';syncSearchBox();
+  if(S.mode==='stages')renderStageList();else if(isCwMode())renderCwList();else renderList();
   attempt();
 }
 /* the elements of the page; reads data freely and changes nothing on screen, so it can be repeated */
@@ -57,7 +71,9 @@ function buildPage(){
   if(S.notFound)return [h('h2',null,'Nothing here'),h('p',null,'No page for ',h('span',{class:'mono'},S.notFound),'.')];
   if(S.mode==='stages')return [stagesPage()];
   if(S.mode==='search')return [searchPage()];
+  if(S.mode==='cwsearch')return [cwSearchPage()];
   resolveDef();
+  if(S.mode==='cw')return [cwPage()];
   const en=S.sel;
   if(en&&en.group==='Monsters'&&S.mode==='viewer')resolveStage();
   if(!en||S.mode==='home')return [homePage()];
@@ -76,4 +92,4 @@ function buildPage(){
   return [head,...[versions,picker,monster?stageBanner():null].filter(Boolean),tabs,S.tab==='overview'?overview(v):S.tab==='abilities'?abilitiesTab(v):textTab(v)];
 }
 
-export {render};
+export {render, rememberBox};

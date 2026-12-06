@@ -31,7 +31,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners, its text |
 | `config/<n>` | one character / monster / event / servant config |
 | `table/<kind>` + `text/<lang>/table/<kind>` | one table, and only the game text its rows use (one text file per language) |
-| `text/<lang>/def/<n>`, `labels`, `skills`, `aliases` | the text a definition file uses; the entries' names; the skills' names; every tooltip term with the underlined strings that stand for it (per language, see below) |
+| `text/<lang>/def/<n>`, `labels`, `skills`, `aliases` | the text a definition file uses; the entries' names (`[name, subtitle]` for Currency Wars entries, whose subtitle is game text too); the skills' names; every tooltip term with the underlined strings that stand for it (per language, see below) |
 | `stage/<n>`, `stage/index` | StageConfig in pieces of 400, by StageID |
 | `scans` | max HP flags, linked HP, created Battle Events (need the whole data set) |
 | `names`, `enums` | hash names, enum names |
@@ -55,6 +55,8 @@ A monster opened from a stage adds `stage=STAGEID&wave=N[&group=I]&from=pf-2010`
 data (`ctxFromLink`), `group` picks the monster group in a wave with several (own elite ratio), `from` is the stage page for
 "Back to stage". A link shows a plainer banner title ("Pure Fiction · stage … · wave 2"). "Show without stage" drops the
 parameters. Sliders, scroll and the full stage title are in `history.state`: they survive Back, Forward and reload, not links.
+`#/cw` is the Currency Wars section's landing page, `#/cw/equipment/ID?tab=abilities|recipes&season=1` an equipment page
+and `#/cw/search?q=TEXT` its search page (see "Currency Wars" below); `season=` is left out for the latest season.
 `#/search?q=TEXT` is the search page (Enter in the search box, `ui/search.js`): entries with IDs and what matched,
 skills by ID or name (from `skills`), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
@@ -78,7 +80,10 @@ files and everything else. Files are recognised by their content (`web/js/core/c
 folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
   `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `MazeBuff`, `CocoonConfig`,
-  `MappingInfo`), `EliteGroup`, `HardLevelGroup` and `CommonAvatarSkillConfig`. `AvatarConfigEnhanced`,
+  `MappingInfo`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
+  `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
+  `GridFightSeasonCraft`, `GridFightEquipUpgrade`, `GridFightEquipTag`, `GridFightConstCommon`,
+  `GridFightRolePropertyConfig`; `CW_TABLES` in `classify.js`) and `AvatarPropertyConfig` (the game's stat names). `AvatarConfigEnhanced`,
   `GridFightBackRoleRank` and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
   "AvatarSkill" and "Avatar" in a name tell some skill and source tables apart. So keep the game's file names (an
   8-character hash prefix such as `0a1b2c3d-` is ignored).
@@ -145,3 +150,45 @@ Other additions: on the Skill text tab a skill's name links to its section on th
 `abilityOfSkill` in `ui/text.js`; characters, servants, Battle Events and monsters). A skill whose level follows another character's Eidolon (Aeon ★ Aha's Eidolon 0/2, `AvatarSeriesSkill`)
 has the same Eidolon buttons on the Abilities tab as on the Skill text tab (`eidolonPicker` in `ui/ability.js`), in
 place of the skill level menu, which does not apply to it.
+
+## Currency Wars
+A section of its own (top bar button, `S.mode` `cw` and `cwsearch`), like Stages, built from the GridFight tables
+listed under "Data folder". Model: `core/cw.js` (also run by the build); pages: `ui/cw.js`. Its entries are entities
+of group "Currency Wars equipment" (one per `GridFightEquipment` or `GridFightConsumables` ID, named from
+`GridFightItems`), with `cw: {cat, tab, seasons, pair, up, banned}` in `boot`. They stay out of the Viewer's lists,
+home cards and search page; links to them (`openEntity`) open the section.
+- **Sidebar:** a season picker (seasons from `GridFightSeasonItem`; the latest by default, `S.cwSeason`), then
+  "Equipment" (the landing page) and the Equipment Index's tabs as the game names them (user, 2026-12-06): Basic,
+  Advanced and Privileged Equipment, Faction Emblem, Consumables, Other Equipment, plus "Unindexed Equipment" for the
+  season's entries the index leaves out. Tab by `EquipCategory` (`TAB_OF`): Other Equipment holds Diamond, ?, ???,
+  Treasure Gem, Other, Meal, Express and Hacking Components and Fixed Equipment; unindexed are the consumables on
+  `GridFightConstCommon` `GridFight_EquipAtlas_BanList` and Plot Armor (it has its own handbook,
+  `GridFightHandBookReward` `HandBookSpotLight`). Season 2 then has the 154 entries the user counted in game. The data
+  has no list of the index's tabs (the client draws them; only their names are in the TextMap), and the ban list
+  exists only since 4.7, when Season 2 came. Season 1 can no longer be checked in game: its Bond Equipment is in Other
+  Equipment (user), and so are its Destiny Components, which is assumed and said so on the page (`TAB_NOTE`; the user
+  remembers them in the index). Season 1 then has 156 and no unindexed entries.
+  Advanced and Privileged lists are in recipe order (last four ID digits), the rest by ID. Tabs open on a click, while
+  searching, or when they hold the entry on screen (`S.cwOpen`).
+- **Search:** the search box searches this section's entries while in it (name, type, ID, ability and internal names;
+  the Viewer and the section keep their own text); Enter opens `#/cw/search`, which lists matches in every season.
+- **Equipment page:** Overview (description with parameters, facts, stats, tags, rules, synthesis recipes of the shown
+  season, table rows; stats by their names in `GridFightRolePropertyConfig`, else `AvatarPropertyConfig` (Break
+  Effect), as percentages except flat amounts (names ending in SP or Delta: Initial Energy), with the stat's term
+  on hover where the table names one; Components (EquipType `Implants`) get a "Component slot" line: one per character
+  apart from the equipment slots, per `GridFight_AvatarDressImplantsNum` / `GridFight_AvatarDressEquipNum`, confirmed
+  by the user), Abilities (the row's `AbilityName`, with the usual ability view) and Recipes (what makes it and
+  what it is used to make, in the shown season, with a count for other seasons). An entry not in the chosen season
+  opens in its own latest season. Recipes: `GridFightCraftConfig` (`CostEquipList` → `CraftEquipID`), seasons from
+  `GridFightSeasonCraft`.
+- **Advanced / Privileged:** `GridFightEquipUpgrade` pairs (also Trash Bag / Golden Trash Bag) get a switch above the
+  tabs. It keeps the tab, the definition and the scroll position (`pageOf` counts both as one page). All 52 pairs use
+  the same ability; their parameters differ.
+- **Ability values:** equipment abilities read their numbers as `#ADF_1`, `#ADF_2`, … (DynamicValues with ReadInfo
+  `None`). `paramMap` takes `#ADF_n` as the equipment's `ParamList[n−1]`: every `#ADF_n` the 174 equipment abilities
+  read lies within the row's ParamList, descriptions use the same positions (`#2[i]`), and the user confirmed the
+  values in game (Anti-Grav Boots 12% / 24%). Hover shows the source.
+- **Descriptions:** a placeholder without a format (`#1` in Awesome Shades' "#1/#2/#3[i]") is filled as well; the game
+  shows 180/240/300 there (user). Only in this section: other game text uses `#1` as plain text ("Genius Society
+  member #1"). `JsonPath` names a level config (`Config/Level/GridFight/Equip/…`), which the game data does not
+  include.
