@@ -12,6 +12,30 @@ import {render} from './app.js';
 
 /* ----- definitions ----- */
 const REF_KEYS=/^(AbilityName|ModifierName|ModifierNameList|StageAbilityName|EntryAbility|AbilityList|TemplateName)$/;
+/* fields that hold an AttackType: AttackData, ByAttackType, LoseHP(ByRatio), Add/ClearRegardAsAttackType, the pre-calc
+   damage tasks. (Camera and character settings have an AttackType of their own, RangeAttack / MeleeAttack; those
+   values have no name, so they stay as they are.) */
+const ATTACK_TYPE_KEYS=/^(AttackTypes?|OriginalAttackType|RegardAttackType|ExtraAttackTypeMask)$/;
+/* AttackType -> the kind of DMG it is, as the user named them (2026-12-10). No game table names AttackTypes, and most of
+   these phrases exist only inside sentences (no text of their own to translate), so they are the site's own English
+   labels in every language. Checked in game text: "The Assist Skill DMG dealt is …", and the others' wording. "Overworld
+   Basic ATK" is the game's name for the overworld attack in voice line titles (VoiceAtlas; its 103 skill rows are
+   named "Attack"). Unknown is only on LoseHP / LoseHPByRatio (HP consumption): Consume is assumed (the game says
+   "consume HP" in its character trial guides). Level and QTE have no name. */
+const ATTACK_TYPE_NAME={Normal:'Basic ATK DMG',BPSkill:'Skill DMG',Ultra:'Ultimate DMG',Maze:'Technique DMG',ElationDamage:'Elation DMG',
+  Assist:'Assist Skill DMG',Servant:'Memosprite Skill DMG',Insert:'Follow-Up ATK DMG',Pursued:'Additional DMG',DOT:'DoT DMG',
+  ElementDamage:'Break DMG',TrueDamage:'True DMG',MazeNormal:'Overworld Basic ATK DMG',Unknown:'Consume'};
+/* an AttackType by its name, with the internal name on hover; null when it has none. Class atype: not in the single-file viewer */
+function attackTypeName(v){
+  const name=Object.hasOwn(ATTACK_TYPE_NAME,v)?ATTACK_TYPE_NAME[v]:null;
+  return name?h('span',{class:'tip atype',title:v+(v==='Unknown'?' (only in LoseHP / LoseHPByRatio; “Consume” is assumed)':''),'data-raw':v},name):null;
+}
+/* monster rank numbers (ByCompareMonsterRank and the like) by name. No table pairs them; the game lists the ranks in this
+   order everywhere: MapRotationGlobalConfig ["Unknow","Minion","MinionLv2"] / ["Elite","LittleBoss","BigBoss"],
+   GameCoreConstValue MonsterRankScore, MazeConfig WeakPointParaByMonsterRank (5 entries); matches the user's
+   understanding (2026-12-10) */
+const MONSTER_RANK={1:'Minion',2:'MinionLv2',3:'Elite',4:'LittleBoss',5:'BigBoss'};
+const RANK_NOTE='Rank number to name: inferred from the order in which the game lists monster ranks (MapRotationGlobalConfig, GameCoreConstValue, MazeConfig); the data never pairs them';
 /* an explicit list, so that anything not on it stays visible (conditions, DamagePerformFinish, SkillPerformFinish, projectiles, waits on a condition) */
 const FX=new Set(`SetComponentAssetLoadState SetTargetCustomAssetPreloadState SetAttachmentVisibility TriggerEffect RemoveEffect ModifierAttachEffect ModifierDetachEffect ModifierOverrideOnHitEffect StopEffectFollow SetEffectAnimatorTrigger HideFieldEffect ShowActionBarEffect
 GlobalMainIntensityEffect RadialBlurEffect RadialBlurCurveEffect LensDistortionCurveEffect RPGColorGradingCurveEffect HideCharacterFilteredEffect ShowBattleScreenEffect TriggerAutoLayoutTransferPerform
@@ -34,7 +58,12 @@ ShowTargetHPBar ShowBossHPValue SetMonsterHUDVisibleType ShowAvatarHUDSpecialEff
 ShowBattleEventButton PlayCrossHairPreviewFadeIn HideMonsterSkillInViewMode ShowBattleFeverTimeScreenFire ShowBattleVersusBarCountDownEffect ShowExpandElationItem FightFestShowCutIn ActivityElationShowCutIn ActivityElationHideCutIn
 GridFightShowRightCutIn GridFightShowFullScreenCutIn GridFightShowTraitEffect GridFightHideTraitEffect ShowGridFightEnergyFetterEffect RogueMagicShowScepterActiveEffect FateBattleShowArcherUI FateBattleShowRiderUI
 SetDawnsEyeWeatherUI DawnsEyeSunnyUIConfig DawnsEyeThunderFightUIConfig DawnsEyeThunderChargingUIConfig DawnsEyeDisasterUIConfig`.split(/\s+/));
-const FX_FIELDS=/^(HitAnimation|HitMotion|HitEffect|HitEffectHeight|HitEffectMinMutexTime|HitTimeSlowType|HitTimeSlowIntensity|HitPosHeight|HitAngleHorizontal|RandomHitAngleHorizontal|HitAngleVertical|DisplayData|DitherRangeX|DitherRangeY|SpecialHitSoundEvent|TriggerHitSound|SoundName|AudioSwitchGroup|AudioSwitchName|ShakeTemplateName|ShakeDir|ShakeTime|ShakeScale|ShakeRange|ShakeDistance|ShakeConfigV2|OverrideShakeConfigV2|RotCurveShakeConfigList|PosCurveShakeConfigList|IsTargetIgnoreCameraDither|ForbidCameraDither|IsForbidHugeMonsterHalfDither|IsHitAnimPerformanceDelay|CameraConfig|CameraTimelineAssetName|SyncVCameraTime|UIEffectPath|UIMiniEffectPath|ModifierBehaviorVisuals|ModifierBehaviorVisualPriority)$/;
+const FX_FIELDS=/^(HitAnimation|HitMotion|HitEffect|HitEffectHeight|HitEffectMinMutexTime|HitTimeSlowType|HitTimeSlowIntensity|HitPosHeight|HitAngleHorizontal|RandomHitAngleHorizontal|HitAngleVertical|DisplayData|DitherRangeX|DitherRangeY|SpecialHitSoundEvent|TriggerHitSound|SoundName|AudioSwitchGroup|AudioSwitchName|ShakeTemplateName|ShakeDir|ShakeTime|ShakeScale|ShakeRange|ShakeDistance|ShakeConfigV2|OverrideShakeConfigV2|RotCurveShakeConfigList|PosCurveShakeConfigList|IsTargetIgnoreCameraDither|ForbidCameraDither|IsForbidHugeMonsterHalfDither|IsHitAnimPerformanceDelay|CameraConfig|CameraTimelineAssetName|SyncVCameraTime|UIEffectPath|UIMiniEffectPath|ModifierBehaviorVisuals|ModifierBehaviorVisualPriority|CustomUIModelAttachPointName|CustomOffset|ForceVisible|UseFixedPosition|IsShowUIMessageOnUpdate|ShowUIMessageCanMerge|RefreshBuffUIDelayTime|IsSilenceAddAndStack)$/;
+/* CustomUIModelAttachPointName and CustomOffset (AddModifier, ShowEntityFloatMessage): where a modifier's on-screen marker or a
+   floating message sits on the character (attach point such as SelectRoot, plus an offset); visual (user, 2026-12-10).
+   Also AddModifier's other on-screen settings (user, 2026-12-10): ForceVisible (elsewhere only in DisplayData, hidden
+   anyway, and SetEntityForceVisible), UseFixedPosition, IsShowUIMessageOnUpdate, ShowUIMessageCanMerge,
+   RefreshBuffUIDelayTime, IsSilenceAddAndStack */
 const NEST=/"(TaskList|SuccessTaskList|FailedTaskList|CallbackConfig|PerformTaskList|OnProjectileHit)"/;
 const isFx=o=>isObj(o)&&o.$type&&FX.has(short(o.$type))&&!NEST.test(JSON.stringify(o));
 
@@ -84,7 +113,11 @@ function inline(v,key,ctx){
   if(v===null||typeof v!=='object'){
     /* overworld files use a different flag enum, which shares a few names (Stealth, Taunt) */
     const flag=FLAG_FIELDS.test(key)&&!/^(LocalPlayer|SummonUnit)/.test(stem(ctx.def&&ctx.def.file||''))?flagNode(v):null;if(flag)return flag;
-    if(typeof v==='string')return /DamageType$/.test(key)&&Object.hasOwn(ELEMENT,v)?elementName(v):ref(v,ctx.def,REF_KEYS.test(key));
+    if(typeof v==='string'){
+      if(/DamageType$/.test(key)&&Object.hasOwn(ELEMENT,v))return elementName(v);
+      const named=ATTACK_TYPE_KEYS.test(key||'')?attackTypeName(v):null;
+      return named||ref(v,ctx.def,REF_KEYS.test(key));
+    }
     return h('span',{class:typeof v==='number'?'formula':''},fmt(v));
   }
   if(Array.isArray(v)){
@@ -173,6 +206,8 @@ function annotate(k,x,ctx,parent){
   if((k==='EnumIndex'||k==='Value')&&parent&&Number.isInteger(parent.EnumIndex))return enumNote(k,parent);
   const before=parent&&parent.HitSplitRatio!==undefined?', before hit split':'';
   if(k==='StanceValue')return ' toughness'+before;
+  /* class add: an addition over the single-file viewer */
+  if(k==='CompareValue'&&parent&&/MonsterRank$/.test(short(parent.$type||''))&&Object.hasOwn(MONSTER_RANK,x))return h('span',{class:'tip add',title:RANK_NOTE},' ('+MONSTER_RANK[x]+')');
   if(k==='HitSplitRatio')return ' multiplies this hit’s damage, toughness and energy';
   if(k==='SPHitRatio'){
     const n=evaluate(x,ctx.pm),base=energyBase(ctx);
@@ -320,7 +355,9 @@ function abilitiesTab(en){
   const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
-  if(pm.size)out.append(h('div',{class:'small mute'},en.cw?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':'In formulas, hover an underlined number to see its source: SkillP01[2] means parameter index 2 of SkillP01 (counting from 0). A name in place of a number has no known value.'));
+  const beParams=[...pm.values()].some(x=>/^#BattleEvent\[/.test(x.label));
+  if(pm.size)out.append(h('div',{class:'small mute'},en.cw?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':
+    'In formulas, hover an underlined number to see its source: '+(beParams?'#BattleEvent[2] means parameter index 2 of the Battle Event’s ParamList in BattleEventConfig (its Overview lists them as Event parameters), and ':'')+'SkillP01[2] means parameter index 2 of SkillP01 (counting from 0). A name in place of a number has no known value.'));
   if(en.group==='Monsters'&&skillRows(en).some(x=>x.overriddenAt))out.append(h('div',{class:'small mute'},OVERRIDE_NOTE));
   if(skillRows(en).length&&!['Light Cones','Monsters'].includes(en.group))out.append(h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),LEVEL_NOTE));
   const view=S.def?h('div',null,mine.has(S.def.name)?null:h('div',{class:'small mute'},'Followed a link outside this entity’s lists.'),defView(S.def,pm,skill)):h('div',{class:'note'},'No definitions to show: the data folder has no ability definitions for this entity.');

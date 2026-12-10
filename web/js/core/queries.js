@@ -244,6 +244,12 @@ function paramMap(en,def){
     }else if(r.Type==='SkillTreeParam'){
       const row=traceRows(who).find(x=>x.PointTriggerKey===key);
       set(key||r.Type,row&&row.ParamList&&row.ParamList[i]);
+    }else if(r.Type==='BattleEvent'){
+      /* the Battle Event's own BattleEventConfig ParamList (the Overview's Event parameters); known only on a Battle
+         Event's page. Its description's #1, #2, … are the same list: Memory Turbulence 30150 gives Basic ATK +#1% DMG,
+         and its ability reads #BattleEvent_P1_ADF (Index 0, 0.5) for that bonus */
+      const p=who.group==='Battle Events'&&who.cfgRow?(who.cfgRow.ParamList||[])[i]:undefined;
+      out.set(Number(h),p===undefined?{label:key+'['+i+']'}:{label:key+'['+i+']: ParamList['+i+'] of Battle Event '+who.id+' (BattleEventConfig)',value:val(p)});
     }
     else set(key||r.Type,undefined);
   }

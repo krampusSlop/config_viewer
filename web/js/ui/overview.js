@@ -1,6 +1,6 @@
 import {stem, val} from '../core/decode.js';
 import {S} from '../core/state.js';
-import {rows, text, keyText} from '../core/text.js';
+import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {uniqueBy} from '../core/entities.js';
 import {abilityGroups, linkedEntities, entityLink, stats} from '../core/queries.js';
 import {eventCreators} from '../core/scans.js';
@@ -9,7 +9,21 @@ import {imageRefs} from './images.js';
 import {pathName, elementName} from './format.js';
 import {monsterOverview} from './monster.js';
 import {poolSkills, ref} from './ability.js';
+import {keyBlock, textBody} from './text.js';
 
+/* a Battle Event's own texts (BattleEventConfig), #1, #2, … filled from its ParamList: the description (DescrptionText,
+   a text key) and the action bar's (ActionBarDescrptionText), the latter only where its wording differs (for 120 of
+   the 147 events with both, it is the same text). Class add: not in the single-file viewer. */
+function eventTexts(c){
+  const params=c.ParamList||[],plain=t=>String(t).replace(/<[^>]*>/g,'').replace(/(\\n|\s|[.。])+$/,'').trim();
+  const desc=c.DescrptionText?richKeyText(c.DescrptionText):undefined,bar=c.ActionBarDescrptionText?richText(c.ActionBarDescrptionText):undefined;
+  const same=desc!==undefined&&bar!==undefined&&plain(desc)===plain(bar),out=[];
+  if(c.DescrptionText)out.push(keyBlock('Description',c.DescrptionText,params));
+  if(c.ActionBarDescrptionText&&!same)out.push(h('div',null,h('div',{class:'cap'},'Action bar description'),textBody(c.ActionBarDescrptionText,params)));
+  if(same)out.push(h('div',{class:'small mute'},'The action bar shows the same text.'));
+  for(const x of out)x.classList.add('add');
+  return out;
+}
 function overview(en){
   if(en.group==='Monsters')return monsterOverview(en);
   const out=h('div'),r=en.row||{};
@@ -44,6 +58,7 @@ function overview(en){
   }
   if(en.group==='Servants'){f('HP base / inherit',r.HPBase+' / '+r.HPInherit);f('Speed base / inherit',r.SpeedBase+' / '+r.SpeedInherit);f('Config file',en.config);f('Skill IDs',list(r.SkillIDList))}
   out.append(h('dl',{class:'facts'},facts));
+  if(en.group==='Battle Events')out.append(...eventTexts(en.cfgRow||{}));
   const promo=en.group==='Characters'?rows('avatarPromo').filter(x=>x.AvatarID===en.id):en.group==='Light Cones'?rows('equipPromo').filter(x=>x.EquipmentID===en.id):null;
   if(promo){
     out.append(h('h3',null,'Base stats by level'));

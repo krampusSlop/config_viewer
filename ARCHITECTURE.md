@@ -151,6 +151,35 @@ Other additions: on the Skill text tab a skill's name links to its section on th
 has the same Eidolon buttons on the Abilities tab as on the Skill text tab (`eidolonPicker` in `ui/ability.js`), in
 place of the skill level menu, which does not apply to it.
 
+Battle Event parameters: an ability input with ReadInfo `{Type: "BattleEvent", TriggerKey: "#BattleEvent", Index: n}`
+(named `#BattleEvent_P1_ADF`, `_P2_`, … for Index 0, 1, …) is the Battle Event's BattleEventConfig `ParamList[n]`, the
+list its Overview shows as Event parameters and its description's #1, #2, … use. `paramMap` fills these in wherever the
+abilities are shown for a Battle Event (its own page, or a monster page's linked Battle Events); on an ability file's own
+page there is no Battle Event, so they stay names. The value's hover starts with `#BattleEvent[n]:`, which the local
+comparison test uses to turn it back into the name the single-file viewer shows.
+
+A Battle Event's Overview shows its own texts from BattleEventConfig with #1, #2, … filled from its `ParamList`
+(`eventTexts` in `ui/overview.js`, class `add`): the description (`DescrptionText`, a text key) and the action bar's
+(`ActionBarDescrptionText`), the latter only where it is worded differently (otherwise "The action bar shows the same
+text.").
+
+AttackType names: in ability views, an AttackType (fields `AttackType`, `AttackTypes`, `OriginalAttackType`,
+`RegardAttackType`, `ExtraAttackTypeMask`) is shown as the kind of DMG it is, with the internal name on hover
+(`ATTACK_TYPE_NAME` / `attackTypeName` in `ui/ability.js`, class `atype` with `data-raw`): Normal Basic ATK DMG, BPSkill
+Skill DMG, Ultra Ultimate DMG, Maze Technique DMG, ElationDamage Elation DMG, Assist Assist Skill DMG, Servant
+Memosprite Skill DMG, Insert Follow-Up ATK DMG, Pursued Additional DMG, DOT DoT DMG, ElementDamage Break DMG,
+TrueDamage True DMG, MazeNormal Overworld Basic ATK DMG (the game's name for the overworld attack in voice line
+titles, VoiceAtlas), Unknown Consume (assumed: only on LoseHP / LoseHPByRatio). The names are the user's (2026-12-10). No game table names attack types, and most of these phrases exist only inside
+sentences, so there is no text of their own to translate: they are the site's own English labels in every language.
+Level and QTE have no name. The camera and character settings' own AttackType values (RangeAttack, MeleeAttack) have
+none either, so they stay as they are.
+
+Monster ranks: `CompareValue` of ByCompareMonsterRank, ByComparePreShowStanceBreakMonsterRank and
+ByCompareAllWaveMonsterRank gets the rank name after the number, "3 (Elite)" (`MONSTER_RANK` in `ui/ability.js`, class
+`add`): 1 Minion, 2 MinionLv2, 3 Elite, 4 LittleBoss, 5 BigBoss. Inferred: no table pairs them, but the game lists
+the ranks in this order everywhere (MapRotationGlobalConfig, GameCoreConstValue MonsterRankScore, MazeConfig
+WeakPointParaByMonsterRank); the user's understanding is the same.
+
 ## Currency Wars
 A section of its own (top bar button, `S.mode` `cw` and `cwsearch`), like Stages, built from the GridFight tables
 listed under "Data folder". Model: `core/cw.js` (also run by the build); pages: `ui/cw.js`. Its entries are entities
