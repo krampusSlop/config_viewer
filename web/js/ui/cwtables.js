@@ -152,7 +152,7 @@ function cards(en){
    skill's text */
 const OP={Add:'+',Mul:'×',Set:'='},SIDE={FrontSkill:'On-Field',BESkill:'Off-Field',ServantSkill:'memosprite'};
 const changes=(list1,season)=>simpleTable(['Character','Skill','Change','Skill IDs'],list1.map(r=>[roleLink(r.Role),h('span',null,plainText(r.SkillName)||'skill',h('span',{class:'mute small'},' '+(SIDE[r.Type]||r.Type))),
-  r.Indexs.map((n,i)=>[i?', ':'','value '+n+' '+(OP[r.Ops[i]]||r.Ops[i])+' '+fmt(Math.round(r.Values[i]*1e6)/1e6)]),h('td',{class:'mono small'},r.SkillIDs.join(', '))]));
+  r.Indexs.map((n,i)=>[i?', ':'','value '+n+' '+(OP[r.Ops[i]]||r.Ops[i])+' '+fmt(r.Values[i])]),h('td',{class:'mono small'},r.SkillIDs.join(', '))]));
 /* --- Aeon ★ Aha (Season 2): THEIR Miracles, before and after the 7-Cost version makes them ascend; the choice at max star;
    what THEIR Eidolon 2 changes; what equipment does on Aha --- */
 function miracles(en,season){
@@ -178,7 +178,7 @@ function poems(en,season){
 /* a text whose values differ by star, written for each: 10%/20%/30%. lists: the parameters at each star */
 function starText(hash,lists){
   const t=richText(hash);if(t===undefined)return null;
-  const show=(v,pct)=>v===undefined?'–':fmt(pct?Math.round(v*1e6)/1e4:v)+(pct?'%':'');
+  const show=(v,pct)=>v===undefined?'–':fmt(pct?v*100:v)+(pct?'%':'');
   return descriptionText(String(t).replace(/#(\d+)(?:\[\w+\])?(%?)/g,(m,n,pct)=>{const vs=lists.map(l=>l[n-1]);return new Set(vs).size>1?vs.map(v=>show(v,pct)).join('/'):m}),lists[0]||[]);
 }
 const numbers=l=>(l||[]).map(x=>Number(val(x))),none=()=>h('span',{class:'mute'},'–');

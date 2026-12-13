@@ -204,7 +204,7 @@ function monsterText(en){
    are. With several rows each value is written: 10%/20%. The rest keeps its placeholder */
 function statusText(hash,given){
   const t=hash&&given.some(Boolean)?richText(hash):undefined;if(t===undefined)return textBody(hash);
-  const each=String(t).replace(/#(\d+)\[(?:i|f\d)\](%?)/g,(m,n,pct)=>{const p=given[n-1];return p&&p.values?p.values.map(v=>fmt(pct?Math.round(v*1e6)/1e4:v)+pct).join('/'):m});
+  const each=String(t).replace(/#(\d+)\[(?:i|f\d)\](%?)/g,(m,n,pct)=>{const p=given[n-1];return p&&p.values?p.values.map(v=>fmt(pct?v*100:v)+pct).join('/'):m});
   return gameText(each,given.map(p=>p?p.value:undefined),[]);
 }
 function statusBox(def,pm){

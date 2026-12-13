@@ -98,6 +98,13 @@ Known cost: a new data build changes every file's address, so after an update re
 - A new table: copy it into the data folder, recognise it in `classify.js`, read it with `rows('kind')`.
 - A language: put its TextMap in the data folder; the build finds it and the site offers it (see "Data folder").
 - An image: `imgEl(row.SomePath, alt, cssClass)` returns null when the file does not exist.
+- A number: never round without saying so (user: every hidden decimal is at least on hover). `fmt` (up to 6 decimals), `list`,
+  `round2` and `stat3` in `ui/dom.js` see to it. What `fmt` returns is text that carries the full value between two marks
+  when it was shortened, also inside longer text ("0.001%", "[0.001, 2]"); `h` turns it into the hover text, adds "Full value: …"
+  to an element that has one already, and writes the full value where the text is itself a hover text. For another
+  rounding use `brief(text, number)`; text that is not put on the page by `h` needs `withFull` (as in `gameText`).
+- An ID field: `ID_FIELDS` in `ui/ability.js` names the fields of abilities whose set number is linked to its entry, `ID_TASKS`
+  the tasks a field counts in where its name means other things elsewhere.
 
 ## Data folder
 `dataDir` may be laid out any way. The build reads every `.json` file under it, at any depth, and skips `.layout.json`
@@ -177,7 +184,9 @@ folder changes nothing, with these exceptions:
   per ability (`inputNames` in `build-data.mjs`; no two configs disagree) and `paramMap` fills them in where the page's
   entity does not know the input, above all on pages of ability files, which belong to no monster or Battle Event (user,
   2026-12-12: hashes stayed numbers there). The hover text names the config; a value is only shown where a page has one
-  entity. TextMap keys are another, 64-bit hash, and never in this file.
+  entity. Where the page does know an input's source, the hover text is the source and then the name, if there is one:
+  "SkillP01[3]: #SkillP01_P4_LifeTime" (`inputSource` in `ui/ability.js`; user, 2026-12-13: the source alone hid the
+  name). TextMap keys are another, 64-bit hash, and never in this file.
   How the names are built (2026-12-12; each of the 1,224 names that could be checked against a config's ReadInfo has the
   right source and position): `#<read from>_P<position, from 1>_<what it is>`. TriggerKey Skill04, Index 0 is
   `#Skill04_P1_DamagePercentage`; Eidolons are `#SkillRank_Rank01_P1_…`, traces `#SkillTree_PointB1_P1_…`, Light Cones
@@ -240,6 +249,17 @@ Other additions: on the Skill text tab a skill's name links to its section on th
 `abilityOfSkill` in `ui/text.js`; characters, servants, Battle Events and monsters). A skill whose level follows another character's Eidolon (Aeon ★ Aha's Eidolon 0/2, `AvatarSeriesSkill`)
 has the same Eidolon buttons on the Abilities tab as on the Skill text tab (`eidolonPicker` in `ui/ability.js`), in
 place of the skill level menu, which does not apply to it.
+
+The Abilities tab of an entry with a config file (characters, monsters, servants, Battle Events, Currency Wars characters)
+starts with that file (`configBox` in `ui/ability.js`, class `add`; user, 2026-12-13): the inputs it declares, with their values on the
+page, its `CustomValues` and its raw JSON, each filled when opened. An input is marked "not used" when none of the entry's own
+abilities, modifiers and task templates reads it (by hash in `DynamicHashes` or `Hash`, by name in any text, or in the
+`ReadParamList` of a modifier's status), nor the config itself; another entry's ability may.
+
+IDs in abilities are followed by a link to the entry (class `add`), as `EventID` always was: Battle Events, servants, monsters and
+characters by the fields in `ID_FIELDS` (user, 2026-12-13), also in lists and where the number is a formula of one fixed
+value. A monster ID of 9 digits ending in 00 is the monster without the 00: 800205000 is 8002050 (no monster ID of any
+version ends in 00). An ID without an entry stays a number.
 
 Battle Event parameters: an ability input with ReadInfo `{Type: "BattleEvent", TriggerKey: "#BattleEvent", Index: n}`
 (named `#BattleEvent_P1_ADF`, `_P2_`, … for Index 0, 1, …) is the Battle Event's BattleEventConfig `ParamList[n]`, the

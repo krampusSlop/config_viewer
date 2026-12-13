@@ -282,7 +282,8 @@ function givenInputs(en,def,out){
 }
 /* what an input is called by where it is read from: Skill02[0] is parameter 0 of Skill02 */
 const inputLabel=r=>{const k=r.TriggerKey||'';return (r.Type==='SkillEquip'?'LightCone':r.Type==='SkillRelic'?'Relic '+k:k||r.Type)+'['+(r.Index||0)+']'};
-/* hash -> {label,value} for inputs mapped to skill parameters by the config or by the ability itself. Inputs that neither
+/* hash -> {label,value} for inputs mapped to skill parameters by the config or by the ability itself (hover text:
+   inputSource in ui/ability.js, from title, or label and where). Inputs that neither
    hashes.json nor the page's entity names get what the configs listing the ability call them, without a value: on the
    page of an ability file, which belongs to no monster or Battle Event, they were numbers (user, 2026-12-12: "why do
    hashes in the viewer not get changed into strings when known in the ability files section"). Def.inputs: the build */
@@ -300,7 +301,7 @@ function ownInputs(en,def){
      (every #ADF_n these abilities read is within the row's ParamList, and descriptions' #n are the same positions;
      values confirmed in game by the user on Anti-Grav Boots, 12% / 24%) */
   if(en.cw&&en.cw.kind)return out;
-  if(en.cw&&!en.cw.char){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1)+': GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
+  if(en.cw&&!en.cw.char){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1),where:'GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
   /* an Advanced ability always takes Novaflare values, whichever version is on screen */
   if(def&&isNovaName(ownerName(def)))en=novaView(en);
   const skill=def?skillOf(en,def):null,who=skill?skill.en:en;
@@ -335,7 +336,7 @@ function ownInputs(en,def){
          Event's page. Its description's #1, #2, … are the same list: Memory Turbulence 30150 gives Basic ATK +#1% DMG,
          and its ability reads #BattleEvent_P1_ADF (Index 0, 0.5) for that bonus */
       const p=who.group==='Battle Events'&&who.cfgRow?(who.cfgRow.ParamList||[])[i]:undefined;
-      out.set(Number(h),p===undefined?{label:key+'['+i+']'}:{label:key+'['+i+']: ParamList['+i+'] of Battle Event '+who.id+' (BattleEventConfig)',value:val(p)});
+      out.set(Number(h),p===undefined?{label:key+'['+i+']'}:{label:key+'['+i+']',where:'ParamList['+i+'] of Battle Event '+who.id+' (BattleEventConfig)',value:val(p)});
     }
     else set(key||r.Type,undefined);
   }

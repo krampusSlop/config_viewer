@@ -1,5 +1,5 @@
 import {abilityGroups, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, mazeBuffParams, mazeBuffOn, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
-import {$, h, list, cut, round2} from './dom.js';
+import {$, h, list, cut, round2, withFull} from './dom.js';
 import {withIcon} from './images.js';
 import {guard, need} from '../core/remote.js';
 import {afterRender} from './router.js';
@@ -39,7 +39,7 @@ function gameText(str,params,terms){
   const clean=String(str).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/\\n/g,'\n').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'');
   const out=h('div',{class:'desc'});let last=0,at=out;
   for(const m of clean.matchAll(/<(\/?)u>|#(\d+)\[(i|f\d)\](%?)|\{RUBY_B#([^}]*)\}([\s\S]*?)\{RUBY_E#\}/gi)){
-    at.append(clean.slice(last,m.index));last=m.index+m[0].length;
+    at.append(...withFull(clean.slice(last,m.index)));last=m.index+m[0].length;
     /* a reading over a word (furigana) */
     if(m[5]!==undefined){at.append(h('ruby',null,m[6],h('rt',null,m[5])));continue}
     if(m[2]===undefined){
@@ -52,7 +52,7 @@ function gameText(str,params,terms){
     const x=Number(val(p))*(m[4]?100:1),digits=m[3]==='i'?0:+m[3].slice(1);
     at.append(h('mark',null,m[3]==='i'?round2(x,m[4]):cut(x.toFixed(digits),x,m[4])));
   }
-  at.append(clean.slice(last));return out;
+  at.append(...withFull(clean.slice(last)));return out;
 }
 /* a text's terms: the row's own list only, as in game (phrases without a listed entry get no explanation there either) */
 const termsOf=ids=>(ids||[]).map(id=>{const r=byKey('extraEffect','ExtraEffectID').get(id);if(!r)return {id,name:'Term '+id,body:h('div',{class:'mute'},rows('extraEffect').length?'not in ExtraEffectConfig':'ExtraEffectConfig is not in the data folder, so there is no explanation.'),plain:''};const body=textBody(r.ExtraEffectDesc,r.DescParamList);return {id,name:gameName(r.ExtraEffectName)||'Term '+id,body,plain:plainOf(body)}});

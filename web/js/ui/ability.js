@@ -2,11 +2,12 @@ import {$, h, fmt, list, round2} from './dom.js';
 import {afterRender} from './router.js';
 import {decode, evaluate, stem, isObj, short, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
+import {mapAll} from '../core/remote.js';
 import {rows, text, keyText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote} from '../core/entities.js';
 import {seriesRows, participantId, abilityGroups, lcDefault, skillRows, linkedEntities, entityLink, levelsOf, STANCE, skillOf, paramMap} from '../core/queries.js';
 import {roleLevelNote} from '../core/cw.js';
-import {ELEMENT, elementName} from './format.js';
+import {ELEMENT, elementName, monsterLink} from './format.js';
 import {statusBox, nextAction} from './monster.js';
 import {openEntity} from './text.js';
 import {render} from './app.js';
@@ -85,14 +86,23 @@ function ref(name,def,must){
     h('span',{class:'mute small via'},' (from ',from.map((t,i)=>[i?', ':'',S.defs.has(t)?h('button',{class:'link',onclick:()=>openDef(t,def)},t):t]),')'));
   return must?h('span',{class:'missing',title:'Not defined in the data folder'},name):name;
 }
+/* an input's hover text: what it is read from, then its name in the files where that is known (user, 2026-12-13):
+   "SkillP01[3]: #SkillP01_P4_LifeTime". A title of its own has the name already (paramMap) */
+function inputSource(p,hash){
+  if(p.title)return p.title;
+  const name=S.names.get(hash),more=[name!==p.label?name:null,p.where].filter(Boolean);
+  return p.label+(more.length?': '+more.join(', '):'');
+}
 /* an input as its value (or values, or name) with its source on hover */
-const inputValue=p=>h('span',{class:'tip',title:p.title||p.label},p.value!==undefined?fmt(p.value):p.shown||p.label);
+const inputValue=(p,hash)=>h('span',{class:'tip',title:inputSource(p,hash)},p.value!==undefined?fmt(p.value):p.shown||p.label);
+/* where a declared input is read from, as the file says it: SkillParam · SkillP01 · 3 */
+const readInfo=x=>Object.values(x.ReadInfo||{}).filter(y=>y!=='').join(' · ');
 /* the same for the list of declared inputs: only what a table row gives (#ADF_n, #BattleEvent_Pn_ADF) */
 const givenCell=p=>p&&p.title&&(p.value!==undefined||p.shown)?h('td',{class:'formula add'},inputValue(p)):null;
 /* where the inputs of a worked-out value are from, for its hover text */
 function origins(v,pm){
   const list=v&&v.PostfixExpr&&v.PostfixExpr.DynamicHashes||[];
-  return [...new Set(list.map(x=>pm.get(x)).filter(p=>p&&p.value!==undefined).map(p=>(p.title||p.label)+' = '+fmt(p.value)))].join('\n')||null;
+  return [...new Set(list.map(x=>[pm.get(x),x]).filter(([p])=>p&&p.value!==undefined).map(([p,x])=>inputSource(p,x)+' = '+fmt(p.value)))].join('\n')||null;
 }
 function formula(v,pm){
   const e=v.PostfixExpr,unsupported=[],note=()=>{
@@ -101,11 +111,11 @@ function formula(v,pm){
   };
   try{
     const fixed=(e.FixedValues||[]).map(x=>fmt(x.Value||0)),known=[];
-    /* an input with a value is marked here and shown below as the number, with its source on hover; so is a name with a
-       source of its own (paramMap) */
-    const inputs=(e.DynamicHashes||[]).map(x=>{const p=pm.get(x);if(!p)return S.names.get(x)||'h'+x;return p.value===undefined&&!p.title?p.label:'\uE000'+(known.push(p)-1)+'\uE001'});
+    /* an input with a value is marked here and shown below as the number, with its source on hover; so is one without a
+       value whose hover text says more than is shown */
+    const inputs=(e.DynamicHashes||[]).map(x=>{const p=pm.get(x);if(!p)return S.names.get(x)||'h'+x;return p.value===undefined&&inputSource(p,x)===p.label?p.label:'\uE000'+(known.push([p,x])-1)+'\uE001'});
     const parts=decode(e.OpCodes,fixed,inputs,unsupported).split(/\uE000(\d+)\uE001/);
-    return h('span',{class:'formula'},parts.map((part,i)=>{if(!(i%2))return part;const p=known[part];return inputValue(p)}),
+    return h('span',{class:'formula'},parts.map((part,i)=>i%2?inputValue(...known[part]):part),
       unsupported.length?h('span',{class:'missing small'},' ('+note()+')'):null);
   }catch(err){return h('span',{class:'missing'},'Could not decode '+e.OpCodes+' ('+err.message+(unsupported.length?'; '+note():'')+')')}
 }
@@ -118,6 +128,34 @@ function flagNode(v){
   if(typeof v!=='string')return null;
   for(const [n,name] of flags)if(name===v)return h('span',null,v,' ',h('span',{class:'mute small tip',title:'Assumed: matched by name with ModifierBehaviorFlag in JsonEnumDefineConfig; the data itself only has the name'},'('+n+')'));
   return null;
+}
+/* Fields whose set number is an ID, and what it can be the ID of; the entry is linked after the number (user, 2026-12-13;
+   EventID since the single-file viewer). TargetCharacterID (ByCompareCharacterID) also compares servants and monsters; no ID
+   is in two of these lists. A name that other tasks use for other IDs counts only in the tasks of ID_TASKS */
+const ID_FIELDS={EventID:['Battle Events'],TargetBattleEventID:['Battle Events'],BattleEventID:['Battle Events'],ServantID:['Servants'],
+  TargetMonsterID:['Monsters'],TargetMonsterTemplateID:['Monsters'],MonsterID:['Monsters'],
+  TargetCharacterID:['Characters','Servants','Monsters'],AvatarID:['Characters'],CharacterID:['Characters']};
+const ID_TASKS={BattleEventID:['PreloadBattleEventByID','ElationActivityActionBarAbilityChange'],
+  MonsterID:['SummonMonster','TargetFetchMonsterByID','SetDynamicValueByTotalHPFromMonsterID','InfiniteWaveInsertMonster'],
+  AvatarID:['TargetFetchAvatarByID','ByRankActivatedFromLineup'],CharacterID:['ByGridFightTraitSelectedCharacter']};
+/* the link to the entry with this ID; null when there is none (event versions of characters, variants MonsterConfig lacks).
+   800205000 is monster 8002050: no monster ID of any version ends in 00, and tasks summon monsters by such numbers (user) */
+function idLink(key,id){
+  const find=id=>S.ents.find(x=>ID_FIELDS[key].includes(x.group)&&(x.group==='Monsters'?x.ids.includes(id):x.id===id));
+  const plain=id>=1e8&&id<1e9&&id%100===0?id/100:id,e=find(id)||plain!==id&&find(plain);if(!e)return null;
+  if(e.group!=='Monsters')return h('button',{class:'link',title:e.group.slice(0,-1)+' '+id,onclick:()=>openEntity(e)},e.label);
+  const link=monsterLink(find(id)?id:plain);if(!find(id))link.title+=' (written here with 00 added)';return link;
+}
+/* a number set in the file: plain, a FixedValue, or a formula that is one */
+const setNumber=v=>typeof v==='number'?v:!isObj(v)?undefined:v.IsDynamic===false&&v.FixedValue?Number(v.FixedValue.Value)
+  :v.IsDynamic===true&&v.PostfixExpr&&!(v.PostfixExpr.DynamicHashes||[]).length?evaluate(v,new Map()):undefined;
+/* an ID field, its number or numbers each with its link; null when it is none or nothing is linked. Class add: what the
+   single-file viewer did not link */
+function idNode(key,v,ctx){
+  if(!Object.hasOwn(ID_FIELDS,key)||ID_TASKS[key]&&!ID_TASKS[key].includes(ctx.task))return null;
+  if(Array.isArray(v)){const parts=v.map(x=>idNode(key,x,ctx));return parts.some(Boolean)?h('span',null,'[',v.map((x,i)=>[i?', ':'',parts[i]||inline(x,key,ctx)]),']'):null}
+  const id=setNumber(v),link=id===undefined?null:idLink(key,id);if(!link)return null;
+  return h('span',null,inline(v,key,ctx),key==='EventID'&&v.IsDynamic===false?[' ',link]:h('span',{class:'add'},' ',link));
 }
 /* returns an inline node for simple values, or null when the value needs its own block */
 function inline(v,key,ctx){
@@ -139,11 +177,7 @@ function inline(v,key,ctx){
   const k=Object.keys(v);
   if(!k.length)return '{}';
   if(v.IsDynamic===true&&v.PostfixExpr)return formula(v,ctx.pm);
-  if(v.IsDynamic===false&&v.FixedValue){
-    /* a fixed Battle Event ID links to that Battle Event */
-    if(key==='EventID'){const id=Number(v.FixedValue.Value),e=S.ents.find(x=>x.group==='Battle Events'&&x.id===id);if(e)return h('span',null,h('span',{class:'formula'},fmt(id)),' ',h('button',{class:'link',title:'Battle Event '+id,onclick:()=>openEntity(e)},e.label))}
-    return h('span',{class:'formula'},fmt(v.FixedValue.Value||0));
-  }
+  if(v.IsDynamic===false&&v.FixedValue)return h('span',{class:'formula'},fmt(v.FixedValue.Value||0));
   if(/TargetAlias$/.test(v.$type||'')&&k.length===2&&'Alias' in v)return v.Alias;
   if(k.length===1&&k[0]==='Value'&&typeof v.Value!=='object')return inline(v.Value,key,ctx);
   if(k.length===1&&k[0]==='Hash'){const n=S.names.get(Number(v.Hash)),t=text(v);return h('span',null,n||t||'hash '+v.Hash)}
@@ -249,6 +283,8 @@ function node(v,key,ctx){
     return h('div',null,kids);
   }
   const box=h('div',{class:'step'});
+  /* the task, condition or target that the fields further in belong to, too (idNode) */
+  if(v.$type)ctx={...ctx,task:short(v.$type)};
   if(v.$type){const t=short(v.$type);box.append(h('div',null,h('span',{class:'type'},t),/^[A-Z]{11}$/.test(t)?h('span',{class:'badge'},'unnamed type'):null))}
   else if(v.Event)box.append(h('div',{class:'type'},'on '+v.Event));
   if(v.$type)box.append(...summary(v,ctx));
@@ -259,7 +295,7 @@ function node(v,key,ctx){
        projectile does is in OnProjectileHit / OnProjectileLifetimeFinish and its targets in TargetType, which stay.
        It is kept if it ever holds tasks of its own (none do in the data checked). */
     if(S.hideFx&&(k==='NewProjectile'||k==='Projectile')&&!NEST.test(JSON.stringify(x)))continue;
-    const s=givenName(k,x,ctx,v)||inline(x,k,ctx),a=s!==null?annotate(k,x,ctx,v):null;
+    const s=givenName(k,x,ctx,v)||idNode(k,x,ctx)||inline(x,k,ctx),a=s!==null?annotate(k,x,ctx,v):null;
     box.append(s!==null?h('div',{class:'kv'},h('span',{class:'k'},(LABEL[k]||k)+': '),s,a?h('span',{class:'mute small'},a):null):h('div',{class:'kv'},h('span',{class:'k'},LABEL[k]||k),node(x,k,ctx)));
   }
   return box;
@@ -312,13 +348,13 @@ function defView(def,pm,skill){
     out.append(back.length>20?h('details',{class:'small'},h('summary',{class:'k'},'Mentioned by '+back.length+' definitions'),h('div',null,links)):h('div',{class:'small'},h('span',{class:'k'},'Mentioned by: '),links));
   }
   const dv=def.body.DynamicValues,inputs=dv&&(dv.Floats||dv.Values);
-  if(inputs&&Object.keys(inputs).length)out.append(h('details',null,h('summary',null,'Declared inputs ('+Object.keys(inputs).length+')'),h('div',{class:'scroll'},h('table',null,Object.entries(inputs).map(([k,x])=>h('tr',null,h('td',{class:'mono'},S.names.get(Number(k))||'h'+k),h('td',null,Object.values(x.ReadInfo||{}).filter(y=>y!=='').join(' · ')),givenCell(pm.get(Number(k)))))))));
+  if(inputs&&Object.keys(inputs).length)out.append(h('details',null,h('summary',null,'Declared inputs ('+Object.keys(inputs).length+')'),h('div',{class:'scroll'},h('table',null,Object.entries(inputs).map(([k,x])=>h('tr',null,h('td',{class:'mono'},S.names.get(Number(k))||'h'+k),h('td',null,readInfo(x)),givenCell(pm.get(Number(k)))))))));
   const ctx={def,pm,skill},ownMods=def.kind==='ability'&&isObj(def.body.Modifiers)?Object.keys(def.body.Modifiers):[];
   if(ownMods.length)out.append(h('div',null,h('span',{class:'k'},'Modifiers declared here: '),ownMods.map((n,i)=>[i?', ':'',ref(n,def,true)])));
   const tree=h('div',{class:'tree'});
   for(const [k,v] of Object.entries(def.body)){
     if(k==='Name'||k==='DynamicValues'||(k==='Modifiers'&&def.kind==='ability'))continue;
-    const s=inline(v,k,ctx);
+    const s=idNode(k,v,ctx)||inline(v,k,ctx);
     tree.append(s!==null?h('div',null,h('span',{class:'k'},k+': '),s):h('div',null,h('div',{class:'cap'},LABEL[k]||k),node(v,k,ctx)));
   }
   if(!tree.children.length)tree.append(h('div',{class:'mute'},'No other fields.'));
@@ -349,6 +385,39 @@ function groupName(en,g){
   return names.length?[...new Set(names)].join(' / '):undefined;
 }
 
+/* a folded box, filled when it is opened; whether it is open is remembered while the page is redrawn */
+function folded(key,title,fill){
+  const box=h('details',{open:!!S.navOpen[key],ontoggle:()=>{if(box.open&&box.children.length===1)box.append(fill());S.navOpen[key]=box.open}},h('summary',null,title));
+  if(box.open)box.append(fill());
+  return box;
+}
+/* every input that a definition or config reads, by hash or by name: its DynamicHashes and Hash numbers and all its strings
+   (the inputs it declares are keys, which do not count) */
+function namesUsed(o,out,key){
+  if(Array.isArray(o))for(const x of o)namesUsed(x,out,key);
+  else if(isObj(o)){for(const k in o)namesUsed(o[k],out,k)}
+  else if(typeof o==='string'||typeof o==='number'&&(key==='DynamicHashes'||key==='Hash'))out.add(o);
+  return out;
+}
+/* The entry's config file: the inputs it declares, with their values on this page, its CustomValues and the file itself
+   (user, 2026-12-13: an input that no ability reads was nowhere on the site). g: the entry's abilityGroups */
+function configBox(en,g){
+  const cfg=en.config&&S.configs.get(en.config);if(!cfg)return null;
+  const dv=cfg.d.DynamicValues||{},inputs=Object.entries(dv.Floats||dv.Values||{}),custom=Object.entries(cfg.d.CustomValues||{}),file=en.config+'.json';
+  const table=list=>{
+    const used=namesUsed(cfg.d,new Set()),pm=paramMap(en,null);
+    mapAll([...g.groups.flatMap(x=>x.names).flatMap(n=>S.defs.get(n)||[]),...g.mods,...g.templates],d=>namesUsed([d.body,d.status&&d.status.ReadParamList],used));
+    const unused=k=>!used.has(Number(k))&&!used.has(S.names.get(Number(k))),n=list.filter(([k])=>unused(k)).length;
+    return h('div',null,h('div',{class:'small mute'},n?n+(n>1?' are':' is')+' marked “not used”: none of its abilities and modifiers reads '+(n>1?'them':'it')+', nor does the config itself.':'Each is read by one of its abilities or modifiers, or by the config itself.'),
+      h('div',{class:'scroll'},h('table',null,list.map(([k,x])=>{const p=pm.get(Number(k));return h('tr',null,h('td',{class:'mono'},S.names.get(Number(k))||'h'+k),h('td',null,readInfo(x)),
+        h('td',{class:'formula'},p&&p.value!==undefined?inputValue(p,Number(k)):null),h('td',{class:'mute small'},unused(k)?'not used':null))}))));
+  };
+  return h('div',{class:'small add cfgbox'},
+    inputs.length?folded('configInputs','Declared inputs of '+file+' ('+inputs.length+')',()=>table(inputs)):h('div',{class:'mute'},file+' declares no inputs.'),
+    custom.length?folded('configCustom','CustomValues of '+file+' ('+custom.length+')',()=>h('div',{class:'scroll'},h('table',null,custom.map(([k,v])=>h('tr',null,h('td',{class:'mono'},k),h('td',{class:'formula'},fmt(v))))))):null,
+    folded('configRaw','Raw JSON of '+file,()=>h('pre',null,JSON.stringify(cfg.d,null,2))));
+}
+
 function abilitiesTab(en){
   const g=abilityGroups(en),nav=h('div');
   const namesOf=x=>[...x.groups.flatMap(y=>y.names),...x.mods.map(d=>d.name),...x.templates.map(d=>d.name)];
@@ -377,13 +446,13 @@ function abilitiesTab(en){
   for(const x of others){nav.append(h('div',{class:'linked'},x.relation+' abilities: ',entityLink(x.en)));addGroups(x.en,x.groups)}
   const controls=h('div',{class:'row'},h('label',null,h('input',{type:'checkbox',id:'fx',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),/* a skill that follows another character's Eidolon has no skill level: its Eidolon selector instead */
     skill&&skill.row&&seriesRows(skill.row.SkillID).length?eidolonPicker(skill.row.SkillID):levelPicker(owner,levelsOf(skillRows(skill?skill.en:owner))));
-  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,controls);
+  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,configBox(en,g),controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
   const adf=[...pm.values()].some(x=>/^#ADF_/.test(x.label)&&x.title),beParams=[...pm.values()].some(x=>/^#BattleEvent\[/.test(x.label)),ownNames=[...pm.values()].some(x=>!x.title);
   /* class add: only names from other configs, which the single-file viewer does not show */
   if(ownNames||adf||pm.size&&!(en.cw&&!en.cw.char))out.append(h('div',{class:'small mute'+(ownNames?'':' add')},en.cw&&!en.cw.char&&!en.cw.kind&&!en.cw.plot?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':
-    'In formulas, hover an underlined number to see its source: '+(adf?'#ADF_2 is the second parameter of the table row that starts the ability (ParamList[1], counting from 0; values like 0.4/0.6 are those of different rows, such as levels), ':'')+(beParams?'#BattleEvent[2] means parameter index 2 of the Battle Event’s ParamList in BattleEventConfig (its Overview lists them as Event parameters), and ':'')+'SkillP01[2] means parameter index 2 of SkillP01 (counting from 0). A name in place of a number has no known value.'));
+    ['In formulas, hover an underlined number to see its source: '+(adf?'#ADF_2 is the second parameter of the table row that starts the ability (ParamList[1], counting from 0; values like 0.4/0.6 are those of different rows, such as levels), ':'')+(beParams?'#BattleEvent[2] means parameter index 2 of the Battle Event’s ParamList in BattleEventConfig (its Overview lists them as Event parameters), and ':'')+'SkillP01[2] means parameter index 2 of SkillP01 (counting from 0)',h('span',{class:'add'},', followed by the input’s name in the files where that is known (#SkillP01_P3_…, counting from 1)'),'. A name in place of a number has no known value.']));
   if(en.group==='Monsters'&&skillRows(en).some(x=>x.overriddenAt))out.append(h('div',{class:'small mute'},OVERRIDE_NOTE));
   if(skillRows(en).length&&!['Light Cones','Monsters'].includes(en.group))out.append(en.cwv&&en.cwv.v==='Back'?h('div',{class:'small mute'},roleLevelNote(en)):h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),en.cwv?roleLevelNote(en):LEVEL_NOTE));
   const view=S.def?h('div',null,mine.has(S.def.name)?null:h('div',{class:'small mute'},'Followed a link outside this entity’s lists.'),defView(S.def,pm,skill)):h('div',{class:'note'},'No definitions to show: the data folder has no ability definitions for this entity.');

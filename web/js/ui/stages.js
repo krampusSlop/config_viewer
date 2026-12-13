@@ -1,4 +1,4 @@
-import {$, h, fmt, stat3} from './dom.js';
+import {$, h, fmt, brief, stat3} from './dom.js';
 import {mapAll} from '../core/remote.js';
 import {imgEl} from './images.js';
 import {afterRender, stagePath, openStagePath} from './router.js';
@@ -134,7 +134,7 @@ function enemyFacts(id,ctx,note){
   const st=stageStats(id,ctx);if(!st)return [];
   const r=st.r,facts=[];const f=(k,v)=>facts.push(h('div',null,h('span',{class:'k'},k+': '),v));
   f('Weaknesses',elements(r.StanceWeakList));
-  f('Toughness',st.tough?grouped(st.phases,p=>p.tough===undefined?'?':((p.bars||1)>1?p.bars+' × ':'')+String(Math.round(p.tough/3*100)/100)):h('span',{class:'mute'},'none (no StanceBase)'));
+  f('Toughness',st.tough?grouped(st.phases,p=>p.tough===undefined?'?':((p.bars||1)>1?p.bars+' × ':'')+brief(String(Math.round(p.tough/3*100)/100),p.tough/3)):h('span',{class:'mute'},'none (no StanceBase)'));
   if(st.spd)f('SPD',stat3(st.spd.value));
   f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(st.en,i+1)),hpMark(st.en,null)]);
   const res=(r.DamageTypeResistance||[]).filter(y=>Number(val(y.Value))>=0.4);

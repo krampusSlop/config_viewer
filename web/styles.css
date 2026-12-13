@@ -58,6 +58,8 @@ summary{cursor:pointer}
 .navbox{border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin-bottom:6px}
 .navbox>div{max-height:40vh;overflow:auto}
 .navbox summary{padding:3px 0;margin:0}
+/* the config file of an entry, above its abilities */
+.cfgbox{margin:8px 0}.cfgbox .scroll{max-height:45vh;overflow:auto}
 .ref{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:8px 10px;margin:8px 0}
 .ref .facts{margin:4px 0}
 .sum{margin-left:10px;font-weight:600}
