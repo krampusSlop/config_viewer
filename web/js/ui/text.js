@@ -1,4 +1,4 @@
-import {abilityGroups, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
+import {abilityGroups, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, mazeBuffParams, mazeBuffOn, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
 import {$, h, list, cut, round2} from './dom.js';
 import {withIcon} from './images.js';
 import {guard, need} from '../core/remote.js';
@@ -98,8 +98,9 @@ function shortBlock(row,f,params,key,title){
   d.addEventListener('toggle',()=>{S.openShort[key]=d.open});
   return d;
 }
-/* a Currency Wars entry opens in its own section */
-function openEntity(e,ctx){if(isCw(e))return openCw(e);S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
+/* a Currency Wars entry opens in its own section. The Viewer keeps the tab, but not one only Currency Wars has (Recipes,
+   Off-Field Eidolon/Light Cone) */
+function openEntity(e,ctx){if(isCw(e))return openCw(e);if(!['overview','abilities','text'].includes(S.tab))S.tab='overview';S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));
@@ -200,10 +201,10 @@ function textTab(en){
   const levels=levelsOf([sr,...servants.map(x=>x.sr)].flat()),out=h('div',null,h('div',{class:'row'},levelPicker(en,levels)),(sr.length||servants.length)&&!['Light Cones','Skill pools'].includes(en.group)?h('div',{class:'small mute'},LEVEL_NOTE):null);
   if(!S.textmap)out.append(h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as hashes.'));
   out.append(...skillArticles(en,sr));
-  for(const b of mazeBuffs(en))out.append(h('article',{class:'skill'},h('h3',null,withIcon(b.BuffIcon,'icon',text(b.BuffName)||'Technique buff '+b.ID)),
-    h('div',{class:'small mute'},['Buff ID '+b.ID,b.ModifierName].filter(Boolean).join(' · ')),
+  for(const b of mazeBuffs(en)){const {params,skill}=mazeBuffParams(b),on=mazeBuffOn(b);out.append(h('article',{class:'skill'},h('h3',null,withIcon(b.BuffIcon,'icon',text(b.BuffName)||'Technique buff '+b.ID)),
+    h('div',{class:'small mute'},['Buff ID '+b.ID,b.ModifierName].filter(Boolean).join(' · '),on?h('span',{class:'add'},' · '+on):null),
     text(b.BuffName)===undefined&&b.BuffName?h('div',{class:'mono small mute'},'name hash '+val(b.BuffName)):null,
-    textBlock(b,'Description','BuffDesc',b.ParamList),paramLine(b.ParamList||[])));
+    textBlock(b,'Description','BuffDesc',params),paramLine(params),skill?h('div',{class:'small mute add'},'Values from skill '+skill+' (BuffDescParamByAvatarSkillID).'):null))}
   for(const g of globals)out.append(h('article',{class:'skill'},h('h3',null,'Global skill'+(text(g.Name)?': '+text(g.Name):'')),
     h('div',{class:'small mute'},['Skill ID '+g.SkillID,'Buff ID '+g.MazeBuffID,text(g.SkillTag)].filter(Boolean).join(' · ')),
     textBlock(g,'Description','Desc',g.ParamList),shortBlock(g,'SimpleDesc',g.SimpleParamList,en.key+':global:'+g.SkillID),paramLine(g.ParamList||[])));

@@ -12,10 +12,19 @@ function addParsed(path,d){
 function rebuild(){
   S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
-  const strings=new Set(['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread']);
-  /* with hashes.json loaded, hashing every string in the files would only waste time */
-  const guess=![...S.files.values()].some(f=>f.kind==='hashes');
-  const gather=o=>{if(!guess)return;if(Array.isArray(o))o.forEach(gather);else if(isObj(o))for(const k in o){strings.add(k);gather(o[k])}else if(typeof o==='string'&&o.length<=120)strings.add(o)};
+  const always=['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread'],strings=new Set(always);
+  /* names behind the 32-bit hashes of config and ability files (DynamicHashes, {"Hash": n}, the keys of declared inputs):
+     hashes.json, and for hashes it lacks every string of those files, as the list can be older than the files (user,
+     2026-12-12: "why do hashes in the viewer not get changed into strings when known"; 1,857 of them were named in the
+     data folder itself). used: the numbers that can be such a hash; only the names of used ones are kept, as the browser
+     gets the list */
+  const used=new Set(),note=n=>{if(Number.isInteger(n)&&(n>9999||n<-9999))used.add(n)};
+  const gather=o=>{
+    if(typeof o==='number')note(o);
+    else if(typeof o==='string'){if(o.length<=120)strings.add(o)}
+    else if(Array.isArray(o))o.forEach(gather);
+    else if(isObj(o))for(const k in o){strings.add(k);if(/^-?\d{5,}$/.test(k))note(Number(k));gather(o[k])}
+  };
   const resolved=new Map();
   const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
   for(const [path,{kind,d}] of S.files){
@@ -33,7 +42,8 @@ function rebuild(){
       for(const t of Array.isArray(d.GlobalTemplates)?d.GlobalTemplates:[])addDef('template',t.Name,t,path);
       continue;
     }
-    (S.tables[kind]=S.tables[kind]||[]).push(...d.map(r=>Object.assign({},r,{__file:path})));
+    /* a table, or a file that is one row (skillPreset) */
+    (S.tables[kind]=S.tables[kind]||[]).push(...(Array.isArray(d)?d:[d]).map(r=>Object.assign({},r,{__file:path})));
   }
   /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
      the current file of the same name has it; anything only the old copy has is kept */
@@ -45,9 +55,11 @@ function rebuild(){
   }
   const defined=new Set([...S.defs.values()].flat().map(d=>d.file));
   S.abilityFiles=S.abilityFiles.filter(f=>!S.oldFiles.has(f)||defined.has(f));
-  for(const s of strings)S.names.set(stableHash(s),s);
-  /* every candidate is kept when a hash has more than one match */
-  for(const [k,v] of resolved)S.names.set(k,[...new Set([S.names.get(k),...v].filter(Boolean))].join(' or '));
+  /* what hashes.json says of a hash is final, so a name that was removed from it by hand ("ca6", which has the hash of
+     "max") does not come back, and an empty list keeps the number. Every candidate is kept when a hash has several */
+  const guess=s=>{const n=stableHash(s),had=S.names.get(n);if(!resolved.has(n)&&had!==s)S.names.set(n,had?had+' or '+s:s)};
+  always.forEach(guess);for(const s of strings)if(used.has(stableHash(s)))guess(s);
+  for(const [k,v] of resolved)if(v.length)S.names.set(k,[...new Set(v)].join(' or '));
   if(S.tables.avatarExRank)S.tables.avatarExRank=S.tables.avatarExRank.map(exRank).filter(Boolean);
   /* backlinks: any string in a definition that equals another definition's name. Also the modifiers AddModifier makes
      from a template (ReferenceModifierName): such a name needs no definition of its own, it is the template's copy */

@@ -34,6 +34,12 @@ const LOADERS={
   async table(kind){const [g,t]=await Promise.all([getJson('table/'+kind),getJson(`text/${lang}/table/${kind}`)]);addText(t);return unpack(g)},
   async stage(n){const [g,t]=await Promise.all([getJson('stage/'+n),getJson(`text/${lang}/stage/${n}`)]);addText(t);return new Map(unpack(g).map(r=>[r.StageID,r]))},
   async stages(){const x=await getJson('stage/index');return {ids:new Set(x.ids),shards:x.shards}},
+  /* Currency Wars characters' On-Field skills (GridFightFrontSkill), in pieces: the first skill ID of each, and a piece as
+     skill ID -> its rows (every level) */
+  cwskills:()=>getJson('cwskill/index'),
+  async cwskill(n){const [g,t]=await Promise.all([getJson('cwskill/'+n),getJson(`text/${lang}/cwskill/${n}`)]);addText(t);const m=new Map();for(const r of unpack(g)){if(!m.has(r.SkillID))m.set(r.SkillID,[]);m.get(r.SkillID).push(r)}return m},
+  /* Currency Wars' Expected Profit quests, made by the build (core/cwmore.js profitData) */
+  async cwprofit(){const [x,t]=await Promise.all([getJson('cwprofit'),getJson(`text/${lang}/cwprofit`)]);addText(t);return x},
   async def(n){const [x,t]=await Promise.all([getJson('def/'+n),getJson(`text/${lang}/def/${n}`)]);addText(t);return x},
   config:n=>getJson('config/'+n),
   async names(){return new Map(Object.entries(await getJson('names')).map(([k,v])=>[Number(k),v]))},
@@ -101,6 +107,17 @@ class Def{
   get body(){return need('def:'+this.fileNo).bodies[this.at]}
   /* the owner of an ability, for pages of plain ability files */
   get owners(){return need('def:'+this.fileNo).owners}
+  /* names that the configs listing the ability give its inputs, where hashes.json has none: {from, more, names:{hash:label}} */
+  get inputs(){const x=need('def:'+this.fileNo).inputs,n=this.kind==='ability'?this.name:this.parent;return x&&n&&Object.hasOwn(x,n)?x[n]:undefined}
+  /* what gives the ability its #ADF_n, and its #BattleEvent_Pn_ADF: {rows:[[table, IDs, parameters], …]} or, with many
+     different ones, {count, tables, range}; of: the ability it is named after, whose row it is (build-data.mjs) */
+  get adf(){return this.ofAbility('adf')}
+  get be(){return this.ofAbility('be')}
+  ofAbility(k){const x=need('def:'+this.fileNo)[k],n=this.kind==='ability'?this.name:this.parent;return x&&n&&Object.hasOwn(x,n)?x[n]:undefined}
+  /* "MazeBuffID|Index" -> the values that tasks of this file read from a buff */
+  get buffParams(){return need('def:'+this.fileNo).buffParams}
+  /* a modifier's in-battle status (MonsterStatusConfig, AvatarStatusConfig or StatusConfig), found by the build */
+  get status(){const s=need('def:'+this.fileNo).status;return s&&this.kind==='modifier'?s[this.name]:undefined}
 }
 function makeIndex(x){
   const at=x.files.map(()=>0),fileName=f=>typeof f==='number'?x.files[f]:f;

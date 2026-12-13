@@ -1,11 +1,13 @@
 import {withIcon} from '../ui/images.js';
 import {stableHash, stem, isObj, val} from './decode.js';
 import {S} from './state.js';
-import {rows, keyText} from './text.js';
+import {rows, text, keyText} from './text.js';
 import {uniqueBy, variantKey, withOverride} from './entities.js';
 import {h, fmt} from '../ui/dom.js';
 import {poolSkills, grantedPools, ref} from '../ui/ability.js';
 import {openEntity, paramLine, keyBlock} from '../ui/text.js';
+import {plotAbilityBasis, frontSkillRows, roleSkillLevel, cwOwnSkill} from './cw.js';
+import {kindAbilityBasis} from './cwmore.js';
 
 function abilityGroups(en,countOnly){
   const groups=[],used=new Set();let basis='';
@@ -21,6 +23,25 @@ function abilityGroups(en,countOnly){
   else if(en.group==='Skill pools'){for(const sk of poolSkills(en.pool))add('Skill '+sk.id+(sk.name?' '+sk.name:''),sk.abilities,{trigger:sk.name,skillId:sk.id});basis='From '+stem(en.file)+'.json (ConfigCommonSkillPool).'}
   else if(en.group==='Light Cones'){const table=rows('equipSkill').filter(r=>r.SkillID===en.skillId).map(r=>r.AbilityName);add('Light Cone abilities',[...table,...(S.lc.get(en.id)||[])].filter(Boolean));basis='Linked by EquipmentSkillConfig, or by the ID in the ability or modifier name.'}
   else if(en.group==='Relics'){const by={};const linked=new Map(S.relics.get(en.id)||[]);for(const r of relicRows(en))if(r.AbilityName)linked.set(r.AbilityName,r.RequireNum);for(const [n,pieces] of linked)(by[pieces||0]=by[pieces||0]||[]).push(n);for(const k of Object.keys(by).sort())add(+k?k+'-piece effect':'Abilities (piece count not stated)',by[k]);basis='Linked by RelicSetSkillConfig, or by the set ID in the ability’s inputs or modifier names.'}
+  /* Currency Wars characters: a version at a star (core/cw.js roleView). On-Field: its config (GridFightRoleStar
+     JsonOverrideConfig). Off-Field: its Battle Event (BEID) as the Viewer shows it, and BackAbilityName */
+  else if(en.cw&&en.cw.char){
+    const w=en.cwv;
+    if(w&&w.v==='Back'){
+      if(w.cfgRow)add('Listed in GridFightBackBEConfig',w.cfgRow.AbilityList||[]);
+      if(cfg)fromConfig();
+      if(w.r.BackAbilityName)add('Off-Field stage ability',[w.r.BackAbilityName]);
+      basis='Off-Field: Battle Event '+w.be+' (GridFightRoleStar BEID)'+(cfg?', its config '+en.config+'.json':en.config?'; its config '+en.config+'.json is not in the data folder':'')+', and the stage ability BackAbilityName.';
+    }else if(w){if(cfg){fromConfig();
+      /* the groups of Currency Wars' own skills first, as on the Skill text tab (user, 2026-12-12) */
+      if(!countOnly){const own=new Set(skillRows(en).filter(r=>cwOwnSkill(en,r)).map(r=>r.SkillTriggerKey).filter(Boolean)),first=groups.filter(g=>own.has(g.trigger));if(first.length){const rest=groups.filter(g=>!own.has(g.trigger));groups.splice(0,groups.length,...first,...rest)}}
+      basis='On-Field: skill groups from '+en.config+'.json (GridFightRoleStar JsonOverrideConfig).'}else basis=en.config?en.config+'.json is not in the data folder.':'No config for its On-Field version (GridFightRoleStar JsonOverrideConfig).'}
+  }
+  /* Currency Wars Plot Armor: the battle abilities core/cw.js links to it (inferred; no table names them) */
+  else if(en.cw&&en.cw.plot){for(const a of en.cw.abilities||[])add('Battle ability',[a.name,...a.more]);basis=plotAbilityBasis(en)}
+  /* Bonds and Affixes: the stage abilities their buffs name; Investment Strategies: the one linked by the buff ID in their
+     parameters (core/cwmore.js); the other kinds name none */
+  else if(en.cw&&en.cw.kind){for(const a of en.cw.abilities||[])add('Stage ability',[a.name,...a.more],a.of?{nameHash:(rows('cwSubTrait').find(x=>x.ID===a.of)||{}).SubTraitName}:undefined);basis=kindAbilityBasis(en)}
   /* Currency Wars equipment: the ability its GridFightEquipment row names; values come from the row (paramMap) */
   else if(en.cw){if(en.row.AbilityName)add('Equipment ability',[en.row.AbilityName]);basis='The ability named by GridFightEquipment (AbilityName).'}
   else{
@@ -99,6 +120,8 @@ function skillRows(en){
   if(en.group==='Light Cones')return rows('equipSkill').filter(r=>r.SkillID===en.skillId);
   if(en.group==='Skill pools'){const ids=new Set((en.pool.SkillList||[]).map(x=>x.SkillID));return rows('commonSkill').filter(r=>ids.has(r.SkillID))}
   if(en.group==='Monsters')return uniqueBy((en.row.SkillList||[]).flatMap(id=>rows('monsterSkill').filter(r=>r.SkillID===id)),r=>r.SkillID).map(r=>withOverride(en,r));
+  /* a Currency Wars character's version at a star (core/cw.js roleView): every level of its skills */
+  if(en.cwv){const w=en.cwv;return w.v==='Back'?rows('beSkill').filter(r=>w.ids.includes(r.SkillID)):[...frontSkillRows(w.ids),...rows('avatarSkill').filter(r=>w.own.includes(r.SkillID))]}
   return [];
 }
 /* Elation Skills: the Participant ID orders them in the Aha Instant, lowest first (ElationSkill.PriorityValue; the export
@@ -173,17 +196,35 @@ function traceBlocks(en){
   return out;
 }
 
+/* a character's technique buffs (AvatarMazeBuff), one row per ID: its default ones (AvatarDefaultMazeBuff), the ones that
+   take their values from its skills (BuffDescParamByAvatarSkillID), and the named ones numbered after it (ID = character
+   ID × 100 + n), which the first two miss for some: March 7th's Charge (122401), Dan Heng • Permansor Terrae's Bondmate
+   (141404). In Currency Wars the game lists the named ones under Character Effect, Technique Buff; the Viewer uses the
+   same rule (user, 2026-12-12) */
 function mazeBuffs(en){
   if(!en||en.group!=='Characters')return [];
   const ids=new Set(rows('mazeDefault').filter(r=>r.ID===en.id).flatMap(r=>r.DefaultMazeBuffIDList||[])),skills=new Set([...(en.row.SkillList||[]),...(en.base?en.base.row.SkillList||[]:[])]);
-  return rows('mazeBuff').filter(r=>ids.has(r.ID)||skills.has(r.BuffDescParamByAvatarSkillID));
+  return uniqueBy(rows('mazeBuff').filter(r=>ids.has(r.ID)||skills.has(r.BuffDescParamByAvatarSkillID)||(Math.floor(r.ID/100)===en.id&&!!text(r.BuffName))),r=>r.ID);
 }
+/* the values of a technique buff's text: its ParamList, or where that is empty those of the skill that
+   BuffDescParamByAvatarSkillID names (Feast in One Go's "30 Energy": the technique's own values, AvatarSkillConfig) */
+function mazeBuffParams(b){
+  if((b.ParamList||[]).length||!b.BuffDescParamByAvatarSkillID)return {params:b.ParamList||[]};
+  const r=rows('avatarSkill').find(x=>x.SkillID===b.BuffDescParamByAvatarSkillID);
+  return r&&(r.ParamList||[]).length?{params:r.ParamList,skill:r.SkillID}:{params:[]};
+}
+/* whom a technique buff is on, where that is not the character or its team: enemies (MazeBuffIconType Debuff: Daze,
+   Freeze, Blind, …; user, 2026-12-12: "Daze is an effect on the enemy"), or the character it is given to (DisplayType
+   Extra: Bondmate, Military Merit, Aesthetic Archetype) */
+const mazeBuffOn=b=>b.MazeBuffIconType==='Debuff'?'an effect on enemies (MazeBuffIconType Debuff)':b.DisplayType==='Extra'?'given to another character (DisplayType Extra)':'';
 /* "maze" in these files means the overworld; maze skills are Techniques */
 const mazeLabel=k=>k==='SkillMaze'?'SkillMaze: Technique (overworld)':k;
 const levelsOf=list=>[...new Set(list.map(r=>r.Level||1))].sort((a,b)=>a-b);
 /* highest row that is not above the wanted level, so skills with a lower maximum are capped */
 function pickRow(list,level){const s=[...list].sort((a,b)=>(a.Level||1)-(b.Level||1));return s.filter(r=>(r.Level||1)<=level).pop()||s[0]}
 function defaultLevel(row,en){
+  /* a Currency Wars character: its trial character's skill-tree preset (core/cw.js roleSkillLevel) */
+  if(en.cwv){const l=roleSkillLevel(en,row);if(l)return l}
   const a=row.AttackType;
   if(a==='Normal'||a==='Servant')return 6;
   if(a==='BPSkill'||a==='Ultra'||a==='ElationDamage'||a==='Assist')return 10;
@@ -208,13 +249,58 @@ function skillOf(en,def){
   return {en:ctx,trigger:g.skillId&&list[0]?list[0].SkillTriggerKey:g.trigger,list,row:list.length?rowAtLevel(list,ctx):null};
 }
 
-/* hash -> {label,value} for inputs mapped to skill parameters by the config or by the ability itself */
+/* the values of #ADF_1, #ADF_2, … and #BattleEvent_P1_ADF, …, with where they are from for the hover text (user, 2026-12-12).
+   The build found the rows that give them (Def.adf, Def.be); on the page of an entry with rows of its own (a Bond's levels,
+   an Affix's buff, a Battle Event) only those count. Rows that differ are written one after another: 0.4/0.6 */
+/* the longest list whose ability reads it all has 20 parameters (#ADF_20: GridFight_Origin_100102) */
+const ADF_HASH=Array.from({length:20},(_,i)=>stableHash('#ADF_'+(i+1)));
+function pageRows(en){
+  if(!en)return new Set();
+  if(en.group==='Battle Events')return new Set([en.id]);
+  if(en.cwv&&en.cwv.be!==undefined)return new Set([en.cwv.be]);
+  return new Set(((en.cw||{}).abilities||[]).flatMap(a=>a.buffs||(a.buff!==undefined?[a.buff]:[])));
+}
+function givenInputs(en,def,out){
+  const own=pageRows(en),idOf=x=>typeof x==='number'?x:Number(String(x).split(' ')[0]);
+  const add=(hash,name,src,i)=>{
+    const had=out.get(hash);if(had&&had.value!==undefined)return;
+    const label=name,where=': ParamList['+i+']',of=src.of?' (of '+src.of+', which this ability is named after)':'';
+    if(!src.rows){
+      const r=src.range[i];if(!r)return;
+      out.set(hash,r[0]===r[1]?{label,given:true,value:r[0],title:label+where+' of '+src.tables.join(', ')+', the same in all '+src.count+' rows'+of}:{label,given:true,title:label+where+', '+fmt(r[0])+' to '+fmt(r[1])+' in '+src.count+' rows of '+src.tables.join(', ')+of});return;
+    }
+    /* [table, ID, value], one per row; the page's own rows if it has any */
+    const all=src.rows.flatMap(([table,ids,p])=>p[i]===undefined?[]:ids.map(id=>[table,id,p[i]])),mine=all.filter(x=>own.has(idOf(x[1]))),list=mine.length?mine:all;if(!list.length)return;
+    const values=[...new Set(list.map(x=>x[2]))],name2=l=>l[0][0]+' '+l.slice(0,4).map(x=>x[1]).join(', ')+(l.length>4?' and '+(l.length-4)+' more':'');
+    const each=mine.length&&mine.length<=10?list.map(x=>x[2]):values;
+    if(values.length===1)out.set(hash,{label,given:true,value:values[0],title:label+where+' of '+name2(list)+of});
+    /* a page's own rows are its levels, so each is written; else each different value once */
+    else out.set(hash,{label,given:true,values:each,shown:each.map(fmt).join('/'),title:label+where+', '+values.map(v=>fmt(v)+' ('+name2(list.filter(x=>x[2]===v))+')').join(', ')+of});
+  };
+  if(def.adf)ADF_HASH.forEach((hash,i)=>add(hash,'#ADF_'+(i+1),def.adf,i));
+  if(def.be)for(const [hash,i] of Object.entries(def.be.at))add(Number(hash),S.names.get(Number(hash))||'#BattleEvent['+i+']',def.be,i);
+}
+/* what an input is called by where it is read from: Skill02[0] is parameter 0 of Skill02 */
+const inputLabel=r=>{const k=r.TriggerKey||'';return (r.Type==='SkillEquip'?'LightCone':r.Type==='SkillRelic'?'Relic '+k:k||r.Type)+'['+(r.Index||0)+']'};
+/* hash -> {label,value} for inputs mapped to skill parameters by the config or by the ability itself. Inputs that neither
+   hashes.json nor the page's entity names get what the configs listing the ability call them, without a value: on the
+   page of an ability file, which belongs to no monster or Battle Event, they were numbers (user, 2026-12-12: "why do
+   hashes in the viewer not get changed into strings when known in the ability files section"). Def.inputs: the build */
 function paramMap(en,def){
+  const out=ownInputs(en,def),x=def&&def.inputs;
+  if(def)givenInputs(en,def,out);
+  if(x)for(const [k,label] of Object.entries(x.names)){
+    const n=Number(k);if(!out.has(n)&&!S.names.has(n))out.set(n,{label,title:'h'+n+': named by '+x.from+(x.more?' and '+x.more+' other config'+(x.more>1?'s':''):'')+', which '+(x.more?'list':'lists')+' this ability'});
+  }
+  return out;
+}
+function ownInputs(en,def){
   const out=new Map();if(!en)return out;
   /* Currency Wars equipment abilities read their values as #ADF_1, #ADF_2, …: the equipment's ParamList[0], [1], …
      (every #ADF_n these abilities read is within the row's ParamList, and descriptions' #n are the same positions;
      values confirmed in game by the user on Anti-Grav Boots, 12% / 24%) */
-  if(en.cw){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1)+': GridFightEquipment ParamList['+i+']',value:val(x)}));return out}
+  if(en.cw&&en.cw.kind)return out;
+  if(en.cw&&!en.cw.char){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1)+': GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
   /* an Advanced ability always takes Novaflare values, whichever version is on screen */
   if(def&&isNovaName(ownerName(def)))en=novaView(en);
   const skill=def?skillOf(en,def):null,who=skill?skill.en:en;
@@ -273,4 +359,4 @@ function stats(list,level,ascended){
     SPD:num('SpeedBase','BaseSpeed'),'CRIT Rate':num('CriticalChance'),'CRIT DMG':num('CriticalDamage'),Taunt:num('BaseAggro')}};
 }
 
-export {PARTICIPANT_TERM, participantId, abilityGroups, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, skillOf, paramMap, stats, isNovaName};
+export {PARTICIPANT_TERM, participantId, abilityGroups, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeBuffParams, mazeBuffOn, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, skillOf, inputLabel, paramMap, stats, isNovaName};

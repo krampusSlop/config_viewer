@@ -15,13 +15,18 @@ import {homePage} from './home.js';
 import {searchPage} from './search.js';
 import {prefetchFor} from './prefetch.js';
 import {isCwMode, renderCwList, cwPage, cwSearchPage} from './cw.js';
+import {KIND, KINDS} from '../core/cwmore.js';
+import {crumbs} from './crumbs.js';
+/* titles of the Currency Wars landing pages */
+const VIEW_TITLE={equipment:'Equipment',plot:'Plot Armor',chars:'Characters',profit:'Expected Profit',...Object.fromEntries(KINDS.map(k=>[k,KIND[k].title]))};
 
 /* Draws the current place. If data is missing it is fetched and the page drawn again; the old page stays visible,
    dimmed, meanwhile. A newer render makes an unfinished one stop. */
 let turn=0;
 /* which page is shown: another entity or stage page starts at the top; tabs, definitions and settings keep the scroll */
-/* the two versions of one Currency Wars equipment (Advanced / Privileged) count as one page */
-const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='cwsearch'?'cwsearch|'+S.query:S.mode==='cw'?'cw|'+(S.sel&&S.sel.cw?Math.min(S.sel.id,S.sel.cw.pair??S.sel.id):'home')
+/* the two versions of one Currency Wars equipment (Advanced / Privileged) count as one page; so does the search page
+   with other filters */
+const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='cwsearch'?'cwsearch|'+S.query:S.mode==='cw'?'cw|'+(S.sel&&S.sel.cw?(S.sel.cw.family?'family|'+S.sel.cw.family.join():S.sel.cw.plot||S.sel.cw.char||S.sel.cw.kind?S.sel.key:Math.min(S.sel.id,S.sel.cw.pair??S.sel.id)):'home|'+S.cwView)
   :S.mode==='stages'?'stages|'+S.stageNav.section+'|'+S.stageNav.group[S.stageNav.section]:S.mode==='viewer'&&S.sel?S.sel.key:'home';
 /* the Viewer and Currency Wars share the search box; each keeps its own text */
 const sectionOf=m=>m==='cw'||m==='cwsearch'?'cw':m==='stages'?'stages':'viewer';
@@ -29,7 +34,7 @@ const boxText={};let boxSection=null;
 function syncSearchBox(){
   const sec=sectionOf(S.mode);if(sec===boxSection)return;boxSection=sec;
   $('search').value=S.mode==='search'||S.mode==='cwsearch'?S.query||'':boxText[sec]||'';
-  $('search').placeholder=sec==='cw'?'Search equipment: name, ID or type':'Search name, ID or file';
+  $('search').placeholder=sec==='cw'?'Search name, ID or tag':'Search name, ID or file';
 }
 const rememberBox=()=>{boxText[sectionOf(S.mode)]=$('search').value};
 let shown=null;
@@ -41,7 +46,7 @@ function render(){
   const attempt=()=>{
     if(mine!==turn)return;
     let page;
-    try{page=buildPage()}
+    try{page=[crumbs(),...buildPage()].filter(Boolean)}
     catch(e){
       if(e instanceof Pending){document.body.classList.add('waiting');loadAll(e.keys).then(attempt,fail);return}
       fail(e);return;
@@ -57,9 +62,11 @@ function render(){
     document.body.classList.remove('waiting');
     const m=$('main'),y=m.scrollTop,p=pageOf();m.replaceChildren(...page);m.scrollTop=p===shown?y:0;shown=p;
     $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';$('modeCW').className=isCwMode()?'on':'';
-    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':'')+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':'')+'HSR Config Viewer';
+    /* what each section's button does from here (main.js) */
+    $('modeViewer').title=S.mode==='viewer'||S.mode==='search'?'To the home page':'To where you were in the Viewer';$('modeCW').title=isCwMode()?'To the Currency Wars landing page':'To where you were in Currency Wars';
+    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':(VIEW_TITLE[S.cwView]?VIEW_TITLE[S.cwView]+' · ':''))+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':'')+'HSR Config Viewer';
     /* where each section was last, for its button in the top bar */
-    if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def};
+    if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def,view:S.cwView};
     settlePlace();setRendering(false);
   };
   $('search').hidden=S.mode==='stages';syncSearchBox();

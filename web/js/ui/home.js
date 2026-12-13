@@ -6,8 +6,9 @@ import {SECTIONS} from './stages.js';
 import {openEntity} from './text.js';
 import {render} from './app.js';
 import {getBoot} from '../core/remote.js';
-import {cwEnts, cwSeason, inSeason} from '../core/cw.js';
-import {openCw} from './cw.js';
+import {cwEnts, equipEnts, plotEnts, roleEnts, kindEnts, cwSeason, seasonName, inSeason} from '../core/cw.js';
+import {KIND, KINDS} from '../core/cwmore.js';
+import {openCw, capital} from './cw.js';
 
 /* what the Viewer holds, one card per type */
 function homePage(){
@@ -26,8 +27,12 @@ function homePage(){
     h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, with skill IDs and ability definitions), or start from a type. Data loads as you open pages.'),
     h('div',{class:'cards'},GROUPS.map(card),h('section',{class:'card'},h('h3',null,'Stages'),h('div',{class:'mute small'},'Echo of War and endgame'),
       SECTIONS.map(x=>h('button',{class:'item',onclick:()=>{S.mode='stages';S.stageNav.section=x.key;render()}},x.name))),
-      cwEnts().length?h('section',{class:'card'},h('h3',null,'Currency Wars'),h('div',{class:'mute small'},'Season '+cwSeason()+': '+cwEnts().filter(e=>inSeason(e,cwSeason())).length+' equipment entries'),
-        h('button',{class:'item',onclick:()=>openCw(null)},'Equipment')):null),
+      cwEnts().length?h('section',{class:'card'},h('h3',null,h('button',{class:'link',title:'The section’s landing page',onclick:()=>openCw(null)},'Currency Wars')),h('div',{class:'mute small'},capital(seasonName(cwSeason()))+': '+[[roleEnts().filter(e=>e.cw.main),' characters'],[equipEnts(),' equipment entries'],[plotEnts(),' Plot Armors']].map(([l,w])=>[l.filter(e=>inSeason(e,cwSeason())).length,w]).filter(([n])=>n).map(([n,w])=>n+w).join(', ')),
+        roleEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'chars')},'Characters'):null,
+        equipEnts().length?h('button',{class:'item',onclick:()=>openCw(null,false,'equipment')},'Equipment'):null,plotEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'plot')},'Plot Armor'):null,
+        /* Bonds, Investment Strategies, … (core/cwmore.js) and Expected Profit */
+        KINDS.filter(k=>kindEnts(k).some(e=>inSeason(e,cwSeason()))).map(k=>h('button',{class:'item',onclick:()=>openCw(null,false,k)},KIND[k].title)),
+        h('button',{class:'item',onclick:()=>openCw(null,false,'profit')},'Expected Profit')):null),
     h('p',{class:'mute small'},b.defCount.toLocaleString('en-US')+' definitions from '+b.fileCount.toLocaleString('en-US')+' files · data built '+b.built.slice(0,16).replace('T',' ')+' UTC'),
     b.skipped.length||b.failed.length?h('details',{class:'skipped small'},h('summary',null,'Source files not used ('+(b.skipped.length+b.failed.length)+')'),h('ul',null,[...b.failed,...b.skipped].map(x=>h('li',{class:'mono'},x)))):null);
 }

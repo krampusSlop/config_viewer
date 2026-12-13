@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {ROOT,config,walk,needData} from './config.mjs';
 
-const FORMAT=1,STAGE_SHARD=400;
+const FORMAT=1,STAGE_SHARD=400,SKILL_SHARD=25;
 const JSON_FILE=n=>/\.json$/i.test(n)&&!/\.layout\.json$/i.test(n);
 const IMAGE=/\.(png|webp|jpe?g)$/i;
 
@@ -60,8 +60,8 @@ async function build(id,tmp,log){
   const t0=Date.now();
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
-  const {parseGame,stem,xxh64}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
-  const {novaView,isNovaName,skillRows,hasNova,linkedEntities}=await imp('queries.js'),{hpChanges,sharedHP,monsterEventInfo,eventCreators}=await imp('scans.js');
+  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
+  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,monsterEventInfo,eventCreators}=await imp('scans.js');
   const {gameName,buildEntities}=await imp('entities.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
@@ -120,9 +120,13 @@ async function build(id,tmp,log){
   /* rows keep their source file; consecutive rows of one file are stored together */
   const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
 
+  /* tables only the build reads (the browser gets what is made from them): not written */
+  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item']);
   const counts={},rowAt=new Map();
   for(const [kind,list] of Object.entries(state.tables)){
-    counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));gatherImages(list);
+    counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));
+    if(BUILD_ONLY.has(kind))continue;
+    gatherImages(list);
     if(kind==='stage'){
       /* by far the largest table, and only ever read by stage ID */
       const first=new Map();for(const r of list)if(!first.has(r.StageID))first.set(r.StageID,r);
@@ -130,8 +134,30 @@ async function build(id,tmp,log){
       for(let i=0;i<ids.length;i+=STAGE_SHARD){const part=ids.slice(i,i+STAGE_SHARD).map(x=>first.get(x)),n=shards.length;shards.push(part[0].StageID);write('stage/'+n,pack(part));writeText('stage/'+n,part)}
       write('stage/index',{ids,shards});continue;
     }
+    if(kind==='cwFrontSkill'){
+      /* Currency Wars characters' On-Field skills (GridFightFrontSkill, 12.8 MB): in pieces of SKILL_SHARD skill IDs, every
+         level of a skill in one piece; a character's skills have neighbouring IDs, so a page needs one or two pieces */
+      const by=new Map();for(const r of list){if(!by.has(r.SkillID))by.set(r.SkillID,[]);by.get(r.SkillID).push(r)}
+      const ids=[...by.keys()].sort((a,b)=>a-b),shards=[];
+      for(let i=0;i<ids.length;i+=SKILL_SHARD){const part=ids.slice(i,i+SKILL_SHARD).flatMap(id=>by.get(id)),n=shards.length;shards.push(ids[i]);write('cwskill/'+n,pack(part));writeText('cwskill/'+n,part)}
+      write('cwskill/index',{shards});continue;
+    }
     write('table/'+kind,pack(list));writeText('table/'+kind,list);
   }
+
+  /* Currency Wars' Expected Profit: the seasons' quests with their conditions and rewards (core/cwmore.js profitData),
+     made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig) */
+  {const {profitData}=await imp('cwmore.js'),{roleView}=await imp('cw.js');
+    /* whose Abilities tab lists a definition: a Currency Wars character's (and in which version) or a Bond's */
+    const ownerOf=name=>{
+      const parents=(state.defs.get(name)||[]).map(d=>d.parent).filter(Boolean);
+      for(const e of state.ents)if(e.cw){
+        if(e.cw.kind==='bond'&&(e.cw.abilities||[]).some(a=>[name,...parents].some(n=>a.name===n||a.more.includes(n))))return {bond:e.id};
+        if(e.cw.char)for(const v of e.cw.versions){const g=abilityGroups(roleView(e,v,e.cw.stars[0]||1));if(g.groups.some(x=>x.names.includes(name))||g.mods.some(d=>d.name===name))return {role:e.id,version:v}}
+      }
+      return {};
+    };
+    const p=profitData(ownerOf);write('cwprofit',p);writeText('cwprofit',p||{});if(p)gatherImages(p)}
 
   /* definitions: names and places in one index, bodies per source file */
   const all=state.index.all,defNo=new Map(all.map((d,i)=>[d,i])),files=[...new Set(all.map(d=>d.file))],fileNo=new Map(files.map((f,i)=>[f,i]));
@@ -153,12 +179,128 @@ async function build(id,tmp,log){
     const x=nova?novaView(e):e,cfg=x.config&&state.configs.get(x.config);if(!cfg)continue;
     for(const s of cfg.d.SkillAbilityList||[])for(const n of s.AbilityList||[])if(isNovaName(n)===nova&&!owners.has(n))owners.set(n,[e.key,nova?1:0]);
   }
+  /* names for inputs that hashes.json does not have: a config lists abilities and says where their inputs are read from
+     (DynamicValues ReadInfo: Skill04, index 0), so a formula of an ability can say Skill04[0] also where no monster or
+     Battle Event is on screen (paramMap). Only inputs the ability uses, and does not declare with a source itself */
+  const listing=new Map(),list=(n,c,floats)=>{if(!listing.has(n))listing.set(n,new Map());listing.get(n).set(c,floats)};
+  for(const [name,{d}] of state.configs){
+    const names=new Set([...(d.SkillAbilityList||[]).flatMap(s=>s.AbilityList||[]),...(d.SkillList||[]).flatMap(s=>[s.EntryAbility,s.PrepareAbility]),...(d.AbilityList||[]).map(a=>typeof a==='string'?a:a&&a.Name)].filter(Boolean));
+    for(const n of names)list(n,name,(d.DynamicValues||{}).Floats||{});
+  }
+  /* and abilities that tables add to an entity (Eidolons, traces, BattleEventConfig), which its pages list too */
+  for(const e of state.ents)if(['Characters','Servants','Monsters','Battle Events'].includes(e.group))for(const x of e.group==='Characters'&&hasNova(e)?[e,novaView(e)]:[e]){
+    const cfg=x.config&&state.configs.get(x.config);if(!cfg)continue;
+    for(const g of abilityGroups(x).groups)for(const n of g.names)list(n,x.config,(cfg.d.DynamicValues||{}).Floats||{});
+  }
+  const hashesIn=(o,out)=>{
+    if(Array.isArray(o))for(const x of o)hashesIn(x,out);
+    else if(o&&typeof o==='object')for(const k in o){if(k==='DynamicHashes')for(const x of o[k]||[])out.add(x);else if(k==='Hash'&&typeof o[k]==='number')out.add(o[k]);else hashesIn(o[k],out)}
+    return out;
+  };
+  const sourced=f=>f&&f.ReadInfo&&f.ReadInfo.Type&&f.ReadInfo.Type!=='None';
+  const inputNames=a=>{
+    const configs=listing.get(a.name);if(!configs)return null;
+    const {DynamicValues,...body}=a.body,own=(DynamicValues||{}).Floats||{},names={},from=new Set();
+    for(const n of hashesIn(body,new Set()))if(!state.names.has(n)&&!sourced(own[n])){
+      const labels=new Set();for(const [c,floats] of configs)if(sourced(floats[n])){labels.add(inputLabel(floats[n].ReadInfo));from.add(c)}
+      if(labels.size)names[n]=[...labels].join(' or ');
+    }
+    return from.size?{from:[...from][0],more:from.size-1||undefined,names}:null;
+  };
+  let namedInputs=0;
+  /* The values of #ADF_1, #ADF_2, … (user, 2026-12-12: "do the replacement with #ADF_1 on hover everywhere"): #ADF_n is
+     parameter n, counting from 1, of the table row that starts the ability: the ParamList of a stage buff (its
+     InBattleBindingKey names the ability), of a Pure Fiction wave, of Currency Wars equipment, … The game's own files say so
+     where a task fills one from a buff (SetDynamicValueByMazeBuffConfig: #ADF_1 = MazeBuffID 3113799, Index 1), and
+     parameters fit the fields that read them (turns, stacks, chances: 244 of 251 turn counts, 39 and 35 when shifted by
+     one). An ability without a row takes those of the one it is named after (…_Insert, …_Sub).
+     Per ability: rows with the same list together, [table, IDs, list], in the table's order (levels rise); with more than
+     ADF_MOST different lists only how far each parameter ranges. The same task type reads other names from a buff
+     (buffParams: "ID|Index" -> its values, one per level) */
+  const ADF=new Map(Array.from({length:20},(_,i)=>[stableHash('#ADF_'+(i+1)),i+1])),ADF_MOST=8,nums=l=>(l||[]).map(x=>Number(val(x)));
+  const rowID=r=>r.ID??r.EventID??r.ItemID??r.InfiniteWaveID,tableOf=r=>stem(r.__file||'');
+  /* a table can fill its lists up with zeros (FateMazeBuff: 20 parameters, never a value past the 5th), so positions that are
+     0 in every row of a table give nothing: the FateChess abilities read their main values from 11 to 14, which the game
+     must set elsewhere */
+  const lastUsed=new Map();
+  for(const list of Object.values(state.tables))for(const r of list)if(Array.isArray(r.ParamList)){
+    const t=tableOf(r),p=nums(r.ParamList);let i=p.length;while(i&&!p[i-1])i--;
+    lastUsed.set(t,Math.max(lastUsed.get(t)||0,i));
+  }
+  const giving=new Map(),buffLists=new Map();
+  for(const list of Object.values(state.tables))for(const r of list){
+    if(!Array.isArray(r.ParamList))continue;
+    const n=r.InBattleBindingKey||r.AbilityName||r.Ability;
+    if(typeof n==='string'&&n){if(!giving.has(n))giving.set(n,[]);giving.get(n).push([tableOf(r),rowID(r),r.Lv,nums(r.ParamList).slice(0,lastUsed.get(tableOf(r)))])}
+    if('InBattleBindingKey' in r&&r.ID!==undefined){if(!buffLists.has(r.ID))buffLists.set(r.ID,[]);buffLists.get(r.ID).push(nums(r.ParamList))}
+  }
+  const usesADF=a=>{
+    for(const n of hashesIn(a.body,new Set()))if(ADF.has(n))return true;
+    return Object.keys((a.body.DynamicValues||{}).Floats||{}).some(k=>ADF.has(Number(k)))||/"#ADF_\d+"/.test(JSON.stringify(a.body));
+  };
+  const givenParams=a=>{
+    if(!usesADF(a))return null;
+    let name=a.name,list=giving.get(name);
+    for(let i=name.lastIndexOf('_');!list&&i>0;i=name.lastIndexOf('_',i-1))if(giving.has(name.slice(0,i))){name=name.slice(0,i);list=giving.get(name)}
+    list=(list||[]).filter(x=>x[3].length);if(!list.length)return null;
+    return grouped(list,name===a.name?undefined:name);
+  };
+  const grouped=(list,of)=>{
+    const groups=new Map();
+    for(const [table,id,lv,p] of list){const k=table+'|'+p.join();if(!groups.has(k))groups.set(k,[table,[],p]);const ids=groups.get(k)[1],x=list.some(y=>y[0]===table&&y[1]===id&&y[2]!==lv)?id+' Lv. '+lv:id;if(!ids.includes(x))ids.push(x)}
+    const all=[...groups.values()];
+    if(all.length<=ADF_MOST)return {of,rows:all};
+    const most=Math.max(...all.map(x=>x[2].length));
+    return {of,count:list.length,tables:[...new Set(all.map(x=>x[0]))],range:Array.from({length:most},(_,i)=>{const v=all.map(x=>x[2][i]).filter(x=>x!==undefined);return [Math.min(...v),Math.max(...v)]})};
+  };
+  /* #BattleEvent_P1_ADF, …: the Battle Event's own ParamList (BattleEventConfig), by the index its config gives. Its page
+     knows them (ownInputs); elsewhere, the Battle Events whose config or row lists the ability */
+  const beGiving=new Map(),beAt=new Map();
+  for(const e of state.ents)if(e.group==='Battle Events'&&e.cfgRow){
+    const cfg=e.config&&state.configs.get(e.config),floats=cfg&&(cfg.d.DynamicValues||{}).Floats||{},at=Object.entries(floats).filter(([,f])=>sourced(f)&&f.ReadInfo.Type==='BattleEvent').map(([k,f])=>[Number(k),f.ReadInfo.Index||0]);
+    if(!at.length)continue;
+    for(const g of abilityGroups(e).groups)for(const n of g.names){
+      if(!beGiving.has(n)){beGiving.set(n,[]);beAt.set(n,new Map())}
+      beGiving.get(n).push([tableOf(e.cfgRow)||'BattleEventConfig',e.id,undefined,nums(e.cfgRow.ParamList)]);
+      /* a hash two configs read from different places is left out */
+      for(const [h,i] of at){const m=beAt.get(n);m.set(h,m.has(h)&&m.get(h)!==i?null:i)}
+    }
+  }
+  const beParams=a=>{
+    const list=(beGiving.get(a.name)||[]).filter(x=>x[3].length);if(!list.length)return null;
+    const used=hashesIn(a.body,new Set()),at=[...beAt.get(a.name)].filter(([h,i])=>i!==null&&used.has(h));if(!at.length)return null;
+    return {at:Object.fromEntries(at),...grouped(list)};
+  };
+  const buffReads=(o,out)=>{
+    if(Array.isArray(o))for(const x of o)buffReads(x,out);
+    else if(o&&typeof o==='object'){
+      if(typeof o.MazeBuffID==='number'&&typeof o.Index==='number'){const l=buffLists.get(o.MazeBuffID),v=l&&l.map(p=>p[o.Index-1]).filter(x=>x!==undefined);if(v&&v.length)out[o.MazeBuffID+'|'+o.Index]=v}
+      for(const k in o)buffReads(o[k],out);
+    }
+    return out;
+  };
+  let adfCount=0,beCount=0;
+  /* the in-battle status a modifier shows in game, by ModifierName: MonsterStatusConfig, AvatarStatusConfig, StatusConfig
+     (everything else: stages, modes, Currency Wars, Battle Events). The three name different modifiers; the first row of
+     a name counts. Each definition file carries its modifiers' statuses, so the abilities tab needs no status table
+     (user, 2026-12-12: show every modifier's description, in every part of the site) */
+  const STATUS_FIELDS=['StatusID','StatusName','StatusDesc','StatusType','StatusEffect','StatusIconPath','CanDispel','ReadParamList'];
+  const statusOf=new Map();
+  for(const kind of ['monsterStatus','avatarStatus','status'])for(const r of state.tables[kind]||[])if(r.ModifierName&&!statusOf.has(r.ModifierName)){
+    const o={table:stem(r.__file||'').replace(/^[0-9a-f]{8}-/,''),kind};for(const f of STATUS_FIELDS)if(r[f]!==undefined)o[f]=r[f];statusOf.set(r.ModifierName,o);
+  }
   perFile.forEach((list,n)=>{
-    const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={};
+    const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={},status={},inputs={},adf={},be={},buffParams=buffReads(list.filter(i=>!all[i].parent).map(i=>all[i].body),{});
     for(const name of names){const b=back(name);if(b.length)links[name]=b}
     for(const name of new Set(list.flatMap(i=>[all[i].name,all[i].parent])))if(owners.has(name))own[name]=owners.get(name);
-    write('def/'+n,{bodies,back:links,owners:own});writeText('def/'+n,bodies);
+    for(const i of list)if(all[i].kind==='modifier'&&statusOf.has(all[i].name))status[all[i].name]=statusOf.get(all[i].name);
+    for(const i of list)if(all[i].kind==='ability'&&!inputs[all[i].name]){const x=inputNames(all[i]);if(x){inputs[all[i].name]=x;namedInputs+=Object.keys(x.names).length}}
+    for(const i of list)if(all[i].kind==='ability'&&!adf[all[i].name]){const x=givenParams(all[i]);if(x){adf[all[i].name]=x;adfCount++}}
+    for(const i of list)if(all[i].kind==='ability'&&!be[all[i].name]){const x=beParams(all[i]);if(x){be[all[i].name]=x;beCount++}}
+    const hasStatus=Object.keys(status).length>0;
+    write('def/'+n,{bodies,back:links,owners:own,inputs:Object.keys(inputs).length?inputs:undefined,adf:Object.keys(adf).length?adf:undefined,be:Object.keys(be).length?be:undefined,buffParams:Object.keys(buffParams).length?buffParams:undefined,status:hasStatus?status:undefined});writeText('def/'+n,hasStatus?[bodies,status]:bodies);
   });
+  log(`  inputs named by the configs that list their ability: ${namedInputs}; abilities with values for #ADF_n: ${adfCount}, for #BattleEvent_Pn_ADF: ${beCount}`);
 
   const configs=[...state.configs];
   configs.forEach(([,c],n)=>write('config/'+n,c.d));

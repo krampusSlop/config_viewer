@@ -1,15 +1,15 @@
 import {hpChanges, monsterEventInfo} from '../core/scans.js';
 import {withIcon, imgEl} from './images.js';
 import {guard} from '../core/remote.js';
-import {evaluate, val} from '../core/decode.js';
+import {evaluate, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
-import {rows, text} from '../core/text.js';
+import {rows, text, richText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
-import {ref, inline} from './ability.js';
-import {textBody, textBlock, shortBlock, paramLine, skillHeading} from './text.js';
+import {ref, inline, inputValue} from './ability.js';
+import {textBody, textBlock, shortBlock, paramLine, skillHeading, gameText} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
 
 /* stat = template value × variant ratio × elite group ratio × level ratio; undefined if the template has no such value.
@@ -196,11 +196,24 @@ function monsterText(en){
   const guide=monsterGuide(r);if(guide)out.append(guide);
   return out;
 }
-/* the in-battle status text attached to a modifier of the same name */
-function statusBox(def){
-  const s=def.kind==='modifier'&&rows('monsterStatus').find(x=>x.ModifierName===def.name);if(!s)return null;
-  return h('div',{class:'ref'},imgEl(s.StatusIconPath,'','icon'),h('b',null,'Status effect: '+(gameName(s.StatusName)||s.StatusID)+(s.StatusType?' ('+s.StatusType+')':'')),textBody(s.StatusDesc),
-    (s.ReadParamList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'ReadParamList: '),array(s.ReadParamList)):null);
+/* the in-battle status text attached to a modifier of the same name. The build finds it (remote.js Def.status) in
+   MonsterStatusConfig, AvatarStatusConfig or StatusConfig (user, 2026-12-12: every modifier's description, in every part
+   of the site). The single-file viewer showed MonsterStatusConfig's only: the others, and the table and effect notes,
+   carry class add (ARCHITECTURE.md) */
+/* a status's text with the parameters a table row gives (#ADF_n: paramMap) filled in; ReadParamList names what its #1, #2
+   are. With several rows each value is written: 10%/20%. The rest keeps its placeholder */
+function statusText(hash,given){
+  const t=hash&&given.some(Boolean)?richText(hash):undefined;if(t===undefined)return textBody(hash);
+  const each=String(t).replace(/#(\d+)\[(?:i|f\d)\](%?)/g,(m,n,pct)=>{const p=given[n-1];return p&&p.values?p.values.map(v=>fmt(pct?Math.round(v*1e6)/1e4:v)+pct).join('/'):m});
+  return gameText(each,given.map(p=>p?p.value:undefined),[]);
+}
+function statusBox(def,pm){
+  const s=def.kind==='modifier'?def.status:undefined;if(!s)return null;
+  const given=(s.ReadParamList||[]).map(n=>{const p=pm&&typeof n==='string'?pm.get(stableHash(n)):undefined;return p&&p.given?p:undefined});
+  const name=gameName(s.StatusName),effect=s.StatusEffect?gameName(s.StatusEffect):'';
+  return h('div',{class:'ref'+(s.kind==='monsterStatus'?'':' add')},imgEl(s.StatusIconPath,'','icon'),h('b',null,'Status effect: '+(name||s.StatusID)+(s.StatusType?' ('+s.StatusType+')':'')),
+    h('span',{class:'mute small add'},' · '+[effect&&effect!==name?'effect “'+effect+'”':null,s.table+' '+s.StatusID].filter(Boolean).join(' · ')),statusText(s.StatusDesc,given),
+    (s.ReadParamList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'ReadParamList: '),array(s.ReadParamList.map((n,i)=>given[i]?inputValue(given[i]):n))):null);
 }
 
 export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, monsterOverview, monsterGuide, monsterText, statusBox};

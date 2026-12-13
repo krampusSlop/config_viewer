@@ -5,12 +5,71 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeStoryGroupExtra:'chGroupExtra',ChallengeBossGroupExtra:'chGroupExtra',ChallengeStoryMazeExtra:'chMazeExtra',ChallengeBossMazeExtra:'chMazeExtra',
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
   ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo'};
-/* Currency Wars (GridFight) equipment tables; the game has about 200 GridFight tables, many of the same shapes, so
-   these are matched by exact file name too */
+/* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
+   shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',
   GridFightSeasonItem:'cwSeasonItem',GridFightCraftConfig:'cwCraft',GridFightSeasonCraft:'cwSeasonCraft',GridFightEquipUpgrade:'cwUpgrade',
-  GridFightEquipTag:'cwTag',GridFightConstCommon:'cwConst',GridFightRolePropertyConfig:'cwProperty'};
+  GridFightEquipTag:'cwTag',GridFightConstCommon:'cwConst',GridFightRolePropertyConfig:'cwProperty',
+  GridFightSpotLight:'cwPlot',GridFightSpotLightTag:'cwPlotTag',GridFightSpotLightRemark:'cwPlotRemark',GridFightRoleRecomSpotLight:'cwPlotRecom',
+  GridFightRoleBasicInfo:'cwRole',GridFightTraitBasicInfo:'cwTrait',GridFightSpotLightMazebuff:'cwPlotBuff',
+  GridFightRoleStar:'cwRoleStar',GridFightRoleSkillDisplay:'cwRoleDisplay',GridFightRoleRecommendEquip:'cwRecEquip',GridFightEquipRecommendRole:'cwEquipRecRole',
+  /* characters' On-Field skills, all levels (12.8 MB): split by the build into pieces by skill ID (cwskill/<n>). By shape
+     it would join the Viewer's character skills */
+  GridFightFrontSkill:'cwFrontSkill',
+  /* trial characters (Currency Wars characters are trial characters: their skill-tree preset gives the skill levels).
+     By shape it would join AvatarConfig; only the build reads it */
+  SpecialAvatar:'specialAvatar',
+  /* the game's in-battle statuses (names and texts of modifiers) of everything but characters and monsters: stage and
+     mode abilities, Currency Wars, Battle Events, … By shape it would join MonsterStatusConfig. Only the build reads it:
+     to link Plot Armor to its battle abilities, and to give each modifier its status (the abilities tab) */
+  StatusConfig:'status',
+  /* event characters: King Pom-Pom (6042), a Currency Wars character without an AvatarConfig row. By shape it would join
+     AvatarConfig and add 20 characters to the Viewer; here it only names Currency Wars characters */
+  ActivityAvatarConfig:'activityAvatar',
+  /* Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents and Affixes (core/cwmore.js). The
+     Mazebuff tables would join the Viewer's technique buffs (AvatarMazeBuff) by shape */
+  GridFightTraitLayer:'cwTraitLayer',GridFightTraitMazebuff:'cwTraitBuff',GridFightTraitMazebuffPlus:'cwTraitBuffPlus',GridFightTraitRemark:'cwTraitRemark',GridFightSubTraitBasicInfo:'cwSubTrait',GridFightSeasonTraitShow:'cwTraitShow',
+  GridFightAugment:'cwAugment',GridFightSeasonAugment:'cwSeasonAugment',GridFightAugmentRemark:'cwAugmentRemark',GridFightAugmentMazebuff:'cwAugmentBuff',
+  GridFightPortalBuff:'cwPortal',GridFightSeasonPortal:'cwSeasonPortal',GridFightPortalRemark:'cwPortalRemark',GridFightNpcConfig:'cwNpc',
+  /* what an Investment Environment shows: read by the build only */
+  GridFightBasicBonusPoolV2:'cwBonus',GridFightCombinationBonus:'cwComboBonus',
+  GridFightPetPal:'cwPal',GridFightPetPalEff:'cwPalEff',GridFightPetPalEffHandBook:'cwPalBook',
+  GridFightCamp:'cwCamp',GridFightCampSeason:'cwCampSeason',GridFightMonster:'cwMonster',
+  GridFightAffixConfig:'cwAffix',GridFightAffixMazebuff:'cwAffixBuff',
+  /* items that are not equipment (weapon boxes, contracts, …) and the resources of a run (core/cwmore.js itemEntities) */
+  GridFightForge:'cwForge',GridFightGamePlayResource:'cwResource',
+  /* Store Items: Cyrene's Poems and Aha's Miracles, the Trailblaze Store, Jade's black market (core/cwmore.js
+     goodsEntities); the buffs behind some (by shape they would join AvatarMazeBuff) */
+  GridFightSpecialGoods:'cwGoods',GridFightTrailblazeGoods:'cwTrailGoods',GridFightJadeUniqueTrait:'cwJadeGoods',
+  GridFightEhanceMazebuff:'cwGoodsBuff',GridFightTraitMazebuffS2:'cwTraitBuffS2',GridFightOrb:'cwOrb',
+  /* characters with a table of their own (ui/cwtables.js): the Bonds' effect types tell whose they are */
+  GridFightTraitEffect:'cwTraitEffect',GridFightTraitConstValueS2:'cwTraitConst',GridFightPhanionUniqueTrait:'cwTorch',
+  GridFightClaraEnhance:'cwClara',GridFightClaraLinkRelation:'cwClaraLink',GridFightSPSilverWolfChoose:'cwWolfChoice',
+  GridFightEnhance:'cwEnhance',GridFightSpecialModify:'cwSpecialModify',GridFightAhaMaxStar:'cwAhaMax',GridFightElationEquip:'cwAhaEquip',
+  /* Astropolis Merchant Guild's effects, by its number of 3-star characters */
+  GridFightTraitAstropolis:'cwAstropolis',GridFightChimeraInfo:'cwChimera',GridFightChimeraShopPool:'cwChimeraPool',GridFightMazeBuffEnhance:'cwEvolution',GridFightPrayQuest:'cwTrial',GridFightTraitBonus:'cwTraitBonus',
+  /* characters: role tags, and what applies while one is off-field: Eidolons (GridFightBackRoleRank must not join
+     AvatarRankConfig, whose shape and, for 42 characters, IDs it shares) and the Light Cone; Eidolons' DMG Amplification; special energy on-field */
+  GridFightRoleTagInfo:'cwRoleTag',GridFightBackRoleRank:'cwBackRank',GridFightBackRoleExRank:'cwBackExRank',GridFightBackEquipment:'cwBackCone',
+  GridFightRankSkillModify:'cwRankSkill',GridFightRankAttachment:'cwRankBonus',GridFightFrontSpecialSP:'cwFrontSP',
+  /* Expected Profit, the season's quests: read by the build only, which writes the result (cwprofit). The quest, reward
+     and item tables are the game's (every mode's quests, all items) */
+  GridFightSeasonModule:'cwSeasonModule',ActivityQuestRewardConfig:'questRewardConfig',ActivityQuestRewardTab:'questTabGroup',ActivityQuestRewardData:'questTab',
+  QuestData:'quest',FinishWay:'finishWay',RewardData:'reward',ItemConfig:'item',BattleAchievement:'battleAchievement'};
+/* A folder at the top of the data folder named after a game version ("4.6") holds files of that version, for what the
+   current one no longer has (user, 2026-12-12: "any files that are not from current version put them in a separate folder
+   … with the version name"). Its tables are kept apart from the current ones of the same name, and only these are read;
+   its TextMaps fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first).
+   Deeper folders named like this (Config/ConfigAbility/GridFight/4.7) are the game's own */
+const OLD_TABLES={GridFightAffixConfig:'cwAffixOld'};
+const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1];
+/* tables that only tell the build which parameters a stage ability gets (#ADF_n, see build-data.mjs): the buffs of
+   Simulated Universe and other modes, raid targets, … Several share AvatarMazeBuff's shape, so they go by name */
+const PARAM_TABLES=new Set(['RogueMazeBuff','RogueMagicMazeBuff','FateMazeBuff','EvoBdSCMazeBuff','EvolveBuildMazeBuff','RaidTargetConfig','AetherDividePassiveSkill','BattleActionEventConfig',
+  'GridFightEquipMazebuff','GridFightPortalMazebuff','GridFightTalentMazebuff','GridFightProjMazebuff']);
 function classify(name,d){
+  if(versionOf(name)&&!/^TextMap/i.test(stem(name)))return OLD_TABLES[stem(name)]||'other';
+  if(Array.isArray(d)&&PARAM_TABLES.has(stem(name)))return 'abilityParams';
   if(/\.layout$/i.test(stem(name)))return 'layout';
   if(isObj(d)){
     /* ConfigCommonSkillPool: named pools of skills that abilities grant by name */
@@ -20,17 +79,19 @@ function classify(name,d){
     if(Array.isArray(d.AbilityList)&&d.AbilityList.some(a=>isObj(a)&&a.Name)||d.GlobalModifiers)return 'ability';
     /* global modifier files hold only {"ModifierMap":{name: modifier}} */
     if(isObj(d.ModifierMap)&&Object.keys(d.ModifierMap).length)return 'ability';
+    /* SkillTreePointPreset_*.json: a skill-tree preset of trial characters, the level of each skill-tree point (one row) */
+    if(typeof d.Name==='string'&&Array.isArray(d.PresetList))return 'skillPreset';
     /* a few character configs have no SkillAbilityList, only each skill's entry ability */
     if(Array.isArray(d.SkillList)&&(Array.isArray(d.SkillAbilityList)||/(Character|BattleEvent)Config$/.test(d.$type||'')))return 'config';
     const e=Object.entries(d).slice(0,30);
     if(e.length&&e.every(([k,v])=>/^-?\d+$/.test(k)&&typeof v==='string'))return 'textmap';
-    /* output of resolve_hashes.py: {"hash":["name", ...]} */
-    if(e.length&&e.every(([k,v])=>/^-?\d+$/.test(k)&&Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string')))return 'hashes';
+    /* output of resolve_hashes.py: {"hash":["name", ...]}; an empty list: no name fits */
+    if(e.some(([,v])=>Array.isArray(v)&&v.length)&&e.every(([k,v])=>/^-?\d+$/.test(k)&&Array.isArray(v)&&v.every(x=>typeof x==='string')))return 'hashes';
   }
   if(Array.isArray(d)&&isObj(d[0])){
     const has=(...k)=>k.every(x=>d.slice(0,50).some(r=>x in r)),table=stem(name);
     /* same shape as the normal tables but a different set of data, so mixing them in duplicates or overwrites rows */
-    if(/^(AvatarConfigEnhanced|GridFightBackRoleRank)$/.test(table)||/^Monster\w*(Unique|Test)\w*Config$/.test(table))return 'other';
+    if(table==='AvatarConfigEnhanced'||/^Monster\w*(Unique|Test)\w*Config$/.test(table))return 'other';
     /* only these two exact tables; other modes have their own tables of the same shape */
     if(table==='EliteGroup')return 'eliteGroup';
     /* skills granted through skill pools; by shape it would pass for character skills */
@@ -43,6 +104,9 @@ function classify(name,d){
     if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
     /* the game's names of character stats (Break Effect, …) */
     if(table==='AvatarPropertyConfig')return 'avatarProperty';
+    /* characters' in-battle statuses (names and texts of their modifiers). By shape they would join MonsterStatusConfig;
+       only the build reads them, to give each modifier its status (user, 2026-12-12: show every modifier's description) */
+    if(table==='AvatarStatusConfig'||table==='AvatarStatusConfigLD')return 'avatarStatus';
     /* monster tables come first: their skill rows would otherwise pass for Battle Event skills */
     if(has('MonsterID','MonsterTemplateID','SkillList'))return 'monster';
     if(has('MonsterTemplateID','JsonConfig'))return 'monsterTemplate';
@@ -85,4 +149,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, classify};
+export {STAGE_TABLES, CW_TABLES, versionOf, classify};

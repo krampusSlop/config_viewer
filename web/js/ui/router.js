@@ -6,8 +6,13 @@ import {need, Pending, loadAll} from '../core/remote.js';
 import {$} from './dom.js';
 import {render} from './app.js';
 import {ctxFromLink} from './stages.js';
-import {cwById, cwSeason, latestSeason, inSeason} from '../core/cw.js';
-import {CW_TAB_KEYS} from './cw.js';
+import {ALL_SEASONS, cwById, plotById, roleById, kindById, cwSeason, latestSeason, inSeason} from '../core/cw.js';
+import {KIND, KINDS, KIND_ABILITIES} from '../core/cwmore.js';
+import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
+/* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
+   #/cw/characters, #/cw/bonds, …, #/cw/expected-profit */
+const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',profit:'expected-profit',...Object.fromEntries(KINDS.map(k=>[k,KIND[k].landing]))};
+const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v]));
 
 const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
@@ -28,14 +33,26 @@ function urlOf(){
   if(S.mode==='home')return '#/';
   if(S.mode==='search'){const p=[S.query?'q='+enc(S.query):null,S.searchHidden?'hidden=1':null].filter(Boolean);return '#/search'+(p.length?'?'+p.join('&'):'')}
   if(S.mode==='stages')return '#/stages/'+stagePath();
-  /* Currency Wars: #/cw (landing page), #/cw/equipment/ID, #/cw/search?q=; season= when it is not the latest */
-  if(S.mode==='cwsearch')return '#/cw/search'+(S.query?'?q='+enc(S.query):'');
+  /* Currency Wars: #/cw, #/cw/characters and #/cw/plot-armor (landing pages), #/cw/character/ID (version=off-field for
+     the Off-Field version of a character with both), #/cw/equipment/ID, #/cw/plot-armor/ID, #/cw/search?q= with its
+     filters; season= when it is not the latest */
+  if(S.mode==='cwsearch'){const p=[S.query?'q='+enc(S.query):null,...filterParams(S.cwFilter),cwSeason()!==latestSeason()?'season='+cwSeason():null].filter(Boolean);return '#/cw/search'+(p.length?'?'+p.join('&'):'')}
   if(S.mode==='cw'){
-    const q=[],e=S.sel&&S.sel.cw?S.sel:null;
-    if(e&&S.tab!=='overview')q.push('tab='+S.tab);
-    if(e&&S.tab==='abilities'&&S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}
+    /* Plot Armor has Overview and Abilities */
+    /* tabs: equipment Overview, Abilities, Recipes; Plot Armor Overview, Abilities; characters Overview, Abilities, Skill
+       text and, with an Off-Field version, Off-Field Eidolon/Light Cone; some a table of their own (cw.table) */
+    /* Bonds, Investment Strategies, Affixes and Store Items (KIND_ABILITIES) have Overview and Abilities, the other kinds
+       of core/cwmore.js Overview only; some Bonds and a Voyage Companion a table of their own too (cw.table) */
+    const q=[],e=S.sel&&S.sel.cw?S.sel:null,equip=e&&!e.cw.plot&&!e.cw.char&&!e.cw.kind;
+    const tab=!e?'overview':(equip?['abilities','recipes']:e.cw.plot?['abilities']:e.cw.kind?[...(KIND_ABILITIES.has(e.cw.kind)?['abilities']:[]),...(e.cw.table?['table']:[])]:['abilities','text',...(e.cw.versions.includes('Back')?['offfield']:[]),...(e.cw.table?['table']:[])]).includes(S.tab)?S.tab:'overview';
+    if(e&&tab!=='overview')q.push('tab='+tab);
+    if(e&&e.cw.char&&e.cw.versions.length>1&&S.cwVersion[e.key]===e.cw.versions[1])q.push('version=off-field');
+    /* a Bond's version (Phantasmoon Games: Experience), the first unless another was picked */
+    if(e&&e.cw.kind==='bond'&&(e.cw.versions||[]).indexOf(S.cwVersion[e.key])>0&&tab==='overview')q.push('version='+S.cwVersion[e.key]);
+    if(e&&e.cw.char&&['abilities','text'].includes(tab)&&S.cwStar[e.key]&&S.cwStar[e.key]!==e.cw.stars[0]&&e.cw.stars.includes(S.cwStar[e.key]))q.push('star='+S.cwStar[e.key]);
+    if(e&&tab==='abilities'&&S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}
     if(cwSeason()!==latestSeason())q.push('season='+cwSeason());
-    return '#/cw'+(e?'/equipment/'+e.id:'')+(q.length?'?'+q.join('&'):'');
+    return '#/cw'+(e?(equip?'/equipment/':e.cw.char?'/character/':e.cw.kind?'/'+KIND[e.cw.kind].path+'/':'/plot-armor/')+e.id:VIEW_PATH[S.cwView]?'/'+VIEW_PATH[S.cwView]:'')+(q.length?'?'+q.join('&'):'');
   }
   const q=[];
   const e=S.sel;if(!e)return '#/';
@@ -52,6 +69,8 @@ function urlOf(){
   if(c&&e.group==='Monsters'){q.push('stage='+(c.stageId??c.stage));if(c.wave)q.push('wave='+c.wave);if(c.group)q.push('group='+c.group);if(c.from)q.push('from='+c.from.replace(/\//g,'-'))}
   return '#/'+SLUG[e.group]+'/'+enc(e.group==='Ability files'?e.file:String(e.id))+(q.length?'?'+q.join('&'):'');
 }
+/* the address of a Currency Wars landing page (a view of ui/cw.js VIEWS; without one, the section's) in the chosen season */
+const cwAddress=view=>'#/cw'+(VIEW_PATH[view]?'/'+VIEW_PATH[view]:'')+(cwSeason()!==latestSeason()?'?season='+cwSeason():'');
 /* sets S from an address; false if it names nothing known */
 function readUrl(hash){
   const [path,query='']=hash.replace(/^#\/?/,'').split('?'),parts=path.split('/').filter(Boolean).map(dec);
@@ -60,10 +79,20 @@ function readUrl(hash){
   if(!parts.length){S.mode='home';S.sel=null;return true}
   if(parts[0]==='search'&&parts.length===1){S.mode='search';S.query=q.q||'';S.searchHidden=q.hidden==='1';S.searchAll={};return true}
   if(parts[0]==='cw'){
-    const season=/^\d+$/.test(q.season||'')?+q.season:undefined;
-    if(parts[1]==='search'&&parts.length===2){S.mode='cwsearch';S.query=q.q||'';return true}
-    if(parts.length===1){S.mode='cw';S.sel=null;S.cwSeason=season;return true}
-    const e=parts[1]==='equipment'&&parts.length===3&&/^\d+$/.test(parts[2])?cwById(+parts[2]):null;if(!e)return false;
+    const season=q.season===ALL_SEASONS?ALL_SEASONS:/^\d+$/.test(q.season||'')?+q.season:undefined;
+    if(parts[1]==='search'&&parts.length===2){S.mode='cwsearch';S.query=q.q||'';S.cwFilter=readFilter(q);S.cwSeason=season;return true}
+    const view=PATH_VIEW[parts[1]];
+    if(parts.length===1||view&&parts.length===2){S.mode='cw';S.sel=null;S.cwView=view||'home';S.cwSeason=season;return true}
+    const kind=KINDS.find(k=>KIND[k].path===parts[1]);
+    /* IDs are numbers, but the resources among the Items have words (Exp, GlobalHP, …), and the Trailblaze Store's items
+       are trailblaze-101, … */
+    const id=parts.length!==3?null:/^\d+$/.test(parts[2])?+parts[2]:kind==='item'||kind==='goods'?parts[2]:null;
+    const e=id===null?null:parts[1]==='equipment'?cwById(id):parts[1]==='plot-armor'?plotById(id):parts[1]==='character'?roleById(id):kind?kindById(kind,id):null;if(!e)return false;
+    if(e.cw.char){
+      if(q.version==='off-field'&&e.cw.versions.includes('Back'))S.cwVersion[e.key]='Back';else delete S.cwVersion[e.key];
+      if(/^\d+$/.test(q.star||'')&&e.cw.stars.includes(+q.star))S.cwStar[e.key]=+q.star;else delete S.cwStar[e.key];
+    }
+    if(e.cw.kind==='bond'&&e.cw.versions){if(e.cw.versions.includes(+q.version))S.cwVersion[e.key]=+q.version;else delete S.cwVersion[e.key]}
     S.mode='cw';S.sel=e;S.tab=CW_TAB_KEYS.includes(q.tab)?q.tab:'overview';S.cwSeason=season;
     /* an entry of another season opens in its own (latest) season */
     if(!inSeason(e,cwSeason()))S.cwSeason=e.cw.seasons[e.cw.seasons.length-1];
@@ -88,14 +117,15 @@ function readUrl(hash){
   return true;
 }
 
-const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden]:S.mode==='cwsearch'?['cwsearch',S.query]
-  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,cwSeason()]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
+const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
+  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason()]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,cwSeason:S.cwSeason});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,cwSeason:S.cwSeason,cwView:S.cwView,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
 function applySnap(p){
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchAll:{},cwSeason:p.cwSeason});
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchAll:{},cwSeason:p.cwSeason,
+    cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
 /* the stage page an address names ("as/3022/1"); without one, the last stage page */
 function openStagePath(from){
@@ -167,4 +197,4 @@ function startRouter(){
   go(st);
 }
 const goBack=()=>history.back(),goForward=()=>history.forward();
-export {stagePath, openStagePath, resolveStage, startRouter,trackPlace,settlePlace,afterRender,setRendering,dropAfter,resolveDef,goBack,goForward,urlOf,SLUG};
+export {stagePath, openStagePath, resolveStage, startRouter,trackPlace,settlePlace,afterRender,setRendering,dropAfter,resolveDef,goBack,goForward,urlOf,cwAddress,SLUG};

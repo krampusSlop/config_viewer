@@ -30,6 +30,8 @@ button,select,input[type=search]{background:var(--panel);border:1px solid var(--
 .note{background:var(--sunk);border-radius:6px;padding:8px 10px;margin:8px 0}
 .facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;margin:10px 0}
 .facts dt{color:var(--mute)}.facts dd{margin:0;overflow-wrap:anywhere}
+/* the way up, above a page's title */
+.crumbs{margin:0 0 8px}
 .head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .head img{width:96px;height:96px;object-fit:contain;background:var(--sunk);border-radius:8px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}
@@ -79,9 +81,11 @@ summary{cursor:pointer}
 .skipped ul{margin:4px 0;padding-left:18px;max-height:30vh;overflow:auto;overflow-wrap:anywhere}
 .skipped summary{cursor:pointer;text-decoration:underline}
 .terms{cursor:pointer;border-radius:4px}.terms:hover{background:var(--sunk)}.popup{max-width:min(720px,92vw);max-height:85vh;overflow:auto;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:14px 16px}.popup::backdrop{background:#0008}.popup>.row{justify-content:space-between;margin-bottom:8px}.term{margin:10px 0}
-.tip{cursor:help;text-decoration:underline dotted}
+.tip,.src{cursor:help;text-decoration:underline dotted}
 .desc{white-space:pre-wrap;max-width:70ch}.desc mark{background:none;color:var(--num);font-weight:700}
 @media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.side{max-height:240px}}
+/* narrow screens: words in tables stay whole, and a table that is then too wide scrolls sideways in its own box */
+@media (max-width:760px){#main table{display:block;overflow-x:auto;max-width:100%}#main :is(th,td),#main td .link:not(.mono){overflow-wrap:break-word}#main td.small{min-width:150px}.facts .nw{white-space:normal}}
 .versions{display:flex;gap:6px;margin-top:8px}.versions label{display:flex;gap:6px;align-items:center;min-width:0;max-width:100%;white-space:nowrap}.versions select{min-width:0;max-width:100%}.versions button.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:600}
 
 /* site additions: loading, images, home */
@@ -114,3 +118,19 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 .cwgrp{margin-left:8px}.cwgrp>summary{margin:8px 0 2px}
 .recipes{margin:6px 0 10px}.recipe{padding:3px 0;border-bottom:1px solid var(--line)}.recipe .thumb{width:20px;height:20px;margin-right:4px}
 .cwpair{position:sticky;top:-12px;z-index:3;background:var(--panel);padding:6px 0 4px;margin-top:4px}
+.cwadv{margin:-2px 0 6px}
+.cwnext{margin-top:10px}
+/* toggle and link chips: search filters, Plot Armor tags */
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0 8px}
+.chips button{padding:1px 8px;font-size:12.5px}
+.chips button.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:600}
+.chips button.on .mute{color:inherit}
+.filters{border:1px solid var(--line);border-radius:8px;padding:2px 12px 4px;margin:10px 0}
+.filters>.row .cap{margin:8px 0}.filters>.row .chips{margin:6px 0}
+.plothead{margin:16px 0 4px}
+.plothead .link.small{font-size:12px;font-weight:400}
+.fsec>summary{margin:8px 0 4px}.fsec>summary::marker{color:var(--mute)}
+.cwcats{margin:10px 0}
+.cwswitch{gap:6px 18px}.cwswitch .versions{margin-top:0}
+/* Currency Wars: text kept on one line (Expected Profit rewards and IDs) */
+.nw{white-space:nowrap}

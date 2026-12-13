@@ -2,7 +2,8 @@ import {start, onBusy, onFailure, load, languages, chooseLanguage} from './core/
 import {S} from './core/state.js';
 import {$, h} from './ui/dom.js';
 import {render, rememberBox} from './ui/app.js';
-import {isCwMode} from './ui/cw.js';
+import {isCwMode, advancedSearch, openCw} from './ui/cw.js';
+import {goHome} from './ui/crumbs.js';
 import {isCw} from './core/cw.js';
 import {renderList} from './ui/sidebar.js';
 import {startRouter, goBack, goForward} from './ui/router.js';
@@ -15,15 +16,16 @@ let typing;
 $('search').addEventListener('input',()=>{rememberBox();clearTimeout(typing);typing=setTimeout(renderList,80)});
 $('search').addEventListener('focus',()=>{load('search').catch(()=>{})},{once:true});
 /* Enter: every match, with IDs, on the search page */
-/* in Currency Wars, its own search page */
-$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();Object.assign(S,{mode:isCwMode()?'cwsearch':'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
+/* in Currency Wars, its own search page, with filters (also with an empty box) */
+$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(isCwMode())return advancedSearch();Object.assign(S,{mode:'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
 $('back').addEventListener('click',goBack);
 $('forward').addEventListener('click',goForward);
-$('home').addEventListener('click',e=>{e.preventDefault();Object.assign(S,{mode:'home',notFound:null,stageCtx:null,wantStage:null});render()});
-/* each section's button returns to where that section was last */
-$('modeViewer').addEventListener('click',()=>{const l=S.last.viewer;if(S.mode!=='viewer'&&l)Object.assign(S,{sel:l.sel,tab:l.tab,def:l.def,wantDef:null,skillLevel:null});S.mode=S.sel&&!isCw(S.sel)?'viewer':'home';S.notFound=null;render()});
+$('home').addEventListener('click',e=>{e.preventDefault();goHome()});
+/* each section's button returns to where that section was last; inside its own section it goes to the section's landing
+   page (user, 2026-12-12; the path above each page's title does too: ui/crumbs.js) */
+$('modeViewer').addEventListener('click',()=>{if((S.mode==='viewer'||S.mode==='search')&&!S.notFound)return goHome();const l=S.last.viewer;if(S.mode!=='viewer'&&l)Object.assign(S,{sel:l.sel,tab:l.tab,def:l.def,wantDef:null,skillLevel:null});S.mode=S.sel&&!isCw(S.sel)?'viewer':'home';S.notFound=null;render()});
 $('modeStages').addEventListener('click',()=>{S.mode='stages';S.notFound=null;render()});
-$('modeCW').addEventListener('click',()=>{if(S.mode==='cw')return;const l=S.last.cw;Object.assign(S,{mode:'cw',sel:l?l.sel:null,tab:l?l.tab:'overview',def:l?l.def:null,wantDef:null,skillLevel:null,notFound:null,stageCtx:null,wantStage:null});render()});
+$('modeCW').addEventListener('click',()=>{if(isCwMode())return openCw(null);const l=S.last.cw;Object.assign(S,{mode:'cw',sel:l?l.sel:null,tab:l?l.tab:'overview',def:l?l.def:null,cwView:l&&l.view||'home',wantDef:null,skillLevel:null,notFound:null,stageCtx:null,wantStage:null});render()});
 /* "/" goes to the search box */
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!$('search').hidden){e.preventDefault();$('search').focus()}});
 /* span buttons: Enter and Space press them; a disabled one does nothing; a click that ends a text selection
