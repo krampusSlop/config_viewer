@@ -4,6 +4,7 @@ import {imgEl} from './images.js';
 import {isLoaded, need, load} from '../core/remote.js';
 import {render} from './app.js';
 import {isCwMode, renderCwList} from './cw.js';
+import {characterOrder} from '../core/entities.js';
 
 const GROUPS=['Characters','Monsters','Battle Events','Servants','Light Cones','Relics','Skill pools','Ability files'],PREVIEW=8;
 function renderList(){
@@ -18,9 +19,9 @@ function renderList(){
     let all=S.ents.filter(e=>e.group===g&&!e.hidden&&(!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra?extra[e.no]:e.search||'')).toLowerCase().includes(q)));
     if(!all.length)continue;
     const open=!!S.expanded[g];
-    /* short list: entities with loaded abilities first; full list: in ID order; trial characters always go last */
-    const trial=e=>g==='Characters'&&e.sub==='Trial',order=open?(a,b)=>typeof a.id==='number'?a.id-b.id:String(a.label).localeCompare(b.label):(a,b)=>(b.score>0)-(a.score>0);
-    all.sort((a,b)=>trial(a)-trial(b)||order(a,b));
+    /* short list: entities with loaded abilities first; full list: in ID order; event characters, then trial characters always go last */
+    const order=open?(a,b)=>typeof a.id==='number'?a.id-b.id:String(a.label).localeCompare(b.label):(a,b)=>(b.score>0)-(a.score>0);
+    all.sort((a,b)=>characterOrder(a)-characterOrder(b)||order(a,b));
     const limit=open?all.length:q?40:PREVIEW;
     const sec=h('details',{class:'grp',open:!!q||!S.closed[g]},h('summary',{class:'cap'},g+' ('+all.length+')'));
     sec.addEventListener('toggle',()=>{if(!q)S.closed[g]=!sec.open});

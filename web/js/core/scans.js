@@ -4,28 +4,39 @@ import {uniqueBy} from './entities.js';
 
 /* a fixed Battle Event ID of a CreateBattleEvent task, or null */
 const createdEventId=o=>/CreateBattleEvent$/.test(o.$type||'')&&isObj(o.EventID)&&!o.EventID.IsDynamic?Number(val(o.EventID.FixedValue))||null:null;
-/* Battle Events a monster creates: its config's listed abilities and the modifiers they add (not other modes'
-   versions in the same ability file); each with the ability chain that creates it */
-function monsterEventInfo(en){
-  let c=S.idx.get('monsterEvents');if(!c){c=new Map();S.idx.set('monsterEvents',c)}
+/* the character that an AttachAvatarChange task turns a character into (a fixed NewAvatarID), or null */
+const newCharacterId=o=>/AttachAvatarChange$/.test(o.$type||'')&&isObj(o.NewAvatarID)&&!o.NewAvatarID.IsDynamic?Number(val(o.NewAvatarID.FixedValue))||null:null;
+/* the IDs idOf finds in a monster's abilities: its config's listed abilities and the modifiers they add (not other modes'
+   versions in the same ability file); each with the ability chain that leads to it */
+function idsOf(en,cache,idOf){
+  let c=S.idx.get(cache);if(!c){c=new Map();S.idx.set(cache,c)}
   if(c.has(en.key))return c.get(en.key);
-  const found=scanAbilities(en,o=>{const id=createdEventId(o);return id?{id}:null}),by=new Map();
+  const found=scanAbilities(en,o=>{const id=idOf(o);return id?{id}:null}),by=new Map();
   for(const x of found){if(!by.has(x.id))by.set(x.id,[]);const k=x.chain.join(' → ');if(!by.get(x.id).includes(k))by.get(x.id).push(k)}
   const list=[...by].sort((a,b)=>a[0]-b[0]).map(([id,chains])=>({id,chains}));
   c.set(en.key,list);return list;
 }
+/* Battle Events a monster creates, and characters it turns the player's characters into */
+const monsterEventInfo=en=>idsOf(en,'monsterEvents',createdEventId),monsterCharacters=en=>idsOf(en,'monsterCharacters',newCharacterId);
 const monsterEvents=en=>monsterEventInfo(en).map(x=>x.id);
-/* who creates each Battle Event: definitions with a fixed EventID, and monsters through their abilities */
-function eventCreators(id){
-  let c=S.idx.get('eventCreators');
+/* every ID that idOf finds in a definition */
+function idsIn(body,idOf){
+  const out=new Set(),walk=o=>{if(Array.isArray(o))return o.forEach(walk);if(!isObj(o))return;const v=idOf(o);if(v)out.add(v);for(const k in o)walk(o[k])};
+  walk(body);return out;
+}
+/* the other way round: definitions with that fixed ID, and monsters through their abilities */
+function sourcesOf(id,cache,idOf,infoOf){
+  let c=S.idx.get(cache);
   if(!c){
     c={defs:new Map(),monsters:new Map()};
-    for(const d of S.index.all){const walk=o=>{if(Array.isArray(o))return o.forEach(walk);if(!isObj(o))return;const v=createdEventId(o);if(v){if(!c.defs.has(v))c.defs.set(v,new Set());c.defs.get(v).add(d)}for(const k in o)walk(o[k])};walk(d.body)}
-    for(const en of S.ents)if(en.group==='Monsters')for(const x of monsterEventInfo(en)){if(!c.monsters.has(x.id))c.monsters.set(x.id,[]);c.monsters.get(x.id).push({en,chains:x.chains})}
-    S.idx.set('eventCreators',c);
+    for(const d of S.index.all)for(const v of idsIn(d.body,idOf)){if(!c.defs.has(v))c.defs.set(v,new Set());c.defs.get(v).add(d)}
+    for(const en of S.ents)if(en.group==='Monsters')for(const x of infoOf(en)){if(!c.monsters.has(x.id))c.monsters.set(x.id,[]);c.monsters.get(x.id).push({en,chains:x.chains})}
+    S.idx.set(cache,c);
   }
   return {defs:[...(c.defs.get(id)||[])],monsters:c.monsters.get(id)||[]};
 }
+/* who creates each Battle Event, and who turns a character into each event character */
+const eventCreators=id=>sourcesOf(id,'eventCreators',createdEventId,monsterEventInfo),characterGivers=id=>sourcesOf(id,'characterGivers',newCharacterId,monsterCharacters);
 const MAXHP_PROPS=/^(HPAddedRatio|HPDelta|BaseHP|MaxHP)$/;
 /* walks a monster's own listed abilities and the modifiers they add; test(o) returns a found item or nothing */
 /* Who a target alias means, from the monster's side: 'self', 'other' or 'unknown'. "state" is the same for the
@@ -66,7 +77,13 @@ function ownIdCheck(p,en,self){
   return n===en.id||Math.floor(n/100)===en.id||(en.variants||[]).some(r=>r.MonsterID===n)?undefined:result(false);
 }
 /* walks a monster's own listed abilities and the modifiers they add; test(o, state, base) returns a found item or
-   nothing. state says whether the definition being walked sits on the monster (see targetOf) */
+   nothing. state says whether the definition being walked sits on the monster (see targetOf).
+   An entity can only use abilities it has: those its config lists and those a task gives it or the stage (givenAbility). A task
+   that starts another one (TriggerAbility, TurnInsertAbility) is not followed: shared definitions also name abilities of other
+   enemies and versions (the "Moon Rage" controller starts the skill of whichever wolf is there) */
+/* the ability that a task adds to whoever runs it (OwnerEntityAddAbility: Yabuli's Corrosion gives the character the one that turns it
+   into Frenzied Beast's Seed Germ) or to the stage (AddStageAbilityByName), or null */
+const givenAbility=o=>{if(!/Add\w*Ability/.test(o.$type||''))return null;const v=o.AbilityName??o.StageAbilityName,name=isObj(v)?v.Value:v;return typeof name==='string'?{name,stage:v!==o.AbilityName}:null};
 function scanAbilities(en,test){
   const cfg=en.config&&S.configs.get(en.config),out=[],seen=new Set();
   const start=cfg?[...(cfg.d.SkillAbilityList||[]).flatMap(x=>x.AbilityList||[]),...(cfg.d.AbilityList||[]).map(x=>typeof x==='string'?x:x&&x.Name)].filter(Boolean):[];
@@ -87,6 +104,7 @@ function scanAbilities(en,test){
           /* once it is unclear who holds a modifier, it stays unclear down the chain */
           visit(o.ModifierName.Value,[...chain,name],state==='unknown'&&next==='self'&&!/^Caster$/.test(String((o.TargetType||{}).Alias||''))?'unknown':next);
         }
+        const given=givenAbility(o);if(given)visit(given.name,[...chain,name],given.stage?'other':state);
         /* a check on the monster's own ID: only the side that is for this monster */
         const holds=o.Predicate&&(o.SuccessTaskList||o.FailedTaskList)?ownIdCheck(o.Predicate,en,a=>a==='Caster'||a==='ModifierOwnerEntity'&&state==='self'||/_Self$/.test(a)||!!base&&a===base):undefined;
         const skip=holds===undefined?null:holds?'FailedTaskList':'SuccessTaskList';
@@ -134,4 +152,4 @@ function hpChanges(en){
   c.set(en.key,list);return list;
 }
 
-export {createdEventId, monsterEventInfo, monsterEvents, eventCreators, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, ownCorrosion, hpChanges};
+export {createdEventId, newCharacterId, idsIn, monsterEventInfo, monsterEvents, monsterCharacters, eventCreators, characterGivers, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, ownCorrosion, hpChanges};

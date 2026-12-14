@@ -8,6 +8,7 @@ import {h, $, fmt, stat3} from './dom.js';
 import {textBody} from './text.js';
 import {monsterStat} from './monster.js';
 import {monsterEntry} from './stages.js';
+import {monsterLink} from './format.js';
 import {render} from './app.js';
 import {afterRender} from './router.js';
 
@@ -45,14 +46,14 @@ function corrosionBlock(en,r,t,levelRow,ctx){
   const c=corrosionOf(en,r,ctx),stat=c&&monsterStat(r,t,levelRow,'HPBase','HPModifyRatio','HPRatio',undefined,undefined,ctx);if(!stat)return null;
   const cfg=en.config&&S.configs.get(en.config),phase=(cfg&&cfg.d.PhaseList||[])[c.phase-1],ratio=phase&&phase.PhaseMaxHPRatio!==undefined?evaluate(phase.PhaseMaxHPRatio,paramMap(en,null)):1;
   if(ratio===undefined)return null;
-  const d=corrosionDamage(c,stat.value*ratio),to=(title,...kids)=>link(c,en,r.MonsterID,ctx,title,kids),num=x=>stat3(x),body=c.body&&S.ents.find(e=>e.group==='Monsters'&&e.id===c.body);
+  const d=corrosionDamage(c,stat.value*ratio),to=(title,...kids)=>link(c,en,r.MonsterID,ctx,title,kids),num=x=>stat3(x);
   const card=(label,value,...notes)=>h('div',{class:'stat'},label,h('b',null,value),notes.filter(Boolean).map(n=>h('div',{class:'small mute'},n)));
   return h('div',{class:'add corrosionbox'},h('div',{class:'cap'},'Voracity Corrosion'+(c.phase>1?' · phase '+c.phase:'')),h('div',{class:'stats'},
       card('Corruption level',to(titleOf(c),c.own?'its own version':c.sign+' Level '+c.roman)),
       card('Corrosion HP',to('The new max HP after the first killing blow',num(d.max)),fmt(c.ratio*100)+'% of '+(c.phase>1?'phase '+c.phase+'’s max HP':'its max HP')),
       card('Damage to Corrosion needed',to(rangeTitle(c,d,whole)+NOT_COUNTED,rangeText(d,num)),d.elation===d.regular?'of any kind':'all Elation DMG – no Elation DMG')),
     c.turns.length?h('div',{class:'small mute'},turnsText(c)):null,
-    body?h('div',{class:'small mute'},'In phase '+c.phase+' it is on '+body.label+', the body that fights then, with the same HP.'):null);
+    c.body?h('div',{class:'small mute'},'In phase '+c.phase+' it is on ',monsterLink(c.body),', the body that fights then.'):null);
 }
 /* above the modifier's definition: the values it runs with here */
 function corrosionValues(c){

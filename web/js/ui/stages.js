@@ -9,7 +9,7 @@ import {uniqueBy, gameName} from '../core/entities.js';
 import {paramMap} from '../core/queries.js';
 import {monsterEvents, sharedHP, hpChanges} from '../core/scans.js';
 import {elementName, percent, array} from './format.js';
-import {monsterStat, eliteInfo, byKey, warnMark} from './monster.js';
+import {monsterStat, eliteInfo, byKey, warnMark, characterLinks} from './monster.js';
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
 import {corrosionSign, nameClass, inStage, corrosionLine} from './corrosion.js';
@@ -81,8 +81,9 @@ function stageMonsterLink(id,ctx,cls){
   const shared=sharedHP(m.en),corrosion=inStage(id,ctx);
   return [corrosionSign(corrosion),shared.length?h('span',{class:'linkhp',title:'Linked HP: main target of a DefineHPSharedGroup ('+uniqueBy(shared,x=>x.chain.join('>')).map(x=>x.chain.join(' → ')).join('; ')+')','aria-label':'Linked HP'},'\u{1F517} '):null,h('button',{class:['link',cls,nameClass(corrosion)].filter(Boolean).join(' '),title:'Monster ID '+id+' (opens with this stage’s values)',onclick:()=>{S.variant[m.en.key]=id;S.levels[m.en.key]=ctx.level;S.tab='overview';openEntity(m.en,ctx)}},nameOf(id))];
 }
+const eventOf=id=>S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
 function eventLink(id){
-  const e=S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
+  const e=eventOf(id);
   return e?h('button',{class:'link',title:'Battle Event '+id,onclick:()=>openEntity(e)},e.label):h('span',{class:'missing',title:'Not in the Battle Event tables'},'Battle Event '+id);
 }
 /* Battle Events that a monster's own abilities create with a fixed ID */
@@ -157,14 +158,15 @@ function enemyEntries(ids,ctx,counts,main){
   order.sort((a,b)=>(main&&b===main.id)-(main&&a===main.id)||rankOf(b)-rankOf(a));
   return mapAll(order,id=>{
     const m=monsterEntry(id),rank=m&&m.en.template&&m.en.template.Rank,isMain=main&&id===main.id;
-    const summons=m?(m.row.SummonIDList||[]):[],events=m?monsterEvents(m.en):[];
+    const summons=m?(m.row.SummonIDList||[]):[],events=m?monsterEvents(m.en):[],characters=m?characterLinks(m.en):[];
     const facts=enemyFacts(id,ctx,true);
     return h('div',{class:isMain?'enemy boss':'enemy'},isMain?h('div',{class:'cap',title:main.why},'Main enemy'):null,
       h(isMain?'div':'span',{class:isMain?'bossname':''},m&&m.en.template?imgEl(m.en.template.RoundIconPath||m.en.template.IconPath,'',isMain?'portrait':'thumb'):null,stageMonsterLink(id,ctx),counts?h('b',null,' ×'+n.get(id)):null,rank?h('span',{class:'mute small'},' '+rank):null),
       facts.length?h('div',{class:'facts small'},facts):null,
-      summons.length||events.length?h('div',{class:'under small'},
+      summons.length||events.length||characters.length?h('div',{class:'under small'},
         summons.length?h('div',null,h('span',{class:'k'},'Summons: '),summons.map((s,i)=>[i?', ':'',stageMonsterLink(s,ctx),summons.filter(x=>nameOf(x)===nameOf(s)).length>1?h('span',{class:'mute'},' '+s):null])):null,
-        events.length?h('div',null,h('span',{class:'k'},'Battle Events: '),events.map((e,i)=>[i?', ':'',eventLink(e)])):null):null);
+        events.length?h('div',null,h('span',{class:'k'},'Battle Events: '),events.map((e,i)=>[i?', ':'',eventLink(e),events.filter(x=>(eventOf(x)||{}).label===(eventOf(e)||{}).label).length>1?h('span',{class:'mute add'},' '+e):null])):null,
+        characters.length?h('div',{class:'add'},h('span',{class:'k'},'Turns a character into: '),characters):null):null);
   });
 }
 function waveBlock(model,w,title,main){
@@ -209,12 +211,15 @@ function nodeCard(node,shownBuffs){
   if(!(node.events||[]).length)out.append(h('div',{class:'note small'},'No stage listed.'));
   return out;
 }
-/* rotation picker: previous / next wrap round; a list jumps directly */
-function rotationNav(list,at,label,onPick){
+/* rotation picker: previous / next wrap round; a list jumps directly, and a button to the current rotation (user, 2026-12-15) where
+   there is one. current: {at: its place in the list, name: the button, why: its hover} */
+function rotationNav(list,at,label,onPick,current){
   const go=i=>onPick(list[(i+list.length)%list.length]);
   return h('div',{class:'rot'},h('button',{'aria-label':'Previous',onclick:()=>go(at-1)},'◀'),
     h('select',{'aria-label':'Rotation',onchange:e=>onPick(list[+e.target.value])},list.map((x,i)=>h('option',{value:i,selected:i===at},label(x)))),
-    h('button',{'aria-label':'Next',onclick:()=>go(at+1)},'▶'),h('span',{class:'mute small'},(at+1)+' of '+list.length));
+    h('button',{'aria-label':'Next',onclick:()=>go(at+1)},'▶'),
+    current?h('button',{class:'add',disabled:at===current.at,title:current.why+': '+label(list[current.at]),onclick:()=>go(current.at)},current.name):null,
+    h('span',{class:'mute small'},(at+1)+' of '+list.length));
 }
 const nowText=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':00'};
 function diffButtons(list,current,set){
@@ -236,11 +241,13 @@ function challengePage(sec){
   const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
   if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
   const sched=g=>byKey('schedule','ID').get(g.ScheduleDataID),now=nowText();
-  /* default: the newest rotation that has started */
-  const started=groups.filter(g=>{const s=sched(g);return s&&s.BeginTime<=now});
-  let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||started[started.length-1]||groups[groups.length-1];
+  /* default, and where the "Current" button leads: the rotation running now; with data too old to have one, the newest that has started */
+  const started=groups.filter(g=>{const s=sched(g);return s&&s.BeginTime<=now}),running=started.filter(g=>now<sched(g).EndTime);
+  const today=running[running.length-1]||started[started.length-1]||groups[groups.length-1];
+  let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||today;
   const at=groups.indexOf(g),s=sched(g);
-  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()}));
+  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
+    {at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
   out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.BeginTime.slice(0,10)+' to '+s.EndTime.slice(0,10)+(s.BeginTime<=now&&now<s.EndTime?' · current':s.BeginTime>now?' · upcoming':''):' · no schedule')));
   const mazes=rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID);
   if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
@@ -268,9 +275,10 @@ function challengePage(sec){
 function peakPage(){
   const groups=[...rows('peakGroup')].sort((a,b)=>a.ID-b.ID);
   if(!groups.length)return h('div',{class:'note'},'No Anomaly Arbitration groups in the data folder. They come from ChallengePeakGroupConfig, ChallengePeakConfig and ChallengePeakBossConfig.');
-  /* no schedule table is known, so the highest ID is the default */
+  /* no schedule table is known, so the highest ID is the default; it is the current one, as each runs for one patch (user, 2026-12-15) */
   const g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1],at=groups.indexOf(g);
-  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.Title)||'Group '+x.ID)+' ('+x.ID+')',x=>{S.stageNav.group.aa=x.ID;render()}));
+  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.Title)||'Group '+x.ID)+' ('+x.ID+')',x=>{S.stageNav.group.aa=x.ID;render()},
+    {at:groups.length-1,name:'Current',why:'Each runs for one patch, so the newest is the current one'}));
   out.append(h('h3',null,gameName(g.Title)||'Group '+g.ID),h('div',{class:'small mute'},'Group '+g.ID+' · each runs for one patch; there is no schedule table, so the newest ID is shown first'));
   /* in-game names: Knight (I/II/III), King in Check, King in Check: Plight; the normal King is the default */
   const mode=S.stageNav.diff['aa:'+g.ID]||'normal';

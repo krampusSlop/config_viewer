@@ -1,4 +1,4 @@
-import {hpChanges, monsterEventInfo} from '../core/scans.js';
+import {hpChanges, monsterEventInfo, monsterCharacters} from '../core/scans.js';
 import {withIcon, imgEl} from './images.js';
 import {guard} from '../core/remote.js';
 import {evaluate, val, stableHash} from '../core/decode.js';
@@ -8,7 +8,7 @@ import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entiti
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
-import {ref, inline, inputValue, customLink} from './ability.js';
+import {ref, inline, inputValue, customLink, idLink} from './ability.js';
 import {textBody, textBlock, shortBlock, paramLine, skillHeading, gameText} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
 import {stageSign, corrosionBlock} from './corrosion.js';
@@ -148,6 +148,9 @@ function nextActionLine(row){
 }
 /* CustomValues and DynamicValues, the monsters among them linked */
 const customValues=list=>dict(namedValues(list).map(([k,v])=>[k,[v,customLink(v)]]));
+/* the characters an enemy turns the player's characters into (an addition over the single-file viewer: class add), each with the
+   abilities that lead to it on hover; ids: with its ID */
+const characterLinks=(en,ids)=>monsterCharacters(en).map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},idLink('NewAvatarID',x.id)||'Avatar '+x.id,ids?h('span',{class:'mute small'},' '+x.id):null)]);
 function monsterOverview(en){
   const out=h('div'),r=en.row||{},t=en.template;
   const intro=textBlock(r,'Introduction','MonsterIntroduction');if(intro)out.append(intro);
@@ -161,6 +164,7 @@ function monsterOverview(en){
   if((r.DebuffResist||[]).length)f('Debuff RES',dict(r.DebuffResist.map(x=>[x.Key,percent(x.Value)])));
   if((r.SummonIDList||[]).length)f('Summon list (SummonIDList)',array(r.SummonIDList.map(id=>[stageSign(id),monsterLink(id)])));
   {const evs=monsterEventInfo(en);if(evs.length)f('Battle Events it creates',h('span',null,evs.map((x,i)=>[i?', ':'',h('span',{title:'Created by: '+x.chains.join('; ')},eventLink(x.id),h('span',{class:'mute small'},' '+x.id))])))}
+  {const links=characterLinks(en,true);if(links.length)facts.push(h('dt',{class:'add'},'Turns a character into'),h('dd',{class:'add'},links))}
   if((r.AbilityNameList||[]).length)f('Extra abilities (AbilityNameList)',array(r.AbilityNameList.map(n=>ref(n,null,true))));
   if((r.CustomValues||[]).length)f('CustomValues',customValues(r.CustomValues));
   if((r.DynamicValues||[]).length)f('DynamicValues',customValues(r.DynamicValues));
@@ -219,4 +223,4 @@ function statusBox(def,pm){
     (s.ReadParamList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'ReadParamList: '),array(s.ReadParamList.map((n,i)=>given[i]?inputValue(given[i]):n))):null);
 }
 
-export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, monsterOverview, monsterGuide, monsterText, statusBox};
+export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, characterLinks, monsterOverview, monsterGuide, monsterText, statusBox};

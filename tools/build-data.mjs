@@ -61,7 +61,7 @@ async function build(id,tmp,log){
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
-  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,monsterEventInfo,eventCreators}=await imp('scans.js');
+  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js');
   const {gameName,buildEntities}=await imp('entities.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
@@ -310,10 +310,11 @@ async function build(id,tmp,log){
   /* whole-data scans: one monster would need dozens of files, "created by" all of them */
   const drop=m=>[...m].filter(([,v])=>v.length);
   const monsters=state.ents.filter(e=>e.group==='Monsters');
-  for(const e of monsters){hpChanges(e);sharedHP(e);ownCorrosion(e);monsterEventInfo(e)}
-  eventCreators(0);const ec=state.idx.get('eventCreators');
-  write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),ownCorrosion:drop(state.idx.get('ownCorrosion')),monsterEvents:drop(state.idx.get('monsterEvents')),
-    eventDefs:[...ec.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),eventMonsters:[...ec.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])])});
+  for(const e of monsters){hpChanges(e);sharedHP(e);ownCorrosion(e);monsterEventInfo(e);monsterCharacters(e)}
+  eventCreators(0);characterGivers(0);const ec=state.idx.get('eventCreators'),cg=state.idx.get('characterGivers');
+  const defsOf=c=>[...c.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),monstersOf=c=>[...c.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])]);
+  write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),ownCorrosion:drop(state.idx.get('ownCorrosion')),monsterEvents:drop(state.idx.get('monsterEvents')),monsterCharacters:drop(state.idx.get('monsterCharacters')),
+    eventDefs:defsOf(ec),eventMonsters:monstersOf(ec),characterDefs:defsOf(cg),characterMonsters:monstersOf(cg)});
 
   /* entities: what the sidebar needs, plus where the rest of each one lives */
   const at=r=>rowAt.get(r),icon=e=>{const r=e.row||{},t=e.template;return e.icon||(e.group==='Monsters'?t&&(t.RoundIconPath||t.IconPath):r.AvatarSideIconPath||r.DefaultAvatarHeadIconPath||r.HeadIcon||r.ThumbnailPath||r.SetIconPath)||undefined};

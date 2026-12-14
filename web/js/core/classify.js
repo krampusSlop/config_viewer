@@ -28,8 +28,9 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
      mode abilities, Currency Wars, Battle Events, … By shape it would join MonsterStatusConfig. Only the build reads it:
      to link Plot Armor to its battle abilities, and to give each modifier its status (the abilities tab) */
   StatusConfig:'status',
-  /* event characters: King Pom-Pom (6042), a Currency Wars character without an AvatarConfig row. By shape it would join
-     AvatarConfig and add 20 characters to the Viewer; here it only names Currency Wars characters */
+  /* event characters (ActivityAvatarSkillConfig and ActivityAvatarPromotion join the normal skills and stats by shape). By shape it
+     would join AvatarConfig and add 20 characters to the Viewer; six of them are Characters there (core/entities.js), and King
+     Pom-Pom (6042) is a Currency Wars character without an AvatarConfig row */
   ActivityAvatarConfig:'activityAvatar',
   /* Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents and Affixes (core/cwmore.js). The
      Mazebuff tables would join the Viewer's technique buffs (AvatarMazeBuff) by shape */

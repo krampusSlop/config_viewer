@@ -5,6 +5,7 @@ import {abilityGroups, hasNova, novaView} from './queries.js';
 import {h, list} from '../ui/dom.js';
 import {cwEntities, plotEntities, roleEntities, servantEntities, hasVersions, cwView} from './cw.js';
 import {moreEntities} from './cwmore.js';
+import {idsIn, newCharacterId} from './scans.js';
 
 function exRank(r){
   const v=Object.entries(r).filter(([k])=>k!=='__file').map(x=>x[1]);
@@ -43,6 +44,8 @@ function pathText(id){
 }
 /* versions of one character share an internal name apart from the final number (_00, _10); both Trailblazers count as one */
 const variantKey=en=>String(en.prefix).replace(/_\d+$/,'').replace(/^Avatar_Player(Boy|Girl)$/,'Avatar_Player');
+/* characters come first, then event characters, then trial characters (user, 2026-12-15) */
+const characterOrder=en=>en.group!=='Characters'?0:['','Event','Trial'].indexOf(en.sub)>0?['','Event','Trial'].indexOf(en.sub):0;
 /* some name fields hold a text key (a string), others a number hash */
 function eventName(v){
   const t=typeof v==='string'?keyText(v):text(v);
@@ -50,7 +53,13 @@ function eventName(v){
 }
 function buildEntities(){
   const e=[];
-  for(const r of rows('avatar')){const path=stem(r.JsonPath||'').replace(/_Config$/,'');const player=/^Avatar_Player(Boy|Girl)_/.test(path);e.push({group:'Characters',id:r.AvatarID,label:player?trailblazerName(r):text(r.AvatarName)||path.replace(/^Avatar_/,'').replace(/_00$/,''),sub:player?path.replace(/^Avatar_/,''):/Trial/.test(stem(r.__file))?'Trial':'',row:r,prefix:path,config:stem(r.JsonPath||'')})}
+  /* event characters (user, 2026-12-15: "some enemies can give playable "characters" to the player"): those with a config in
+     Activity/Avatar, and any that an ability turns a character into (NewAvatarID). Enemies do that with three of them (core/scans.js),
+     the game lends the others for a battle. The Alloy Pommies of that folder are Battle Events; the table's other characters belong
+     to modes of their own */
+  const turned=new Set(S.index.all.flatMap(d=>[...idsIn(d.body,newCharacterId)]));
+  const event=rows('activityAvatar').filter(r=>/\/Activity\/Avatar\//.test(r.JsonPath||'')||turned.has(r.AvatarID));
+  for(const r of [...rows('avatar'),...event]){const path=stem(r.JsonPath||'').replace(/_Config$/,'');const player=/^Avatar_Player(Boy|Girl)_/.test(path);e.push({group:'Characters',id:r.AvatarID,label:player?trailblazerName(r):text(r.AvatarName)||path.replace(/^Avatar_/,'').replace(/_00$/,''),sub:player?path.replace(/^Avatar_/,''):event.includes(r)?'Event':/Trial/.test(stem(r.__file))?'Trial':'',row:r,prefix:path,config:stem(r.JsonPath||'')})}
   /* versions of a character that share a name (March 7th) are told apart by Path; "name" keeps the plain one */
   for(const c of e)c.name=c.label;
   for(const c of e)if(new Set(e.filter(x=>x.name===c.name).map(x=>x.row.AvatarBaseType)).size>1)c.label+=' ('+pathText(c.row.AvatarBaseType)+')';
@@ -132,4 +141,4 @@ function namedValues(list){
   return (list||[]).map(x=>{const v=Object.values(x),i=v.findIndex(y=>typeof y==='string'),other=v.find((y,j)=>j!==i);return [v[i],val(other)]});
 }
 
-export {exRank, uniqueBy, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};
+export {characterOrder, exRank, uniqueBy, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};

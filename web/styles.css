@@ -71,7 +71,7 @@ summary{cursor:pointer}
 .stagef{color:var(--stage);font-weight:700}
 .stagebanner{border:1px solid var(--stage);border-left:4px solid var(--stage);border-radius:6px;padding:8px 10px;margin:8px 0}
 .modes button.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
-.rot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.rot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.rot button:disabled{opacity:.55;cursor:default}.rot select{max-width:calc(100% - 84px)}
 .nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
 .node{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .boss{text-align:center;background:var(--sunk);border-radius:8px;padding:10px;margin:10px 0}

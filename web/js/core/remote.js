@@ -164,8 +164,9 @@ function scanCache(){
   const x=need('scans'),defs=need('defs').all,ent=new Map(S.ents.map(e=>[e.key,e]));
   /* a monster missing from the list was scanned and had nothing */
   const per=list=>{const m=new Map(list);return {has:()=>true,get:k=>m.get(k)||[]}};
-  return {hpChanges:per(x.hpChanges),sharedHP:per(x.sharedHP),ownCorrosion:per(x.ownCorrosion),monsterEvents:per(x.monsterEvents),
-    eventCreators:{defs:new Map(x.eventDefs.map(([k,v])=>[k,new Set(v.map(i=>defs[i]))])),monsters:new Map(x.eventMonsters.map(([k,v])=>[k,v.map(([key,chains])=>({en:ent.get(key),chains}))]))}};
+  const sources=(d,m)=>({defs:new Map(d.map(([k,v])=>[k,new Set(v.map(i=>defs[i]))])),monsters:new Map(m.map(([k,v])=>[k,v.map(([key,chains])=>({en:ent.get(key),chains}))]))});
+  return {hpChanges:per(x.hpChanges),sharedHP:per(x.sharedHP),ownCorrosion:per(x.ownCorrosion),monsterEvents:per(x.monsterEvents),monsterCharacters:per(x.monsterCharacters),
+    eventCreators:sources(x.eventDefs,x.eventMonsters),characterGivers:sources(x.characterDefs,x.characterMonsters)};
 }
 
 async function start(dataRoot){
@@ -187,7 +188,7 @@ async function start(dataRoot){
   for(const k of ['defs','pools','abilityFiles','oldFiles','sharedFiles','lc','relics','back','index','instances'])Object.defineProperty(S,k,{configurable:true,get:()=>need('defs')[k]});
   for(const k of ['names','enums'])Object.defineProperty(S,k,{configurable:true,get:()=>need(k)});
   const cache=new Map();let scans;
-  const SCANS=['hpChanges','sharedHP','ownCorrosion','monsterEvents','eventCreators'];
+  const SCANS=['hpChanges','sharedHP','ownCorrosion','monsterEvents','monsterCharacters','eventCreators','characterGivers'];
   S.idx={has:k=>k==='stage|StageID'||SCANS.includes(k)||cache.has(k),set:(k,v)=>cache.set(k,v),
     get:k=>k==='stage|StageID'?stageMap:SCANS.includes(k)?(scans||(scans=scanCache()))[k]:cache.get(k)};
   return b;

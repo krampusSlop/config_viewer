@@ -78,7 +78,8 @@ function abilityGroups(en,countOnly){
     /* skill pools that the character's own files grant by name (e.g. Himeko • Nova's assist) */
     for(const p of grantedPools(fileOf(used)))for(const sk of poolSkills(p.pool))add('Granted skill '+sk.id+(sk.name?' '+sk.name:'')+(sk.title?' “'+sk.title+'”':'')+' (skill pool '+p.name+')',sk.abilities.filter(n=>!used.has(n)),{trigger:sk.name,skillId:sk.id});
     const mineFiles=fileOf(used);
-    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>d.name.startsWith(en.prefix+'_')&&!used.has(d.name)).map(d=>d.name));
+    /* an event character's files hold only its own abilities, also under other names (March 7th's SwordTrainingAbility_…) */
+    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>(en.sub==='Event'||d.name.startsWith(en.prefix+'_'))&&!used.has(d.name)).map(d=>d.name));
   }
   /* a monster's own files are the used files named after it; shared "Common" files are not */
   let ownFiles=null;

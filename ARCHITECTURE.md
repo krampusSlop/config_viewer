@@ -37,7 +37,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `stage/<n>`, `stage/index` | StageConfig in pieces of 400, by StageID |
 | `cwskill/<n>`, `cwskill/index` | GridFightFrontSkill (Currency Wars characters' On-Field skills, 12.8 MB) in pieces of 25 skill IDs with every level, by SkillID (`frontSkillRows` in `core/cw.js`) |
 | `cwprofit` + `text/<lang>/cwprofit` | Currency Wars' Expected Profit: each season's quest tabs, quests, completion conditions and rewards (`profitData` in `core/cwmore.js`), made from QuestData, FinishWay, RewardData and ItemConfig, which are not sent |
-| `scans` | max HP flags, linked HP, created Battle Events (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
+| `scans` | max HP flags, linked HP, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
 | `names`, `enums` | hash names, enum names |
 
 The build id is a fingerprint of the sources, model code and build script, so files never change once written and cache
@@ -125,7 +125,7 @@ folder changes nothing, with these exceptions:
   `GridFightEquipRecommendRole`, `GridFightFrontSkill`, `GridFightRoleTagInfo`, `GridFightBackRoleRank` (it shares its shape
   and, for 42 characters, its IDs with `AvatarRankConfig`), `GridFightBackRoleExRank`, `GridFightBackEquipment`,
   `GridFightRankSkillModify`, `GridFightRankAttachment`, `GridFightFrontSpecialSP`, also `StatusConfig`, `ActivityAvatarConfig` and `SpecialAvatar`, which are kept apart from the Viewer's statuses and characters they
-  would join by shape; for the other indexes and Expected Profit `GridFightTraitLayer`, `GridFightTraitMazebuff`, `GridFightTraitMazebuffPlus`, `GridFightAugmentMazebuff`,
+  would join by shape (of `ActivityAvatarConfig`, the characters with a config in `Activity/Avatar` are Characters with the tag Event: `core/entities.js`); for the other indexes and Expected Profit `GridFightTraitLayer`, `GridFightTraitMazebuff`, `GridFightTraitMazebuffPlus`, `GridFightAugmentMazebuff`,
   `GridFightTraitRemark`, `GridFightSubTraitBasicInfo`, `GridFightSeasonTraitShow`, `GridFightAugment`, `GridFightSeasonAugment`, `GridFightAugmentRemark`,
   `GridFightPortalBuff`, `GridFightSeasonPortal`, `GridFightPortalRemark`, `GridFightNpcConfig`, `GridFightBasicBonusPoolV2`,
   `GridFightCombinationBonus`, `GridFightPetPal`, `GridFightPetPalEff`, `GridFightPetPalEffHandBook`, `GridFightCamp`,

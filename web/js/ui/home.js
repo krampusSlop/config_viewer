@@ -8,6 +8,7 @@ import {render} from './app.js';
 import {getBoot} from '../core/remote.js';
 import {cwEnts, equipEnts, plotEnts, roleEnts, kindEnts, cwSeason, seasonName, inSeason} from '../core/cw.js';
 import {KIND} from '../core/cwmore.js';
+import {characterOrder} from '../core/entities.js';
 import {openCw, capital, OTHER_KINDS} from './cw.js';
 
 /* what the Viewer holds, one card per type */
@@ -15,7 +16,7 @@ function homePage(){
   const b=getBoot();
   const card=g=>{
     const all=S.ents.filter(e=>e.group===g&&!e.hidden);if(!all.length)return null;
-    const some=all.filter(e=>e.score&&e.sub!=='Trial').slice(-6).reverse();
+    const some=all.filter(e=>e.score&&!characterOrder(e)).slice(-6).reverse();
     return h('section',{class:'card'},h('h3',null,g),h('div',{class:'mute small'},all.length+' entries'),
       h('div',null,some.map(e=>h('button',{class:'item',onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))),
       /* the same switch as the sidebar's own "Show all" / "Show fewer"; opening shows only this group, so the others are collapsed

@@ -137,7 +137,7 @@ function flagNode(v){
    is in two of these lists. A name that other tasks use for other IDs counts only in the tasks of ID_TASKS */
 const ID_FIELDS={EventID:['Battle Events'],TargetBattleEventID:['Battle Events'],BattleEventID:['Battle Events'],ServantID:['Servants'],
   TargetMonsterID:['Monsters'],TargetMonsterTemplateID:['Monsters'],MonsterID:['Monsters'],
-  TargetCharacterID:['Characters','Servants','Monsters'],AvatarID:['Characters'],CharacterID:['Characters']};
+  TargetCharacterID:['Characters','Servants','Monsters'],AvatarID:['Characters'],NewAvatarID:['Characters'],CharacterID:['Characters']};
 const ID_TASKS={BattleEventID:['PreloadBattleEventByID','ElationActivityActionBarAbilityChange'],
   MonsterID:['SummonMonster','TargetFetchMonsterByID','SetDynamicValueByTotalHPFromMonsterID','InfiniteWaveInsertMonster'],
   AvatarID:['TargetFetchAvatarByID','ByRankActivatedFromLineup'],CharacterID:['ByGridFightTraitSelectedCharacter']};
@@ -489,4 +489,4 @@ function abilitiesTab(en){
   out.append(h('div',{class:'split'},nav,view));return out;
 }
 
-export {customLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab};
+export {customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab};

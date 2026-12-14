@@ -13,17 +13,19 @@ import {rows} from './text.js';
 import {val, evaluate, stableHash} from './decode.js';
 import {ownCorrosion} from './scans.js';
 import {paramMap} from './queries.js';
+import {namedValues} from './entities.js';
 
 const ROMAN={1:'I',2:'II',3:'III',4:'IV'},SIGN={1:'①',2:'②',3:'③',4:'④'};
 /* ParamList in order, as the modifiers read it (MDF_Param1 to 5) */
 const PARAM_MEANING=['Dirty HP threshold, as a part of the new max HP','New max HP of an enemy with one phase, as a part of its max HP','HP lost on top of other damage','HP lost on top of Elation DMG','New max HP of an enemy with several phases, as a part of its last phase’s max HP'];
-/* in phase 3 Asat Pramad's own body loses the modifier and "Decay" is the one that fights, with the HP of that phase
-   (Monster_W5_AsatPramad_00_PassiveSkill_Phase02toPhase03); the stage lists both */
-const BODY={8015030:8015050};
+/* the body that fights in the last phase, where that is another enemy: one that the stage's list also has and that this enemy's
+   CustomValues name, but that is none of its summons (SummonIDList). So far Asat Pramad's "Decay": in phase 3 his own body loses the
+   modifier and "Decay" fights (Monster_W5_AsatPramad_00_PassiveSkill_Phase02toPhase03) */
+const bodyOf=(row,ids)=>namedValues(row.CustomValues).map(([,v])=>v).find(v=>ids.includes(v)&&v!==row.MonsterID&&!(row.SummonIDList||[]).includes(v));
 function stageEntry(stageId,monsterId){
   const r=rows('invasion').find(x=>x.StageID===stageId);if(!r)return null;
-  const m=(r.MonsterInvasionList||[]).map(x=>Object.values(x)).find(v=>v.includes(monsterId));
-  return m?{level:r.InvasionID,turns:m.find(Array.isArray)||[]}:null;
+  const list=(r.MonsterInvasionList||[]).map(x=>Object.values(x)),m=list.find(v=>v.includes(monsterId));
+  return m?{level:r.InvasionID,turns:m.find(Array.isArray)||[],ids:list.map(v=>v.find(x=>typeof x==='number'))}:null;
 }
 const phaseCount=en=>{const c=en.config&&S.configs.get(en.config);return c?Math.max(c.d.MaxMonsterPhase||0,(c.d.PhaseList||[]).length,1):1};
 /* what an enemy (its entry and variant row) has in a stage, or Divine Skull's own anywhere; null for none. phase: the one it
@@ -39,7 +41,7 @@ function corrosionOf(en,row,ctx){
   const p=rows('invasionParam').find(x=>x.InvasionID===e.level);if(!p)return null;
   const params=p.ParamList.map(x=>Number(val(x))),phases=phaseCount(en),desc=(rows('invasionBuff').find(x=>x.InvasionID===e.level)||{}).InvasionDesc;
   return {level:e.level,roman:ROMAN[e.level]||String(e.level),sign:SIGN[e.level]||'('+e.level+')',modifier:'MCommon_Gluttony_LV'+e.level,ability:'ChallengePeakBattle_GluttonyAbility_LV'+e.level,
-    params,phase:phases,ratio:params[phases>1?4:1],source:'StageMonsterInvasionParam, InvasionID '+e.level,turns:e.turns,desc,body:BODY[en.id]};
+    params,phase:phases,ratio:params[phases>1?4:1],source:'StageMonsterInvasionParam, InvasionID '+e.level,turns:e.turns,desc,body:bodyOf(row,e.ids)};
 }
 /* the damage that empties the new HP until the enemy dies, as a part of the new max HP, when every hit takes `extra` times its
    damage on top: each bar of HP splits into damage and Dirty HP, and the next bar is what is not dirty. Overkill is not counted,
