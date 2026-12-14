@@ -108,7 +108,8 @@ const elements=list=>(list||[]).length?array(list.map(elementName)):h('span',{cl
 const eliteText=id=>{const e=eliteInfo(id);if(!e)return 'none';if(!e.row)return h('span',{class:'missing'},'group '+id+' (not found)');
   return ['HP × '+fmt(val(e.row.HPRatio))+', ATK × '+fmt(val(e.row.AttackRatio)),h('span',{class:'mute small'},' (group '+id+(e.table==='InfiniteEliteGroup'?', InfiniteEliteGroup':'')+')'),
     ['DefenceRatio','SpeedRatio','StanceRatio'].filter(k=>e.row[k]!==undefined&&Number(val(e.row[k]))!==1).map(k=>', '+k+' × '+fmt(val(e.row[k])))]};
-const RANK_ORDER={BigBoss:5,Elite:4,LittleBoss:3,MinionLv2:2,Minion:1};
+/* the game's order (MONSTER_RANK in ui/ability.js): an Elite ranks below a LittleBoss */
+const RANK_ORDER={BigBoss:5,LittleBoss:4,Elite:3,MinionLv2:2,Minion:1};
 const rankOf=id=>{const m=monsterEntry(id);return m&&m.en.template?RANK_ORDER[m.en.template.Rank]||0:0};
 /* the main enemy: _MainMonster if the stage names one (no endgame stage does); otherwise the highest-rank enemy of
    the last wave, but only when no other enemy in that wave has the same rank */
