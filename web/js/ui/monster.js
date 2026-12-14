@@ -8,9 +8,10 @@ import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entiti
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
-import {ref, inline, inputValue} from './ability.js';
+import {ref, inline, inputValue, customLink} from './ability.js';
 import {textBody, textBlock, shortBlock, paramLine, skillHeading, gameText} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
+import {stageSign, corrosionBlock} from './corrosion.js';
 
 /* stat = template value × variant ratio × elite group ratio × level ratio; undefined if the template has no such value.
    The variant's flat values are confirmed in game: "flat" (toughness) is added right after the variant ratio,
@@ -123,10 +124,10 @@ function monsterStatBlock(en,r,t){
     /* the slider steps through the levels the table has, which can have gaps */
     let at=levels.indexOf(S.levels[en.key]);if(at<0)at=ctx?levels.indexOf(ctx.level):-1;if(at<0)at=levels.length-1;
     const slider=h('input',{type:'range',id:'mlv',min:0,max:levels.length-1,value:at,'aria-label':'Level'});
-    const draw=()=>{const level=levels[+slider.value],row=byLevel.get(level);lab.textContent='Lv. '+level+(ctx&&level===ctx.level?' (stage level)':'');box.replaceChildren(...[monsterStats(r,t,row,ctx),caption(),phaseTable(en,r,t,row,ctx)].filter(Boolean))};
+    const draw=()=>{const level=levels[+slider.value],row=byLevel.get(level);lab.textContent='Lv. '+level+(ctx&&level===ctx.level?' (stage level)':'');box.replaceChildren(...[monsterStats(r,t,row,ctx),caption(),phaseTable(en,r,t,row,ctx),corrosionBlock(en,r,t,row,ctx)].filter(Boolean))};
     slider.addEventListener('input',guard(()=>{S.levels[en.key]=levels[+slider.value];draw()}));
     out.append(h('div',{class:'row'},slider,lab),box);draw();
-  }else out.append(...[monsterStats(r,t,undefined,ctx),caption(),phaseTable(en,r,t,undefined,ctx)].filter(Boolean));
+  }else out.append(...[monsterStats(r,t,undefined,ctx),caption(),phaseTable(en,r,t,undefined,ctx),corrosionBlock(en,r,t,undefined,ctx)].filter(Boolean));
   return out;
 }
 /* the first action comes after ratio × base action value, so a ratio below 1 is an advance at the start */
@@ -145,6 +146,8 @@ function nextActionLine(row){
   const n=row&&row.DelayRatio!==undefined?nextAction(row.DelayRatio):null;
   return n?h('div',{class:'small add'},h('span',{class:'k'},n[0]+': '),n[1],h('span',{class:'mute'},' (DelayRatio '+n[2]+')')):null;
 }
+/* CustomValues and DynamicValues, the monsters among them linked */
+const customValues=list=>dict(namedValues(list).map(([k,v])=>[k,[v,customLink(v)]]));
 function monsterOverview(en){
   const out=h('div'),r=en.row||{},t=en.template;
   const intro=textBlock(r,'Introduction','MonsterIntroduction');if(intro)out.append(intro);
@@ -156,11 +159,11 @@ function monsterOverview(en){
   if((r.StanceWeakList||[]).length)f('Weaknesses',array(r.StanceWeakList.map(elementName)));
   if((r.DamageTypeResistance||[]).length)f('Damage RES',h('span',null,r.DamageTypeResistance.map((x,i)=>[i?', ':'',elementName(x.DamageType),' ',h('span',{class:'formula'},percent(x.Value))])));
   if((r.DebuffResist||[]).length)f('Debuff RES',dict(r.DebuffResist.map(x=>[x.Key,percent(x.Value)])));
-  if((r.SummonIDList||[]).length)f('Summon list (SummonIDList)',array(r.SummonIDList.map(monsterLink)));
+  if((r.SummonIDList||[]).length)f('Summon list (SummonIDList)',array(r.SummonIDList.map(id=>[stageSign(id),monsterLink(id)])));
   {const evs=monsterEventInfo(en);if(evs.length)f('Battle Events it creates',h('span',null,evs.map((x,i)=>[i?', ':'',h('span',{title:'Created by: '+x.chains.join('; ')},eventLink(x.id),h('span',{class:'mute small'},' '+x.id))])))}
   if((r.AbilityNameList||[]).length)f('Extra abilities (AbilityNameList)',array(r.AbilityNameList.map(n=>ref(n,null,true))));
-  if((r.CustomValues||[]).length)f('CustomValues',dict(namedValues(r.CustomValues)));
-  if((r.DynamicValues||[]).length)f('DynamicValues',dict(namedValues(r.DynamicValues)));
+  if((r.CustomValues||[]).length)f('CustomValues',customValues(r.CustomValues));
+  if((r.DynamicValues||[]).length)f('DynamicValues',customValues(r.DynamicValues));
   if((r.CustomValueTags||[]).length)f('CustomValueTags',array(r.CustomValueTags));
   out.append(h('dl',{class:'facts'},facts));
   if(t)out.append(monsterStatBlock(en,r,t));

@@ -40,6 +40,7 @@ function rebuild(){
       mods(d.GlobalModifiers,null);
       mods(d.ModifierMap,null);if(d.ModifierMap)S.sharedFiles.add(path);
       for(const t of Array.isArray(d.GlobalTemplates)?d.GlobalTemplates:[])addDef('template',t.Name,t,path);
+      if(Array.isArray(d.TaskListTemplate)){for(const t of d.TaskListTemplate)addDef('template',t.Name,t,path);S.sharedFiles.add(path)}
       continue;
     }
     /* a table, or a file that is one row (skillPreset) */

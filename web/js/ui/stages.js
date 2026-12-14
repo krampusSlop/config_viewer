@@ -12,6 +12,7 @@ import {elementName, percent, array} from './format.js';
 import {monsterStat, eliteInfo, byKey, warnMark} from './monster.js';
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
+import {corrosionSign, nameClass, inStage, corrosionLine} from './corrosion.js';
 
 /* ---------- stages: Echo of War and endgame modes ---------- */
 const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
@@ -77,8 +78,8 @@ function grouped(list,show,mark){
 }
 function stageMonsterLink(id,ctx,cls){
   const m=monsterEntry(id);if(!m)return h('span',{class:'missing',title:'Not in MonsterConfig'},'Monster '+id);
-  const shared=sharedHP(m.en);
-  return [shared.length?h('span',{class:'linkhp',title:'Linked HP: main target of a DefineHPSharedGroup ('+uniqueBy(shared,x=>x.chain.join('>')).map(x=>x.chain.join(' → ')).join('; ')+')','aria-label':'Linked HP'},'\u{1F517} '):null,h('button',{class:'link'+(cls?' '+cls:''),title:'Monster ID '+id+' (opens with this stage’s values)',onclick:()=>{S.variant[m.en.key]=id;S.levels[m.en.key]=ctx.level;S.tab='overview';openEntity(m.en,ctx)}},nameOf(id))];
+  const shared=sharedHP(m.en),corrosion=inStage(id,ctx);
+  return [corrosionSign(corrosion),shared.length?h('span',{class:'linkhp',title:'Linked HP: main target of a DefineHPSharedGroup ('+uniqueBy(shared,x=>x.chain.join('>')).map(x=>x.chain.join(' → ')).join('; ')+')','aria-label':'Linked HP'},'\u{1F517} '):null,h('button',{class:['link',cls,nameClass(corrosion)].filter(Boolean).join(' '),title:'Monster ID '+id+' (opens with this stage’s values)',onclick:()=>{S.variant[m.en.key]=id;S.levels[m.en.key]=ctx.level;S.tab='overview';openEntity(m.en,ctx)}},nameOf(id))];
 }
 function eventLink(id){
   const e=S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
@@ -138,6 +139,7 @@ function enemyFacts(id,ctx,note){
   f('Toughness',st.tough?grouped(st.phases,p=>p.tough===undefined?'?':((p.bars||1)>1?p.bars+' × ':'')+brief(String(Math.round(p.tough/3*100)/100),p.tough/3)):h('span',{class:'mute'},'none (no StanceBase)'));
   if(st.spd)f('SPD',stat3(st.spd.value));
   f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(st.en,i+1)),hpMark(st.en,null)]);
+  {const c=inStage(id,ctx),line=c&&corrosionLine(c,st.en,id,ctx,st.phases);if(line)facts.push(line)}
   const res=(r.DamageTypeResistance||[]).filter(y=>Number(val(y.Value))>=0.4);
   if(res.length)f('RES 40% or more',h('span',null,res.map((y,i)=>[i?', ':'',elementName(y.DamageType),' ',percent(y.Value)])));
   /* the first action comes at InitialDelayRatio × base action value: 0.5 is shown as Initial AA: 50% (per the user) */
@@ -296,8 +298,8 @@ function echoPage(){
   if(!levels.length)return out.append(h('div',{class:'note'},'No difficulties for '+name(id)+'.')),out;
   const roman=n=>['0','I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n);
   const r=levels.find(x=>wl(x)===S.stageNav.diff[key])||levels[levels.length-1],label='Difficulty '+roman(wl(r));
-  out.append(h('h3',null,name(id)),h('div',{class:'small mute'},'CocoonConfig '+id+' · '+r.StaminaCost+' power · '+r.MaxChallengeCnt+' runs per week · Difficulty '+roman(wl(r))+' is world level '+wl(r)),
-    wl(r)===0?h('div',{class:'note small'},'World level 0: this row is in the data but cannot be reached in game.'):null);
+  out.append(h('h3',null,name(id)),h('div',{class:'small mute'},'CocoonConfig '+id+' · '+r.StaminaCost+' power · '+r.MaxChallengeCnt+' runs per week · Difficulty '+roman(wl(r))+' is world level '+wl(r)));
+  if(wl(r)===0)out.append(h('div',{class:'note small'},'World level 0: this row is in the data but cannot be reached in game.'));
   out.append(diffButtons(levels.map(x=>[wl(x),'Difficulty '+roman(wl(x))+(wl(x)===0?' (not in game)':'')]),wl(r),k=>{S.stageNav.diff[key]=k;render()}));
   out.append(h('div',{class:'nodes'},nodeCard({title:name(id)+' · '+label,ctxTitle:'Echo of War '+name(id)+' · '+label,events:r.StageIDList,elements:r.DamageType},new Set())));
   return out;

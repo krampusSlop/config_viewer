@@ -108,6 +108,15 @@ function sharedHP(en){
   const list=scanAbilities(en,o=>/DefineHPSharedGroup$/.test(o.$type||'')&&isObj(o.MainTarget)&&self(String(o.MainTarget.Alias||''))?{}:null);
   c.set(en.key,list);return list;
 }
+/* Divine Skull of Indulgence's own Voracity Corrosion: where its abilities put MCommon_Gluttony_Unique on it, and the values it
+   gives it (core/corrosion.js) */
+const OWN_CORROSION='MCommon_Gluttony_Unique';
+function ownCorrosion(en){
+  let c=S.idx.get('ownCorrosion');if(!c){c=new Map();S.idx.set('ownCorrosion',c)}
+  if(c.has(en.key))return c.get(en.key);
+  const list=scanAbilities(en,(o,state,base,param)=>/AddModifier$/.test(o.$type||'')&&isObj(o.ModifierName)&&o.ModifierName.Value===OWN_CORROSION&&targetOf(o.TargetType,state,base,param)==='self'?{modifier:OWN_CORROSION,values:o.DynamicValues||{}}:null);
+  c.set(en.key,list);return list;
+}
 function hpChanges(en){
   let c=S.idx.get('hpChanges');if(!c){c=new Map();S.idx.set('hpChanges',c)}
   if(c.has(en.key))return c.get(en.key);
@@ -116,11 +125,13 @@ function hpChanges(en){
   const out=scanAbilities(en,(o,state,base,param)=>{
     if(typeof o.Property!=='string'||!MAXHP_PROPS.test(o.Property)||!/(Stack|Reinit|Modify)Property$/.test(o.$type||''))return null;
     const who=targetOf(o.TargetType,state,base,param);return who==='other'?null:{prop:o.Property,unsure:who==='unknown'};
-  });
+  /* not what the pages show already, with its numbers: Divine Skull's corrosion in phase 2 (user, 2026-12-14). Phase 3 starts
+     without it (Monster_W5_Gluttony_00_WaveTransition removes it, which puts the HP back) */
+  }).filter(x=>!x.chain.includes(OWN_CORROSION));
   /* the name nearest the write wins; "_P3_" or a one-digit "Phase2" (as in "Phase2HP") is a monster phase */
   const tag=n=>{const m=n.match(/(?:^|_)P(\d)(?:_|$)|Phase(\d)(?!\d)/);return m?+(m[1]||m[2]):null};
   const list=uniqueBy(out,x=>x.prop+'|'+x.chain.join('>')).map(x=>Object.assign(x,{phase:[...x.chain].reverse().map(tag).find(v=>v!==null)??null}));
   c.set(en.key,list);return list;
 }
 
-export {createdEventId, monsterEventInfo, monsterEvents, eventCreators, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, hpChanges};
+export {createdEventId, monsterEventInfo, monsterEvents, eventCreators, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, ownCorrosion, hpChanges};

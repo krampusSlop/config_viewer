@@ -105,7 +105,8 @@ Known cost: a new data build changes every file's address, so after an update re
   to an element that has one already, and writes the full value where the text is itself a hover text. For another
   rounding use `brief(text, number)`; text that is not put on the page by `h` needs `withFull` (as in `gameText`).
 - An ID field: `ID_FIELDS` in `ui/ability.js` names the fields of abilities whose set number is linked to its entry, `ID_TASKS`
-  the tasks a field counts in where its name means other things elsewhere.
+  the tasks a field counts in where its name means other things elsewhere. CustomValues that are a monster's ID are linked by
+  `customLink`, whatever their name.
 
 ## Data folder
 `dataDir` may be laid out any way. The build reads every `.json` file under it, at any depth, and skips `.layout.json`
@@ -113,7 +114,8 @@ files and everything else. Files are recognised by their content (`web/js/core/c
 folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
   `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `MazeBuff`, `CocoonConfig`,
-  `MappingInfo`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
+  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, all three optional:
+  `core/corrosion.js`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
   `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
   `GridFightSeasonCraft`, `GridFightEquipUpgrade`, `GridFightEquipTag`, `GridFightConstCommon`,
   `GridFightRolePropertyConfig`, and for Plot Armor `GridFightSpotLight`, `GridFightSpotLightTag`, `GridFightSpotLightRemark`,

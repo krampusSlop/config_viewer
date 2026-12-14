@@ -4,7 +4,9 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeGroupConfig:'chGroup',ChallengeStoryGroupConfig:'chGroup',ChallengeBossGroupConfig:'chGroup',ChallengeMazeConfig:'chMaze',ChallengeStoryMazeConfig:'chMaze',ChallengeBossMazeConfig:'chMaze',
   ChallengeStoryGroupExtra:'chGroupExtra',ChallengeBossGroupExtra:'chGroupExtra',ChallengeStoryMazeExtra:'chMazeExtra',ChallengeBossMazeExtra:'chMazeExtra',
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
-  ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo'};
+  ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo',
+  /* Voracity Corrosion (core/corrosion.js): the enemies that have it per stage, the values and the text of each level */
+  StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
    shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',
@@ -82,6 +84,8 @@ function classify(name,d){
     if(Array.isArray(d.AbilityList)&&d.AbilityList.some(a=>isObj(a)&&a.Name)||d.GlobalModifiers)return 'ability';
     /* global modifier files hold only {"ModifierMap":{name: modifier}} */
     if(isObj(d.ModifierMap)&&Object.keys(d.ModifierMap).length)return 'ability';
+    /* GlobalTaskListTemplate_*.json: task lists that definitions of other files include by name */
+    if(Array.isArray(d.TaskListTemplate)&&d.TaskListTemplate.some(t=>isObj(t)&&t.Name))return 'ability';
     /* SkillTreePointPreset_*.json: a skill-tree preset of trial characters, the level of each skill-tree point (one row) */
     if(typeof d.Name==='string'&&Array.isArray(d.PresetList))return 'skillPreset';
     /* a few character configs have no SkillAbilityList, only each skill's entry ability */

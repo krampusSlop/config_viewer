@@ -35,7 +35,7 @@ const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwT
 /* the special tables of characters, Bonds and a Voyage Companion (ui/cwtables.js), by cw.table */
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',
   chimeras:'cwChimera cwChimeraPool',evolutions:'cwTraitBonus cwEvolution',trials:'cwTrial cwGives',rewards:'cwGives cwSubTrait',assignments:'cwTrial cwGives cwPal cwPalEff'};
-const STAGE=[...T('stageBuff monster monsterTemplate hardLevel eliteGroup infElite monsterSkill'),'stages','scans'];
+const STAGE=[...T('invasion invasionParam invasionBuff stageBuff monster monsterTemplate hardLevel eliteGroup infElite monsterSkill'),'stages','scans'];
 const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters'),pf:T('infGroup infWave infMonsters')};
 const CHALLENGE=T('chGroup chMaze schedule chGroupExtra chMazeExtra chTierce');
 function prefetchFor(){
