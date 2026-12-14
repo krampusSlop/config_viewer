@@ -46,6 +46,25 @@ function targetOf(t,state,base,param){
   return 'unknown';
 }
 const configBase=en=>en.config?en.config.replace(/_Config(_.*)?$/,''):'';
+/* What a check on the monster's own ID says: true, false, or undefined where it cannot be told. Versions of a monster share
+   abilities, and some parts are for one of them only: Monster_W5_Vtuber_00_PassiveSkillInitiate links the HP and creates
+   Battle Event 20040 unless the caster is template 5014011, Live Stream Assistant (user, 2026-12-14). Only checks on the
+   monster itself count (self: whether an alias is it), not those on other targets or a whole team. An entry is a template
+   with all its variants, so a check for one of these stays open */
+function ownIdCheck(p,en,self){
+  if(!isObj(p))return undefined;
+  const type=String(p.$type||'').split('.').pop(),result=x=>x===undefined?undefined:p.Inverse?!x:x;
+  if(type==='ByAnd'||type==='ByAny'){
+    const l=(p.PredicateList||[]).map(x=>ownIdCheck(x,en,self)),decides=type==='ByAny';
+    return result(l.includes(decides)?decides:l.includes(undefined)?undefined:!decides);
+  }
+  if(type==='ByNot'){const x=ownIdCheck(p.Predicate,en,self);return result(x===undefined?undefined:!x)}
+  const template=type==='ByCompareMonsterTemplateID',id=template?p.TargetMonsterTemplateID:type==='ByCompareMonsterID'?p.TargetMonsterID:null;
+  if(!isObj(id)||id.IsDynamic||!self(String((p.TargetType||{}).Alias||'')))return undefined;
+  const n=Number(val(id.FixedValue));
+  if(template)return result(n===en.id);
+  return n===en.id||Math.floor(n/100)===en.id||(en.variants||[]).some(r=>r.MonsterID===n)?undefined:result(false);
+}
 /* walks a monster's own listed abilities and the modifiers they add; test(o, state, base) returns a found item or
    nothing. state says whether the definition being walked sits on the monster (see targetOf) */
 function scanAbilities(en,test){
@@ -68,8 +87,11 @@ function scanAbilities(en,test){
           /* once it is unclear who holds a modifier, it stays unclear down the chain */
           visit(o.ModifierName.Value,[...chain,name],state==='unknown'&&next==='self'&&!/^Caster$/.test(String((o.TargetType||{}).Alias||''))?'unknown':next);
         }
+        /* a check on the monster's own ID: only the side that is for this monster */
+        const holds=o.Predicate&&(o.SuccessTaskList||o.FailedTaskList)?ownIdCheck(o.Predicate,en,a=>a==='Caster'||a==='ModifierOwnerEntity'&&state==='self'||/_Self$/.test(a)||!!base&&a===base):undefined;
+        const skip=holds===undefined?null:holds?'FailedTaskList':'SuccessTaskList';
         /* an ability's own Modifiers map holds definitions, not tasks: they are walked when something adds them */
-        for(const k in o)if(!(k==='Modifiers'&&o===d.body&&d.kind==='ability'))walk(o[k],param);
+        for(const k in o)if(k!==skip&&!(k==='Modifiers'&&o===d.body&&d.kind==='ability'))walk(o[k],param);
       };
       walk(d.body);
     }
