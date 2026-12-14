@@ -15,10 +15,10 @@ import {openEntity} from './text.js';
 import {abilitiesTab} from './ability.js';
 import {render} from './app.js';
 import {goodsOverview, goodsText, goodsWhy, costText, storeName, tableLink, tableRole, tableName, roleTablePage} from './cwtables.js';
-import {openCw, openAbility, defLink, description, descriptionText, plainText, chip, roleLink, plotChip, from, plural, cwText, stat, showGroup, filterBy, capital, seasonTag, seasonCell} from './cw.js';
+import {shownId, openVersion, VERSION_NAME, versionsText, openCw, openAbility, defLink, description, descriptionText, plainText, chip, roleLink, plotChip, from, plural, cwText, stat, showGroup, filterBy, capital, seasonTag, seasonCell} from './cw.js';
 
 /* the source table of each kind, for notes */
-const TABLE={bond:'GridFightTraitBasicInfo',strategy:'GridFightAugment',environment:'GridFightPortalBuff',companion:'GridFightPetPal',opponent:'GridFightCamp',affix:'GridFightAffixConfig',item:'GridFightForge, GridFightGamePlayResource',goods:'GridFightSpecialGoods, GridFightTrailblazeGoods, GridFightJadeUniqueTrait'};
+const TABLE={servant:'AvatarServantConfig, GridFightServantStar, GridFightBackServant',bond:'GridFightTraitBasicInfo',strategy:'GridFightAugment',environment:'GridFightPortalBuff',companion:'GridFightPetPal',opponent:'GridFightCamp',affix:'GridFightAffixConfig',item:'GridFightForge, GridFightGamePlayResource',goods:'GridFightSpecialGoods, GridFightTrailblazeGoods, GridFightJadeUniqueTrait'};
 const tabName=(k,tab)=>(KIND[k].tabs.find(([t])=>t===tab)||[])[1]||tab;
 /* Bonds, Voyage Companions and Items by their own order (core/cwmore.js: cw.order), the rest by ID */
 const kindOrder=(a,b)=>(a.cw.order??1e9)-(b.cw.order??1e9)||a.id-b.id;
@@ -67,6 +67,7 @@ function remarkText(x,layers){
 
 /* ----- landing pages ----- */
 const INTRO={
+  servant:()=>'The memosprites of the season’s characters, one per character. On-Field, a character’s servant is the one of the normal game; for some, Currency Wars gives it skills of its own at each star. Off-Field, it is a Battle Event of its own with its own skills.',
   bond:(all,season)=>'The Bond Index has two tabs, Faction Bond and School Bond (user); GridFightSeasonTraitShow lists the Bonds it shows. In the index’s order (TraitSortPriority; user). Other Bonds: a single character’s (Unique) and Plot Armor’s, which the index leaves out.',
   strategy:()=>'By quality, as the game names them (Golden is “Gold” in the data). Plane of Appearance: ChapterLimitList; an empty one means all three planes. The search page filters by quality and Plane of Appearance.',
   environment:()=>'The index’s one tab, All Investment Environments; one of the season’s is left out of it (IfInBook not set). Some show characters, equipment or Peppy in game: their pages list them.',
@@ -80,10 +81,12 @@ const INTRO={
 /* mixed: groups together in one list (the search page), so a Store Item's store needs a column, and every entry's seasons
    (user, 2026-12-12: "in the advanced search, add the season column in CW wherever it's missing") */
 function kindTable(k,items,matched,mixed){
-  const head={bond:['Name','Levels','Members','ID'],strategy:['Name','Quality','Plane of Appearance','Description','ID'],environment:['Name','Description','Shows','ID'],
+  const head={servant:['Name','Character','On-Field / Off-Field','Different from the normal game','ID'],bond:['Name','Levels','Members','ID'],strategy:['Name','Quality','Plane of Appearance','Description','ID'],environment:['Name','Description','Shows','ID'],
     companion:['Name','Description','Effects','ID'],opponent:['Name','Boss Enemy','Seasons','ID'],affix:['Name','Description','ID'],item:['Name','Type','Description','ID'],goods:['Name',...(mixed?['Store']:[]),'Cost','Effect','ID']}[k];
   const seasons=mixed&&!head.includes('Seasons');if(seasons)head.splice(head.indexOf('ID'),0,'Seasons');
-  const cells=e=>{const r=e.row||{};
+  const cells=e=>{
+    if(k==='servant')return [h('td',null,roleLink(e.id)),h('td',null,versionsText(e)),h('td',null,e.cw.own.length?e.cw.own.map(v=>VERSION_NAME[v]).join(', '):h('span',{class:'mute'},'no'))];
+    const r=e.row||{};
     if(k==='bond'){const season=seasonOf(e);return [h('td',null,(e.cw.layers||[]).join(' / ')),h('td',null,String(bondMembers(e,season).length))]}
     if(k==='strategy')return [h('td',null,QUALITY_NAME[r.Quality]||r.Quality||''),h('td',null,planesText(e.cw.planes)),h('td',{class:'small'},r.HexDesc?description(r.HexDesc,r.EffectParamList||[]):null)];
     if(k==='environment')return [h('td',{class:'small'},r.PortalBuffDesc?description(r.PortalBuffDesc,r.EffectParamList||[]):null),h('td',{class:'small'},shownShort(e))];
@@ -94,15 +97,15 @@ function kindTable(k,items,matched,mixed){
     const x=affixRow(e,seasonOf(e))||{};return [h('td',{class:'small'},x.AffixDesc?description(x.AffixDesc,x.EffectParamList||[]):null)];
   };
   return h('table',null,h('thead',null,h('tr',null,[...head,matched?'Matched':null].filter(Boolean).map(x=>h('th',null,x)))),
-    h('tbody',null,items.map(x=>{const e=x.e||x;return h('tr',{class:x.exact?'idmatch':null},h('td',null,h('button',{class:'link',title:'ID '+e.id,onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label),
-      e.sub?h('span',{class:'mute small'},' '+e.sub):null,mixed?null:seasonTag(e)),...cells(e),seasons?h('td',null,seasonCell(e)):null,h('td',{class:'mono'},String(e.id)),matched?h('td',{class:'mute small'},x.why):null)})));
+    h('tbody',null,items.map(x=>{const e=x.e||x;return h('tr',{class:x.exact?'idmatch':null},h('td',null,h('button',{class:'link',title:'ID '+shownId(e),onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label),
+      e.sub&&k!=='servant'?h('span',{class:'mute small'},' '+e.sub):null,mixed?null:seasonTag(e)),...cells(e),seasons?h('td',null,seasonCell(e)):null,h('td',{class:'mono'},String(shownId(e))),matched?h('td',{class:'mute small'},x.why):null)})));
 }
 function kindHome(k){
   const K=KIND[k],season=cwSeason(),all=kindEnts(k).filter(e=>inSeason(e,season));
   if(!all.length)return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},'No '+K.many+' in '+seasonName(season)+'.'));
   const parts=K.tabs.map(([tab,name])=>[tab,name,all.filter(e=>e.cw.tab===tab).sort(kindOrder)]).filter(x=>x[2].length);
   return h('div',null,h('h2',null,K.title),
-    h('p',{class:'mute'},plural(all.length,K.one,K.many)+' in '+seasonName(season)+' ('+TABLE[k]+'): '+parts.map(([,name,l])=>l.length+' '+name).join(', ')+'. '+INTRO[k](all,season),' ',h('button',{class:'link',onclick:()=>filterBy({show:k})},'Filter them on the search page'),'.'),
+    h('p',{class:'mute'},plural(all.length,K.one,K.many)+' in '+seasonName(season)+' ('+TABLE[k]+')'+(k==='servant'?'':': '+parts.map(([,name,l])=>l.length+' '+name).join(', '))+'. '+INTRO[k](all,season),' ',h('button',{class:'link',onclick:()=>filterBy({show:k})},'Filter them on the search page'),'.'),
     parts.map(([tab,name,l])=>[h('h3',{class:'plothead'},name+' ('+l.length+')',' ',h('button',{class:'link small',onclick:()=>showGroup(tab)},'in the sidebar')),kindTable(k,l)]));
 }
 
@@ -436,7 +439,7 @@ function profitPage(){
 /* what a search text matched in an entry of these kinds, or null */
 function kindWhy(e,q,has,inner,plainDesc){
   if(!q)return '';
-  if(has(e.label))return 'name';if(String(e.id).includes(q.toLowerCase()))return 'ID';if(e.sub&&has(e.sub))return 'type '+e.sub;
+  if(has(e.label))return 'name';if([shownId(e),e.id].some(x=>String(x).includes(q.toLowerCase())))return 'ID';if(e.sub&&has(e.sub))return (e.cw.kind==='servant'?'character ':'type ')+e.sub;
   const r=e.row||{},k=e.cw.kind,season=seasonOf(e);
   if(k==='strategy'){const n=QUALITY_NAME[r.Quality];if(has(n))return 'quality '+n;const p=e.cw.planes.map(planeName).find(has);if(p)return 'plane '+p}
   if(k==='bond'){const m=bondMembers(e,season).find(x=>has(x.label));if(m)return 'member '+m.label;

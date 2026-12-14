@@ -12,7 +12,7 @@ import {byKey, monsterText, nextActionLine} from './monster.js';
 import {ref, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
-import {openCw} from './cw.js';
+import {openCw, openCwView} from './cw.js';
 
 /* why a page has no skill text: the entity lists no skills (most GridFight Battle Events), or none of its skill IDs has a row */
 function noSkillText(en){
@@ -100,7 +100,7 @@ function shortBlock(row,f,params,key,title){
 }
 /* a Currency Wars entry opens in its own section. The Viewer keeps the tab, but not one only Currency Wars has (Recipes,
    Off-Field Eidolon/Light Cone) */
-function openEntity(e,ctx){if(isCw(e))return openCw(e);if(!['overview','abilities','text'].includes(S.tab))S.tab='overview';S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
+function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);if(!['overview','abilities','text'].includes(S.tab))S.tab='overview';S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));

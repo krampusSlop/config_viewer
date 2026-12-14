@@ -34,6 +34,10 @@ const plain=h=>{const t=text(h);return t===undefined?undefined:String(t).replace
    All Affixes (TextMap); "Opponent Index" names the game's screen (it has no tabs); the "Other …" / "Not in the index"
    groups are the site's, for entries the index leaves out */
 const KIND={
+  /* characters' memosprites, called Servants as in the Viewer. They stand next to the characters, and their pages are like
+     the characters' (model: core/cw.js servantEntities; pages: ui/cwservants.js) */
+  servant:{group:'Currency Wars servants',path:'servant',landing:'servants',title:'Servants',one:'Servant',many:'Servants',
+    tabs:[['servants','All Servants']]},
   bond:{group:'Currency Wars Bonds',path:'bond',landing:'bonds',title:'Bonds',one:'Bond',many:'Bonds',
     tabs:[['faction','Faction Bond'],['school','School Bond'],['bondother','Other Bonds']]},
   strategy:{group:'Currency Wars Investment Strategies',path:'investment-strategy',landing:'investment-strategies',title:'Investment Strategies',one:'Investment Strategy',many:'Investment Strategies',
@@ -55,8 +59,8 @@ const KIND={
     tabs:[['miracles','Aha’s Miracles'],['miracles7','Aha’s ascended Miracles'],['trail','Trailblaze Store'],['market','Jade’s black market'],['poems','Cyrene’s Poems']]},
 };
 const KINDS=Object.keys(KIND);
-/* the kinds whose pages have an Abilities tab */
-const KIND_ABILITIES=new Set(['bond','strategy','affix','goods']);
+/* the kinds whose pages have an Abilities tab, and a Skill text tab */
+const KIND_ABILITIES=new Set(['servant','bond','strategy','affix','goods']),KIND_TEXT=new Set(['servant']);
 const KIND_TABS=KINDS.flatMap(k=>KIND[k].tabs);
 const kindOfGroup=g=>KINDS.find(k=>KIND[k].group===g);
 /* the first row of each ID */
@@ -502,4 +506,4 @@ function profitData(ownerOf){
   return {seasons,unlockers:Object.fromEntries(unlockers)};
 }
 
-export {STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, profitData};
+export {STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, profitData};

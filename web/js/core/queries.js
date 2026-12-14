@@ -6,7 +6,7 @@ import {uniqueBy, variantKey, withOverride} from './entities.js';
 import {h, fmt} from '../ui/dom.js';
 import {poolSkills, grantedPools, ref} from '../ui/ability.js';
 import {openEntity, paramLine, keyBlock} from '../ui/text.js';
-import {plotAbilityBasis, frontSkillRows, roleSkillLevel, cwOwnSkill} from './cw.js';
+import {plotAbilityBasis, frontSkillRows, roleSkillLevel, cwOwnSkill, isServantEntry, hasVersions, linkedView} from './cw.js';
 import {kindAbilityBasis} from './cwmore.js';
 
 function abilityGroups(en,countOnly){
@@ -24,18 +24,19 @@ function abilityGroups(en,countOnly){
   else if(en.group==='Light Cones'){const table=rows('equipSkill').filter(r=>r.SkillID===en.skillId).map(r=>r.AbilityName);add('Light Cone abilities',[...table,...(S.lc.get(en.id)||[])].filter(Boolean));basis='Linked by EquipmentSkillConfig, or by the ID in the ability or modifier name.'}
   else if(en.group==='Relics'){const by={};const linked=new Map(S.relics.get(en.id)||[]);for(const r of relicRows(en))if(r.AbilityName)linked.set(r.AbilityName,r.RequireNum);for(const [n,pieces] of linked)(by[pieces||0]=by[pieces||0]||[]).push(n);for(const k of Object.keys(by).sort())add(+k?k+'-piece effect':'Abilities (piece count not stated)',by[k]);basis='Linked by RelicSetSkillConfig, or by the set ID in the ability’s inputs or modifier names.'}
   /* Currency Wars characters: a version at a star (core/cw.js roleView). On-Field: its config (GridFightRoleStar
-     JsonOverrideConfig). Off-Field: its Battle Event (BEID) as the Viewer shows it, and BackAbilityName */
-  else if(en.cw&&en.cw.char){
-    const w=en.cwv;
+     JsonOverrideConfig). Off-Field: its Battle Event (BEID) as the Viewer shows it, and BackAbilityName. Their servants likewise
+     (servantView): GridFightServantStar's config or the normal game's, and GridFightBackServant's Battle Event */
+  else if(hasVersions(en)){
+    const w=en.cwv,servant=isServantEntry(en);
     if(w&&w.v==='Back'){
       if(w.cfgRow)add('Listed in GridFightBackBEConfig',w.cfgRow.AbilityList||[]);
       if(cfg)fromConfig();
       if(w.r.BackAbilityName)add('Off-Field stage ability',[w.r.BackAbilityName]);
-      basis='Off-Field: Battle Event '+w.be+' (GridFightRoleStar BEID)'+(cfg?', its config '+en.config+'.json':en.config?'; its config '+en.config+'.json is not in the data folder':'')+', and the stage ability BackAbilityName.';
+      basis='Off-Field: Battle Event '+w.be+' ('+(servant?'GridFightBackServant ServantBEID':'GridFightRoleStar BEID')+')'+(cfg?', its config '+en.config+'.json':en.config?'; its config '+en.config+'.json is not in the data folder':'')+(servant?'.':', and the stage ability BackAbilityName.');
     }else if(w){if(cfg){fromConfig();
       /* the groups of Currency Wars' own skills first, as on the Skill text tab (user, 2026-12-12) */
       if(!countOnly){const own=new Set(skillRows(en).filter(r=>cwOwnSkill(en,r)).map(r=>r.SkillTriggerKey).filter(Boolean)),first=groups.filter(g=>own.has(g.trigger));if(first.length){const rest=groups.filter(g=>!own.has(g.trigger));groups.splice(0,groups.length,...first,...rest)}}
-      basis='On-Field: skill groups from '+en.config+'.json (GridFightRoleStar JsonOverrideConfig).'}else basis=en.config?en.config+'.json is not in the data folder.':'No config for its On-Field version (GridFightRoleStar JsonOverrideConfig).'}
+      basis='On-Field: skill groups from '+en.config+'.json ('+(!servant?'GridFightRoleStar JsonOverrideConfig':w.r.JsonOverrideConfig?'GridFightServantStar JsonOverrideConfig':'the normal game’s, from AvatarServantConfig: Currency Wars has none of its own for it')+').'}else basis=en.config?en.config+'.json is not in the data folder.':'No config for its On-Field version (GridFightRoleStar JsonOverrideConfig).'}
   }
   /* Currency Wars Plot Armor: the battle abilities core/cw.js links to it (inferred; no table names them) */
   else if(en.cw&&en.cw.plot){for(const a of en.cw.abilities||[])add('Battle ability',[a.name,...a.more]);basis=plotAbilityBasis(en)}
@@ -121,8 +122,22 @@ function skillRows(en){
   if(en.group==='Skill pools'){const ids=new Set((en.pool.SkillList||[]).map(x=>x.SkillID));return rows('commonSkill').filter(r=>ids.has(r.SkillID))}
   if(en.group==='Monsters')return uniqueBy((en.row.SkillList||[]).flatMap(id=>rows('monsterSkill').filter(r=>r.SkillID===id)),r=>r.SkillID).map(r=>withOverride(en,r));
   /* a Currency Wars character's version at a star (core/cw.js roleView): every level of its skills */
-  if(en.cwv){const w=en.cwv;return w.v==='Back'?rows('beSkill').filter(r=>w.ids.includes(r.SkillID)):[...frontSkillRows(w.ids),...rows('avatarSkill').filter(r=>w.own.includes(r.SkillID))]}
+  if(en.cwv){
+    const w=en.cwv,servant=isServantEntry(en),among=(kind,ids)=>rows(kind).filter(r=>ids.includes(r.SkillID)),normal=servant?'servantSkill':'avatarSkill';
+    return w.v==='Back'?among('beSkill',w.ids):[...(!w.ids.length?[]:named(w.r,normal,servant?among('cwServantSkill',w.ids):frontSkillRows(w.ids))),...among(normal,w.own)];
+  }
   return [];
+}
+/* Currency Wars' rows for a skill of the normal game they replace (SkillOverrideSrc -> SkillOverrideDest of r) often have no name:
+   then they get the replaced skill's (borrowed: its ID). The same row always gives the same copy */
+const namedRows=new WeakMap();
+function named(r,normal,list){
+  const from=new Map((r.SkillOverrideDest||[]).map((d,i)=>[d,(r.SkillOverrideSrc||[])[i]])),first=new Map();
+  const nameOf=id=>{if(!first.has(id))first.set(id,(rows(normal).find(x=>x.SkillID===id)||{}).SkillName);return first.get(id)};
+  return list.map(x=>{
+    const src=!x.SkillName&&from.get(x.SkillID),name=src&&nameOf(src);if(!name)return x;
+    if(!namedRows.has(x))namedRows.set(x,{...x,SkillName:name,borrowed:src});return namedRows.get(x);
+  });
 }
 /* Elation Skills: the Participant ID orders them in the Aha Instant, lowest first (ElationSkill.PriorityValue; the export
    leaves out 0). In game it is shown above the description, and its term (ExtraEffectConfig 10000030) is added to the
@@ -160,13 +175,15 @@ function summonersOf(en){
 }
 /* a character's servants, or a servant's summoners */
 function linkedEntities(en){
+  if(en.cwv)return linkedView(en);
   if(isServant(en))return summonersOf(en).map(x=>({relation:'Summoner',en:x}));
   if(en.group!=='Characters')return [];
   const found=S.ents.filter(x=>isServant(x)&&summonersOf(x).some(c=>c.id===en.id));
   /* a Battle Event version of a servant is only listed when there is no servant entry for it */
   return found.filter(x=>x.group==='Servants'||!found.some(y=>y.group==='Servants'&&y.id===x.id)).map(x=>({relation:'Servant',en:x}));
 }
-const entityLink=e=>[h('button',{class:'link',title:'ID '+e.id,onclick:()=>openEntity(e)},e.label),e.sub?h('span',{class:'mute small'},' '+e.sub):null];
+/* (a Currency Wars servant's subtitle is its character, on whose page it is linked) */
+const entityLink=e=>[h('button',{class:'link',title:'ID '+(e.cw&&e.cw.sid||e.id),onclick:()=>openEntity(e)},e.label),e.sub&&!e.cwv?h('span',{class:'mute small'},' '+e.sub):null];
 function ranksOf(en){const c=isServant(en)?summonerOf(en):en;if(!c||c.group!=='Characters')return [];const ids=new Set(c.row.RankIDList||[]);return uniqueBy(rows('avatarRank').filter(r=>ids.has(r.RankID)),r=>r.RankID).sort((a,b)=>a.Rank-b.Rank)}
 function exRanksOf(en){const c=isServant(en)?summonerOf(en):en;return c&&c.group==='Characters'?uniqueBy(rows('avatarExRank').filter(r=>r.AvatarID===c.id),r=>r.RankID):[]}
 /* one row (the highest level) per trace; Novaflare rows are marked with EnhancedID */
@@ -228,7 +245,7 @@ function defaultLevel(row,en){
   const a=row.AttackType;
   if(a==='Normal'||a==='Servant')return 6;
   if(a==='BPSkill'||a==='Ultra'||a==='ElationDamage'||a==='Assist')return 10;
-  if(/^SkillP/.test(row.SkillTriggerKey||'')){if(en.group==='Servants')return 6;if(en.group==='Characters'&&row.MaxLevel>=10)return 10}
+  if(/^SkillP/.test(row.SkillTriggerKey||'')){if(en.group==='Servants'||isServantEntry(en))return 6;if(en.group==='Characters'&&row.MaxLevel>=10)return 10}
   return 1;
 }
 /* AvatarSeriesSkill: innate traces whose level depends on another character's Eidolon (Aeon ★ Aha), not on the skill level */
@@ -300,8 +317,8 @@ function ownInputs(en,def){
   /* Currency Wars equipment abilities read their values as #ADF_1, #ADF_2, …: the equipment's ParamList[0], [1], …
      (every #ADF_n these abilities read is within the row's ParamList, and descriptions' #n are the same positions;
      values confirmed in game by the user on Anti-Grav Boots, 12% / 24%) */
-  if(en.cw&&en.cw.kind)return out;
-  if(en.cw&&!en.cw.char){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1),where:'GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
+  if(en.cw&&en.cw.kind&&!hasVersions(en))return out;
+  if(en.cw&&!hasVersions(en)){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1),where:'GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
   /* an Advanced ability always takes Novaflare values, whichever version is on screen */
   if(def&&isNovaName(ownerName(def)))en=novaView(en);
   const skill=def?skillOf(en,def):null,who=skill?skill.en:en;

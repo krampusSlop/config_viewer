@@ -3,7 +3,7 @@ import {S} from './state.js';
 import {rows, text, keyText} from './text.js';
 import {abilityGroups, hasNova, novaView} from './queries.js';
 import {h, list} from '../ui/dom.js';
-import {cwEntities, plotEntities, roleEntities, roleView} from './cw.js';
+import {cwEntities, plotEntities, roleEntities, servantEntities, hasVersions, cwView} from './cw.js';
 import {moreEntities} from './cwmore.js';
 
 function exRank(r){
@@ -80,16 +80,17 @@ function buildEntities(){
   e.push(...monsterEntities());
   /* Currency Wars equipment, Plot Armor and characters: their own section, not in the Viewer's lists (core/cw.js) */
   e.push(...cwEntities(),...plotEntities(),...roleEntities(e));
+  /* the characters' servants, after the characters, whose versions and names they take */
+  e.push(...servantEntities(e));
   /* Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents, Affixes, Items, Store Items
      (core/cwmore.js) */
   e.push(...moreEntities(e));
   for(const x of e){
     x.key=x.group+':'+x.id;
-    /* a Currency Wars character: its first version at its first star (its config and ability files) */
-    const v=x.cw&&x.cw.char?roleView(x,x.cw.versions[0],x.cw.stars[0]||1):x;
-    const g=abilityGroups(v,true);x.score=g.count;
+    /* a Currency Wars character or servant: its versions at their first star (their configs and ability files) */
+    const views=hasVersions(x)?x.cw.versions.map(v=>cwView(x,v,x.cw.stars[0]||1)):[x],gs=views.map(v=>abilityGroups(v,true));x.score=gs[0].count;
     /* internal and file names, so that a search by file name finds the entry */
-    const files=[v.config,x.prefix,x.file&&stem(x.file),...[...g.files].map(stem)];
+    const files=[x.prefix,x.file&&stem(x.file),...views.flatMap((v,i)=>[v.config,...[...gs[i].files].map(stem)])];
     if(hasNova(x)){const v=novaView(x);files.push(v.config,...[...abilityGroups(v,true).files].map(stem))}
     x.files=[...new Set(files.filter(Boolean))].join(' ');
   }

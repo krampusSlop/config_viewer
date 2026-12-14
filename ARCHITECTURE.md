@@ -10,8 +10,8 @@
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser.
 - `web/js/ui/`: the pages. `app` draws, `router` handles addresses and history, `prefetch` holds speed hints,
   `images` resolves game image paths, `crumbs` draws the path above a page's title, the rest is the prototype's view code
-  split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwmore` (the other categories, Expected
-  Profit), `cwtables` (Store Items, the characters' special tables).
+  split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwservants` (the characters' servants),
+  `cwmore` (the other categories, Expected Profit), `cwtables` (Store Items, the characters' special tables).
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
 ## Loading: Pending
@@ -67,7 +67,8 @@ parameters. Sliders, scroll and the full stage title are in `history.state`: the
 `#/cw` is the Currency Wars section's landing page (`S.cwView` "home"), `#/cw/characters`, `#/cw/equipment` and
 `#/cw/plot-armor` those of characters, equipment and Plot Armor, `#/cw/character/ID?version=off-field` a character page (the
 Off-Field version of one with both; `tab=offfield` its Off-Field Eidolon/Light Cone tab, `tab=table` the special table some
-have, as do some Bonds and a Voyage Companion),
+have, as do some Bonds and a Voyage Companion), `#/cw/servants` and `#/cw/servant/ID?tab=abilities|text&version=off-field&star=2`
+the characters' servants (ID: the character's),
 `#/cw/equipment/ID?tab=abilities|recipes&season=1` an equipment page, `#/cw/plot-armor/ID?tab=abilities` a Plot Armor page,
 `#/cw/bonds`, `#/cw/investment-strategies`, `#/cw/investment-environments`, `#/cw/voyage-companions`, `#/cw/opponents`,
 `#/cw/affixes` the other indexes' landing pages and `#/cw/bond/ID?tab=abilities` (`version=ID` one of a Bond's versions),
@@ -118,6 +119,7 @@ folder changes nothing, with these exceptions:
   `GridFightRolePropertyConfig`, and for Plot Armor `GridFightSpotLight`, `GridFightSpotLightTag`, `GridFightSpotLightRemark`,
   `GridFightRoleRecomSpotLight`, `GridFightRoleBasicInfo`, `GridFightTraitBasicInfo`, `GridFightSpotLightMazebuff`,
   for characters `GridFightRoleStar`, `GridFightRoleSkillDisplay`, `GridFightRoleRecommendEquip`,
+  `GridFightServantStar`, `GridFightServantSkill` (it would join the Viewer's servant skills), `GridFightBackServant`,
   `GridFightEquipRecommendRole`, `GridFightFrontSkill`, `GridFightRoleTagInfo`, `GridFightBackRoleRank` (it shares its shape
   and, for 42 characters, its IDs with `AvatarRankConfig`), `GridFightBackRoleExRank`, `GridFightBackEquipment`,
   `GridFightRankSkillModify`, `GridFightRankAttachment`, `GridFightFrontSpecialSP`, also `StatusConfig`, `ActivityAvatarConfig` and `SpecialAvatar`, which are kept apart from the Viewer's statuses and characters they
@@ -301,7 +303,7 @@ with `cw: {char, tab: 'costN', cost, seasons, versions, avatar, family, main}`. 
 home cards and search page; links to them (`openEntity`) open the section.
 - **Sidebar:** "Advanced search" (the search page), a season picker (seasons from `GridFightSeasonItem`; the latest by
   default, `S.cwSeason`), then "Characters" (their landing page) with the index's categories, 1- to 5- and 7-Cost
-  Character (user, 2026-12-11), then "Equipment" (the section's landing page) and the Equipment Index's tabs as the game names them (user, 2026-12-06): Basic,
+  Character (user, 2026-12-11), their "Servants" (2026-12-14), then "Equipment" (the section's landing page) and the Equipment Index's tabs as the game names them (user, 2026-12-06): Basic,
   Advanced and Privileged Equipment, Faction Emblem, Consumables, Other Equipment, plus "Unindexed Equipment" for the
   season's entries the index leaves out. Tab by `EquipCategory` (`TAB_OF`): Other Equipment holds Diamond, ?, ???,
   Treasure Gem, Other, Meal, Express and Hacking Components and Fixed Equipment; unindexed are the consumables on
@@ -438,6 +440,27 @@ home cards and search page; links to them (`openEntity`) open the section.
   Currency Wars' own skills (a row with a name or text of its own; all Off-Field skills) come first on the Skill text
   tab and their groups first on the Abilities tab, then replacing skills that borrow the replaced skill's text, then the
   character's own (`cwOwnSkill` in `core/cw.js`; user, 2026-12-12).
+- **Servants** (user, 2026-12-14: "add servants to CW section"; called so as in the Viewer: memosprites). Kind `servant` of
+  `KIND` in `core/cwmore.js` (sidebar entry right after the characters, landing page, search), but with pages like the
+  characters' (`ui/cwservants.js`): On-Field and Off-Field versions, stars, Overview, Abilities and Skill text. Model in
+  `core/cw.js`: `servantEntities`, one entry per character that has one (6 a season), `servantView` as `roleView`,
+  `linkedView` the other half of a view (the same version and star), which `linkedEntities` gives for views: so a character's
+  Abilities and Skill text tabs end with its servant's, as in the Viewer. `hasVersions` is true for characters and servants.
+  On-Field, the characters' abilities create the normal game's servant (`CreateServant`, ServantID 10000 + character ID);
+  `GridFightServantStar` has what Currency Wars changes, per star: config (`JsonOverrideConfig`, a complete one) and skills
+  (`SkillOverrideSrc` → `SkillOverrideDest`, 0 for a new one; `GridFightServantSkill`): Garmentmaker in both seasons, Season 1's
+  Little Ica and Mem. For the others its row names neither, or there is no row (Evey, Demiurge): the same as in the normal
+  game, at every star. Two configs no table names, `Avatar_GridFight_EvernightServant_00_Config` and its Season 2 version,
+  replace nothing (`ReplacedSkillList` is empty). Off-Field, five have a Battle Event of their own (`GridFightBackServant`
+  `ServantBEID`, `BESkillIDList`). The character's `BESkillIDList` holds those skills too; `roleView` leaves them to the
+  servant, as their trigger keys can be the character's (`SkillP01` is both Hyacine's and Little Ica's talent).
+  Max HP and SPD: `HPInherit` / `SpeedInherit` of the character's, plus `HPBase` / `SpeedBase`; `#5` is parameter 5 of the
+  character's skill `HPSkill` / `SpeedSkill` (the skills' texts say the same). Default levels: the character's preset,
+  memosprite skills and talents 5. An entry's ID is its character's; the ServantID (`cw.sid`, shown as its ID: `shownId`) is not
+  unique: Evey's and Demiurge's are the normal game's in both seasons, and Season 2's (1000000 + character ID) are skill IDs
+  too. Left out: five IDs of `GridFightServantStar` that are no character's (9156, 9162, 9174, 9177, 9187).
+- A Currency Wars row for a skill it replaces often has only parameters. `skillRows` gives it the replaced skill's name
+  (`borrowed`), for the Abilities tab; the Skill text tab also takes its text and says so.
 - **Technique buffs** on a character's Overview and on the Viewer's character pages (Skill text), by one rule (user,
   2026-12-12; `mazeBuffs` in `core/queries.js`): AvatarMazeBuff rows that are the character's default ones
   (AvatarDefaultMazeBuff), take their values from its skills (`BuffDescParamByAvatarSkillID`), or have a name and are

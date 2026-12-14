@@ -5,12 +5,12 @@ import {S} from '../core/state.js';
 import {rows, text, richText} from '../core/text.js';
 import {val, stem} from '../core/decode.js';
 import {isLoaded, need, load, Pending, mapAll} from '../core/remote.js';
-import {ALL_SEASONS, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
-import {skillRows, levelsOf, rowAtLevel, pickRow} from '../core/queries.js';
+import {ALL_SEASONS, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
+import {skillRows, levelsOf, rowAtLevel, pickRow, linkedEntities, entityLink} from '../core/queries.js';
 import {h, $, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData} from './format.js';
-import {gameText, termsOf, openEntity, withTerms, paramLine, skillHeading} from './text.js';
+import {gameText, termsOf, openEntity, withTerms, paramLine, skillHeading, linkedBlock} from './text.js';
 import {abilitiesTab, levelPicker} from './ability.js';
 import {withIcon} from './images.js';
 import {render, rememberBox} from './app.js';
@@ -20,14 +20,19 @@ import {kindEnts, kindById} from '../core/cw.js';
 import {mazeBuffs, mazeBuffParams, mazeBuffOn} from '../core/queries.js';
 import {tableName, roleTablePage} from './cwtables.js';
 import {kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, profitPage, QUALITY_NAME, planeName} from './cwmore.js';
+import {servantPage} from './cwservants.js';
 
 const CW_TAB_KEYS=['overview','abilities','recipes','text','offfield','table'];
 /* landing pages: the section's (equipment), Plot Armor's, the characters', each kind's of core/cwmore.js, Expected Profit */
 const VIEWS=['home','equipment','plot','chars',...KINDS,'profit'];
+/* the kinds of core/cwmore.js but the servants, which the section lists right after the characters */
+const OTHER_KINDS=KINDS.filter(k=>k!=='servant');
 const isCwMode=()=>S.mode==='cw'||S.mode==='cwsearch';
 /* Advanced and Privileged Equipment in recipe order (the last four digits name the two Basic Equipment), the rest by ID */
 const cwOrder=(a,b)=>{const k=e=>e.cw.tab==='advanced'||e.cw.tab==='privileged'?e.id%10000:0;return k(a)-k(b)||a.id-b.id};
 const byId=(a,b)=>a.id-b.id;
+/* the ID an entry goes by: a servant's ServantID, whose address has its character's ID (core/cw.js servantEntities) */
+const shownId=e=>e.cw.sid??e.id;
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const capital=s=>s.charAt(0).toUpperCase()+s.slice(1);
 /* with all seasons together, which one an entry is of, where it is not in all of them: many have the same name in both */
@@ -45,6 +50,11 @@ function openCw(e,keep,view){
   render();
   if(!keep)afterRender(()=>{$('main').scrollTop=0});
 }
+/* opens a character or servant in a version and star, which its page then shows; as a view (core/cw.js cwView), in its own */
+function openVersion(e,v,star){
+  if(v&&e.cw.versions.includes(v))S.cwVersion[e.key]=v;if(star&&e.cw.stars.includes(star))S.cwStar[e.key]=star;openCw(e);
+}
+const openCwView=view=>openVersion(isServantEntry(view)?servantOf(view):roleById(view.id),view.cwv.v,view.cwv.star);
 /* opens an entry of the section on its Abilities tab, at a definition */
 function openAbility(e,name,version){
   if(version&&e.cw.char&&e.cw.versions.includes(version))S.cwVersion[e.key]=version;
@@ -71,7 +81,7 @@ function chooseSeason(n){
    belongs to one category and narrows only that one's list. Investment Strategies also by Plane of Appearance (splane;
    user, 2026-12-12) ----- */
 const NO_FILTER={show:'all',index:[],etags:[],ematch:'any',tags:[],match:'any',diff:[],groups:[],splane:[]};
-const SHOW=[['all','All'],['chars','Characters'],['equipment','Equipment'],['plot','Plot Armor'],...KINDS.map(k=>[k,KIND[k].title])];
+const SHOW=[['all','All'],['chars','Characters'],['servant',KIND.servant.title],['equipment','Equipment'],['plot','Plot Armor'],...OTHER_KINDS.map(k=>[k,KIND[k].title])];
 const equipFiltering=f=>f.index.length>0||f.etags.length>0,plotFiltering=f=>f.tags.length>0||f.diff.length>0;
 /* the groups of each category, and what its groups are */
 const GROUP_TABS={chars:COST_TABS,...Object.fromEntries(KINDS.map(k=>[k,KIND[k].tabs]))},GROUP_KEYS=Object.values(GROUP_TABS).flat().map(([t])=>t);
@@ -129,7 +139,7 @@ function renderCwList(){
       const sec=h('details',{class:'grp cwgrp',id:'cwgrp-'+tab,open:was},h('summary',{class:'cap'},name+' ('+items.length+')'));
       /* only a change counts: a section made open also fires "toggle" */
       sec.addEventListener('toggle',()=>{if(!q&&sec.open!==was){was=sec.open;S.cwOpen[tab]=sec.open}});
-      for(const e of items)sec.append(h('button',{class:'item'+(S.mode==='cw'&&e===S.sel?' on':''),title:'ID '+e.id,onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label,e.sub?h('span',{class:'mute small'},' '+e.sub):null,seasonTag(e)));
+      for(const e of items)sec.append(h('button',{class:'item'+(S.mode==='cw'&&e===S.sel?' on':''),title:'ID '+shownId(e),onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label,e.sub?h('span',{class:'mute small'},' '+e.sub):null,seasonTag(e)));
       box.append(sec);
     }
   };
@@ -138,7 +148,7 @@ function renderCwList(){
   if(seasons.length>1)box.append(h('div',{class:'row versions cwseason',role:'group','aria-label':'Season'},h('span',{class:'small mute'},'Season'),
     [...seasons.map(n=>[n,String(n),'Season '+n+' (GridFightSeasonItem)']),[ALL_SEASONS,'All','All seasons together; S1 and S2 mark the entries of only one']].map(([n,label,title])=>{const on=n===season;
       return h('button',{class:on?'on':'','aria-pressed':String(on),title,onclick:()=>{if(!on)chooseSeason(n)}},label)})));
-  const matches=e=>!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra?extra[e.no]:e.search||'')).toLowerCase().includes(q);
+  const matches=e=>!q||(e.label+' '+(e.sub||'')+' '+shownId(e)+' '+e.id+' '+(extra?extra[e.no]:e.search||'')).toLowerCase().includes(q);
   /* characters: the index's categories, N-Cost Character; a character with versions of several costs (Aeon ★ Aha) once,
      as its main version (core/cw.js roleEntities); searching finds every version */
   const chars=roleEnts().filter(e=>inSeason(e,season)),charsShown=chars.filter(e=>q?matches(e):e.cw.main);
@@ -146,6 +156,16 @@ function renderCwList(){
     box.append(h('button',{class:'item cwtop'+(S.mode==='cw'&&!S.sel&&S.cwView==='chars'?' on':''),title:'All characters of '+seasonName(season),onclick:()=>openCw(null,false,'chars')},'Characters',h('span',{class:'mute small'},' ('+charsShown.length+')')));
     groups(charsShown,COST_TABS,byId);
   }
+  /* Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents, Affixes (core/cwmore.js): each
+     a landing page and the index's tabs as groups, like Plot Armor (user, 2026-12-12). The servants after the characters */
+  let more=0;
+  const kindList=k=>{
+    const K=KIND[k],kinds=kindEnts(k).filter(e=>inSeason(e,season)),found=kinds.filter(matches);more+=found.length;
+    if(!kinds.length||q&&!found.length)return;
+    box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView===k?' on':''),title:'All '+K.many+' of '+seasonName(season),onclick:()=>openCw(null,false,k)},K.title,h('span',{class:'mute small'},' ('+found.length+')')));
+    groups(found,K.tabs,kindOrder);
+  };
+  kindList('servant');
   const equip=equipEnts().filter(e=>inSeason(e,season)),all=equip.filter(matches);
   if(equip.length){
     box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView==='equipment'?' on':''),title:'All equipment of '+seasonName(season),onclick:()=>openCw(null,false,'equipment')},'Equipment',h('span',{class:'mute small'},' ('+all.length+')')));
@@ -164,15 +184,7 @@ function renderCwList(){
       box.append(sec);
     }
   }
-  /* Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents, Affixes (core/cwmore.js): each
-     a landing page and the index's tabs as groups, like Plot Armor (user, 2026-12-12) */
-  let more=0;
-  for(const k of KINDS){
-    const K=KIND[k],kinds=kindEnts(k).filter(e=>inSeason(e,season)),found=kinds.filter(matches);more+=found.length;
-    if(!kinds.length||q&&!found.length)continue;
-    box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView===k?' on':''),title:'All '+K.many+' of '+seasonName(season),onclick:()=>openCw(null,false,k)},K.title,h('span',{class:'mute small'},' ('+found.length+')')));
-    groups(found,K.tabs,kindOrder);
-  }
+  OTHER_KINDS.forEach(kindList);
   if(!q)box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView==='profit'?' on':''),title:'The season’s quests (Expected Profit): conditions and rewards',onclick:()=>openCw(null,false,'profit')},'Expected Profit'));
   if(q&&!all.length&&!shown.length&&!charsShown.length&&!more)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'” in '+seasonName(season)+'.':'Searching…'));
   side.scrollTop=top;
@@ -194,9 +206,9 @@ function cwHome(){
   const season=cwSeason(),here=l=>l.filter(e=>inSeason(e,season)),all=here(equipEnts()),plots=here(plotEnts()).sort(byId),chars=here(roleEnts()).filter(e=>e.cw.main);
   /* every category links to its page: in a row at the top and as the title of its part (user, 2026-12-12: "the CW landing
      page only has a link for Characters out of the top-level categories") */
-  const kinds=KINDS.map(k=>[k,KIND[k].title,here(kindEnts(k)).sort(kindOrder)]).filter(x=>x[2].length);
+  const part=k=>[k,KIND[k].title,here(kindEnts(k)).sort(kindOrder)],kinds=OTHER_KINDS.map(part).filter(x=>x[2].length),servants=part('servant');
   const go=view=>()=>openCw(null,false,view),title=(view,name,n)=>h('h3',n?{class:'plothead'}:null,h('button',{class:'link',onclick:go(view)},name),n?h('span',{class:'mute small'},' '+n):null);
-  const categories=[['chars','Characters',chars],['equipment','Equipment',all],['plot','Plot Armor',plots],...kinds].filter(x=>x[2].length);
+  const categories=[['chars','Characters',chars],servants,['equipment','Equipment',all],['plot','Plot Armor',plots],...kinds].filter(x=>x[2].length);
   const sample=list=>h('div',null,list.slice(0,6).map(e=>h('button',{class:'item',onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label,seasonTag(e))));
   const sidebar=tab=>h('button',{class:'link small',onclick:()=>showGroup(tab)},'Show all in the sidebar');
   /* one card per group of a category (a cost, an index tab), or per category */
@@ -206,7 +218,7 @@ function cwHome(){
     h('nav',{class:'chips cwcats','aria-label':'Categories'},categories.map(([view,name,l])=>h('button',{title:'All '+name+' of '+seasonName(season),onclick:go(view)},name,h('span',{class:'mute'},' '+l.length))),
       h('button',{title:'The season’s quests',onclick:go('profit')},'Expected Profit')),
     h('p',{class:'mute'},capital(seasonName(season))+', chosen at the top of the sidebar. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:advancedSearch},'search page'),', which also has filters.'),
-    chars.length?[title('chars','Characters',chars.length),h('div',{class:'cards'},COST_TABS.map(t=>group(t,chars,byId)))]:null,
+    chars.length?[title('chars','Characters',chars.length),h('div',{class:'cards'},COST_TABS.map(t=>group(t,chars,byId)),servants[2].length?category(...servants,'servants'):null)]:null,
     all.length?[title('equipment','Equipment',all.length),h('div',{class:'cards'},CW_TABS.map(t=>group(t,all,cwOrder)))]:null,
     h('h3',{class:'plothead'},'More'),
     h('div',{class:'cards'},plots.length?category('plot','Plot Armor',plots,'plot'):null,
@@ -249,11 +261,9 @@ const versionsText=en=>en.cw.versions.length>1?'On-Field and Off-Field':VERSION_
 const versionRow=(kind,en,v)=>rows(kind).find(x=>x.RoleID===en.id&&x.FrontBackType===v);
 const bonds=en=>(en.row.TraitList||[]).map(id=>{const t=rows('cwTrait').find(x=>x.ID===id);return {id,name:(t&&plainText(t.TraitName))||'Bond '+id,type:t&&t.TraitType}});
 const bondList=en=>bonds(en).map((b,i)=>[i?', ':'',kindById('bond',b.id)?h('button',{class:'link',title:'Bond '+b.id+(b.type?' ('+b.type+')':''),onclick:()=>openCw(kindById('bond',b.id))},b.name):h('span',{title:'Bond '+b.id+(b.type?' ('+b.type+')':'')+' (GridFightTraitBasicInfo)'},b.name)]);
-/* opens a character, in one version where v names one it has */
-function openRole(e,v){if(v&&e.cw.versions.includes(v))S.cwVersion[e.key]=v;openCw(e)}
 function roleLink(id,v,label){
   const e=roleById(id);if(!e)return h('span',{title:'Not in GridFightRoleBasicInfo'},label||roleName(id));
-  return h('button',{class:'link',title:'Currency Wars character '+id+(v&&e.cw.versions.length>1?', '+VERSION_NAME[v]:''),onclick:()=>openRole(e,v)},label||e.label);
+  return h('button',{class:'link',title:'Currency Wars character '+id+(v&&e.cw.versions.length>1?', '+VERSION_NAME[v]:''),onclick:()=>openVersion(e,v)},label||e.label);
 }
 const plotChip=id=>{const e=plotById(id);return e?h('button',{class:'link',title:'Plot Armor '+id,onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label):h('span',{class:'missing',title:'Not in GridFightSpotLight'},String(id))};
 const chips=(ids,make)=>ids.map((id,i)=>[i?', ':'',make(id)]);
@@ -272,7 +282,8 @@ function roleTitle(en,v){
 /* the kinds of skill the game tags a version's title with (Clara, Master Modder: Skill and Talent on-field; Skill,
    Ultimate and Talent off-field): the types of the skills it shows (FrontShowSkillIDList, BackShowSkillIDList) */
 function shownTypes(view){
-  const by=new Map();for(const r of skillRows(view))if(!by.has(r.SkillID))by.set(r.SkillID,r);
+  /* an Off-Field character's list holds its servant's skills too (Hyacine: Memosprite Skill, Memosprite Talent) */
+  const by=new Map();for(const r of [...skillRows(view),...(view.cwv.v==='Back'?linkedEntities(view):[]).flatMap(x=>skillRows(x.en))])if(!by.has(r.SkillID))by.set(r.SkillID,r);
   return [...new Set(view.cwv.shown.map(id=>{const r=by.get(id);return r&&plainText(r.SkillTypeDesc)}).filter(Boolean))];
 }
 /* the characters' landing page: the index's categories, each with its characters */
@@ -290,8 +301,9 @@ function charsHome(){
 }
 /* the star shown on the Abilities and Skill text tabs (S.cwStar; star= in the address): the first unless another is chosen */
 const roleStar=en=>{const s=S.cwStar[en.key];return en.cw.stars.includes(s)?s:en.cw.stars[0]||1};
-/* the versions of one character by cost (Aeon ★ Aha 4, 5, 7) and its On-Field and Off-Field versions; keeps the place */
-function roleSwitches(en,v,tab){
+/* the versions of one character by cost (Aeon ★ Aha 4, 5, 7) and its On-Field and Off-Field versions; keeps the place. Also a
+   servant's versions; perStar: whether the version on screen differs by star */
+function roleSwitches(en,v,tab,perStar=true){
   const fam=(en.cw.family||[]).map(roleById).filter(Boolean).sort((a,b)=>a.cw.cost-b.cw.cost||a.id-b.id),same=c=>fam.filter(x=>x.cw.cost===c).length>1;
   const costs=fam.length>1?h('div',{class:'versions',role:'group','aria-label':'Version by cost'},fam.map(x=>{const on=x===en;
     return h('button',{class:on?'on':'','aria-pressed':String(on),title:x.label+' (ID '+x.id+')'+(x.cw.main?', the version the index lists':''),onclick:()=>{if(on)return;if(x.cw.versions.includes(v))S.cwVersion[x.key]=v;openCw(x,true)}},x.cw.cost+'-Cost'+(same(x.cw.cost)?' ('+x.id+')':''))})):null;
@@ -299,8 +311,8 @@ function roleSwitches(en,v,tab){
   const sides=!['offfield','table'].includes(tab)&&en.cw.versions.length>1?h('div',{class:'versions',role:'group','aria-label':'On-Field or Off-Field'},en.cw.versions.map(x=>{const on=x===v;
     return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(!on){S.cwVersion[en.key]=x;render()}}},VERSION_NAME[x])})):null;
   /* stars: the skills (and their values) differ by star */
-  const star=roleStar(en),stars=['abilities','text'].includes(tab)&&en.cw.stars.length>1?h('div',{class:'versions',role:'group','aria-label':'Star'},en.cw.stars.map(n=>{const on=n===star;
-    return h('button',{class:on?'on':'','aria-pressed':String(on),title:n+'-star (GridFightRoleStar)',onclick:()=>{if(!on){S.cwStar[en.key]=n;render()}}},n+'★')})):null;
+  const star=roleStar(en),stars=perStar&&['abilities','text'].includes(tab)&&en.cw.stars.length>1?h('div',{class:'versions',role:'group','aria-label':'Star'},en.cw.stars.map(n=>{const on=n===star;
+    return h('button',{class:on?'on':'','aria-pressed':String(on),title:n+'-star'+(isServantEntry(en)?'':' (GridFightRoleStar)'),onclick:()=>{if(!on){S.cwStar[en.key]=n;render()}}},n+'★')})):null;
   return costs||sides||stars?h('div',{class:'row cwpair cwswitch'},costs,sides,stars):null;
 }
 function rolePage(en){
@@ -319,35 +331,46 @@ function roleAbilities(view){
 }
 /* a skill's text with the section's markers (<gridfightinfo>, …) and the terms it lists */
 function cwTextBody(hash,params,ids,row){const t=richText(hash);return t!==undefined?withTerms(t,ids,terms=>gameText(cwText(t,params),params,terms),row):h('div',{class:'mono mute'},'hash '+val(hash)+(S.textmap?' (not in TextMap)':''))}
-/* the version's skills at the chosen star, in GridFightRoleStar's order, at the chosen level or the default (its trial
-   character's preset): On-Field GridFightFrontSkill, Off-Field GridFightBackBESkillConfig */
+/* the version's skills at the chosen star, then its servant's, as on the Viewer's character pages */
 function roleSkillText(view){
-  const w=view.cwv,list=skillRows(view),by=new Map();for(const r of list){if(!by.has(r.SkillID))by.set(r.SkillID,[]);by.get(r.SkillID).push(r)}
-  const replaced=new Map();(w.r.SkillOverrideDest||[]).forEach((d,i)=>{const s=(w.r.SkillOverrideSrc||[])[i];if(d&&s)replaced.set(d,s)});
-  const missing=w.ids.filter(id=>!by.has(id)),table=w.v==='Back'?'GridFightBackBESkillConfig':'GridFightFrontSkill';
+  const w=view.cwv,servant=(linkedEntities(view)[0]||{}).en,levels=levelsOf([...skillRows(view),...(servant?skillRows(servant):[])]),table=skillTable(view);
   const out=h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star: skills '+(w.v==='Back'?'BESkillIDList and BackShowSkillIDList':'SkillOverrideDest and FrontShowSkillIDList')+' (GridFightRoleStar), from '+table+(w.v==='Back'?'':', then the character’s own skills it does not replace (AvatarSkillConfig)')+'.'+
-    (w.v==='Back'?'':' Currency Wars’ own skills (with a name or text of their own) come first, then the replacing skills that take the replaced skill’s text, then the character’s own.')),
-    w.v==='Back'?h('p',{class:'small mute'},roleLevelNote(view)):h('div',{class:'row'},levelPicker(view,levelsOf(list))));
-  /* a skill replacing one of the character's own (SkillOverrideSrc -> Dest) often has only parameters: its name, type
-     and description are then the replaced skill's (AvatarSkillConfig, at the same level), filled with these parameters */
-  const own=(id,row)=>{const src=replaced.get(id);if(!src||row.SkillName&&row.SkillDesc)return null;const l=rows('avatarSkill').filter(r=>r.SkillID===src);return l.length?pickRow(l,row.Level||1):null};
-  /* Currency Wars' own skills first (user, 2026-12-12), each group in GridFightRoleStar's order */
+    (w.v==='Back'?'':' Currency Wars’ own skills (with a name or text of their own) come first, then the replacing skills that take the replaced skill’s text, then the character’s own.')+(servant?' The servant’s skills are at the end.':'')),
+    w.v==='Back'?h('p',{class:'small mute'},roleLevelNote(view)):h('div',{class:'row'},levelPicker(view,levels)),...cwSkillArticles(view),
+    servant?[h('div',{class:'linked'},'Servant skills: ',entityLink(servant)),...cwSkillArticles(servant)]:null);
+  if(w.v!=='Back')out.append(h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),roleLevelNote(view)));
+  return out;
+}
+/* the table a character's or servant's Currency Wars skills are in */
+const skillTable=view=>view.cwv.v==='Back'?'GridFightBackBESkillConfig':isServantEntry(view)?'GridFightServantSkill':'GridFightFrontSkill';
+/* the skills of a character's or servant's version at a star, in the order of its row, at the chosen level or the default (the
+   trial character's preset) */
+function cwSkillArticles(view){
+  const w=view.cwv,servant=isServantEntry(view),table=skillTable(view),out=[],by=new Map();for(const r of skillRows(view)){if(!by.has(r.SkillID))by.set(r.SkillID,[]);by.get(r.SkillID).push(r)}
+  /* the normal game's skills, which it keeps or replaces */
+  const [ownKind,ownTable,ownList,star]=servant?['servantSkill','AvatarServantSkillConfig','AvatarServantConfig SkillIDList','GridFightServantStar']:['avatarSkill','AvatarSkillConfig','AvatarConfig SkillList','GridFightRoleStar'],whose=servant?'servant':'character';
+  const replaced=new Map();(w.r.SkillOverrideDest||[]).forEach((d,i)=>{const s=(w.r.SkillOverrideSrc||[])[i];if(d&&s)replaced.set(d,s)});
+  const missing=w.ids.filter(id=>!by.has(id));
+  /* a skill replacing one of the normal game's (SkillOverrideSrc -> Dest) often has only parameters: its name, type and
+     description are then the replaced skill's (at the same level), filled with these parameters */
+  const own=(id,row)=>{const src=replaced.get(id);if(!src||row.SkillName&&!row.borrowed&&row.SkillDesc)return null;const l=rows(ownKind).filter(r=>r.SkillID===src);return l.length?pickRow(l,row.Level||1):null};
+  /* Currency Wars' own skills first (user, 2026-12-12), each group in its row's order */
   const place=id=>cwOwnSkill(view,rowAtLevel(by.get(id),view))?0:(w.own||[]).includes(id)?2:1;
   for(const id of [...w.ids,...(w.own||[])].filter(x=>by.has(x)).map((id,i)=>[id,place(id),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0])){
     const r0=rowAtLevel(by.get(id),view),base=own(id,r0),row=base?Object.assign({},r0,{SkillName:r0.SkillName||base.SkillName,SkillDesc:r0.SkillDesc||base.SkillDesc,SimpleSkillDesc:r0.SimpleSkillDesc||base.SimpleSkillDesc,
       SkillTypeDesc:r0.SkillTypeDesc||base.SkillTypeDesc,SkillTag:r0.SkillTag||base.SkillTag,SkillIcon:r0.SkillIcon||base.SkillIcon,ExtraEffectIDList:(r0.ExtraEffectIDList||[]).length?r0.ExtraEffectIDList:base.ExtraEffectIDList}):r0;
     const name=plainText(row.SkillName)||'Skill '+id;
-    out.append(h('article',{class:'skill'},h('h3',null,...withIcon(row.SkillIcon,'icon',skillHeading(view,row,name))),
+    out.push(h('article',{class:'skill'},h('h3',null,...withIcon(row.SkillIcon,'icon',skillHeading(view,row,name))),
       h('div',{class:'small mute'},[h('span',{class:'sid'},'ID '+id),row.SkillTriggerKey,plainText(row.SkillTypeDesc),plainText(row.SkillTag),row.MaxLevel>1?'Lv. '+(row.Level||1)+' of '+row.MaxLevel:null,
-        w.shown.includes(id)?'shown in game':null,replaced.has(id)?'replaces the character’s skill '+replaced.get(id):null,(w.own||[]).includes(id)?h('span',{title:'Not replaced by GridFightRoleStar: the character’s own skill (AvatarConfig SkillList, AvatarSkillConfig)'},'its own skill'):null,
-        base?h('span',{title:'This row has parameters only: name and text are those of the skill it replaces (AvatarSkillConfig '+base.SkillID+', level '+(base.Level||1)+'), with this row’s parameters'},'text from skill '+base.SkillID):null].filter(Boolean).map((x,i)=>[i?' · ':'',x])),
+        w.shown.includes(id)?'shown in game':null,replaced.has(id)?'replaces the '+whose+'’s skill '+replaced.get(id):null,(w.own||[]).includes(id)?h('span',{title:'Not replaced by '+star+': the '+whose+'’s own skill ('+ownList+', '+ownTable+')'},'its own skill'):null,
+        base?h('span',{title:'This row has parameters only: name and text are those of the skill it replaces ('+ownTable+' '+base.SkillID+', level '+(base.Level||1)+'), with this row’s parameters'},'text from skill '+base.SkillID):null].filter(Boolean).map((x,i)=>[i?' · ':'',x])),
       row.SkillDesc?h('div',null,h('div',{class:'cap'},'Description'),cwTextBody(row.SkillDesc,row.ParamList||[],row.ExtraEffectIDList||[],row)):null,
       row.SimpleSkillDesc&&String(row.SimpleSkillDesc.Hash)!==String((row.SkillDesc||{}).Hash)?h('details',{class:'small'},h('summary',{class:'cap'},'Short description'),cwTextBody(row.SimpleSkillDesc,row.SimpleParamList||row.ParamList||[],row.SimpleExtraEffectIDList||[],row)):null,
-      (row.ParamList||[]).length?paramLine(row.ParamList):null));
+      /* Demiurge's Odes: whom each is for */
+      servant?linkedBlock(id):null,(row.ParamList||[]).length?paramLine(row.ParamList):null));
   }
-  if(!by.size)out.append(h('div',{class:'note'},'No skill rows for this version in '+table+'.'));
-  if(missing.length)out.append(h('p',{class:'small mute'},'Skill IDs without a row in '+table+': '+missing.join(', ')));
-  if(w.v!=='Back')out.append(h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),roleLevelNote(view)));
+  if(!by.size)out.push(h('div',{class:'note'},'No skill rows for this version in '+table+'.'));
+  if(missing.length)out.push(h('p',{class:'small mute'},'Skill IDs without a row in '+table+': '+missing.join(', ')));
   return out;
 }
 function roleOverview(en,v,season){
@@ -363,6 +386,8 @@ function roleOverview(en,v,season){
   f('ID',String(en.id));
   const c=S.ents.find(x=>x.group==='Characters'&&x.id===en.cw.avatar);
   f('Character',c?h('span',null,h('button',{class:'link',title:'Its page in the Viewer',onclick:()=>openEntity(c)},c.label),from('character '+en.cw.avatar)):h('span',null,en.label,from('character '+en.cw.avatar+', from ActivityAvatarConfig')));
+  const servant=servantOf(en);
+  f('Servant',servant&&servant.cw.versions.includes(v)?h('button',{class:'link',title:'Its page in this section',onclick:()=>openVersion(servant,v,roleStar(en))},imgEl(servant.icon,'','thumb'),servant.label):undefined);
   f('Cost',h('span',null,String(en.cw.cost),from(en.cw.cost!==r.Rarity?'GridFight_SevenPriceRoleIdList; Rarity '+r.Rarity:'Rarity')));
   const main=mainOf(en);
   f('Index',main===en?h('span',null,(COST_TABS.find(([t])=>t===en.cw.tab)||[])[1]):h('span',null,'listed as its ',roleLink(main.id,null,main.cw.cost+'-Cost version'),' under '+(COST_TABS.find(([t])=>t===main.cw.tab)||[])[1]));
@@ -762,6 +787,7 @@ function cwPage(){
   const en=S.sel&&S.sel.cw?S.sel:null;if(!en)return cwHome();
   if(en.cw.plot)return plotPage(en);
   if(en.cw.char)return rolePage(en);
+  if(isServantEntry(en))return servantPage(en);
   if(en.cw.kind)return kindPage(en);
   const season=seasonOf(en),it=itemRow(en),head=h('div',{class:'head'});
   const pic=it&&(it.IconPath||it.SmallIconPath);if(pic){const i=imgEl(pic,en.label,'portrait');if(i)head.append(i)}
@@ -838,11 +864,11 @@ function cwSearchPage(){
   const scope=e=>inSeason(e,season),equipAll=equipEnts().filter(scope),plotsAll=plotEnts().filter(scope),charsAll=roleEnts().filter(scope);
   const kindsAll=Object.fromEntries(KINDS.map(k=>[k,kindEnts(k).filter(scope)]));
   const head=h('h2',null,'Search Currency Wars',q?[': ',h('span',{class:'mono'},q)]:null),box=filterBox(f,equipAll,plotsAll,charsAll,kindsAll);
-  if(!q&&!filtering(f))return h('div',{class:'searchpage'},head,box,h('p',{class:'mute'},'Type in the search box and press Enter, or choose a filter. Names, IDs, types, tags, Bonds, titles, internal names and descriptions are searched, and Plot Armor’s related characters, Bonds’ members, what Investment Environments show and Opponents’ enemies, in '+where+'.'));
+  if(!q&&!filtering(f))return h('div',{class:'searchpage'},head,box,h('p',{class:'mute'},'Type in the search box and press Enter, or choose a filter. Names, IDs, types, tags, Bonds, titles, internal names and descriptions are searched, and servants’ characters, Plot Armor’s related characters, Bonds’ members, what Investment Environments show and Opponents’ enemies, in '+where+'.'));
   if(q&&!isLoaded('search'))throw new Pending(['search']);
   const extra=q?need('search'):[],has=t=>!!t&&String(t).toLowerCase().includes(low);
   const inner=e=>(extra[e.no]||'').split(' ').find(has);
-  const rank=e=>String(e.id)===q?0:e.label.toLowerCase().startsWith(low)?1:2;
+  const isId=e=>!!q&&(String(e.id)===q||String(shownId(e))===q),rank=e=>isId(e)?0:e.label.toLowerCase().startsWith(low)?1:2;
   /* equipment: by the search text and its filters; with an empty box when "Equipment" or one of its filters is chosen */
   const equipKeep=e=>(!f.index.length||f.index.includes(e.cw.tab))&&matchTags(e.cw.tags||[],f.etags,f.ematch);
   const equipWhy=e=>{
@@ -855,7 +881,7 @@ function cwSearchPage(){
   };
   const listEquip=(f.show==='all'||f.show==='equipment')&&(q||f.show==='equipment'||equipFiltering(f));
   /* mapAll: the rows (for descriptions) of every entry are fetched together */
-  const equip=listEquip?mapAll(equipAll.filter(equipKeep),e=>{const why=equipWhy(e);return why!==null&&{e,why,exact:!!q&&String(e.id)===q,rank:q?rank(e):2}})
+  const equip=listEquip?mapAll(equipAll.filter(equipKeep),e=>{const why=equipWhy(e);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
     .filter(Boolean).sort((a,b)=>a.rank-b.rank||CW_TABS.findIndex(t=>t[0]===a.e.cw.tab)-CW_TABS.findIndex(t=>t[0]===b.e.cw.tab)||cwOrder(a.e,b.e)):[];
   /* Plot Armor: by the search text and its filters; with an empty box when "Plot Armor" or one of its filters is chosen */
   const plotKeep=e=>matchTags(e.cw.tags,f.tags,f.match)&&(!f.diff.length||f.diff.includes(e.cw.diff));
@@ -868,7 +894,7 @@ function cwSearchPage(){
     return has(plainDesc(e.row.Desc,e.row.EffectParamList||[]))?'description':null;
   };
   const listPlot=(f.show==='all'||f.show==='plot')&&(q||f.show==='plot'||plotFiltering(f));
-  const plots=listPlot?mapAll(plotsAll.filter(plotKeep),e=>{const why=plotWhy(e);return why!==null&&{e,why,exact:!!q&&String(e.id)===q,rank:q?rank(e):2}})
+  const plots=listPlot?mapAll(plotsAll.filter(plotKeep),e=>{const why=plotWhy(e);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
     .filter(Boolean).sort((a,b)=>a.rank-b.rank||a.e.id-b.e.id):[];
   /* characters (every version): by name, ID, Bonds and title; with an empty box when "Characters" or a cost is chosen */
   const charWhy=e=>{
@@ -881,27 +907,30 @@ function cwSearchPage(){
     return null;
   };
   const listChars=(f.show==='all'||f.show==='chars')&&(q||f.show==='chars'||groupFiltering(f,'chars')>0);
-  const chars=listChars?mapAll(charsAll.filter(groupKeep(f,'chars')),e=>{const why=charWhy(e);return why!==null&&{e,why,exact:!!q&&String(e.id)===q,rank:q?rank(e):2}})
+  const chars=listChars?mapAll(charsAll.filter(groupKeep(f,'chars')),e=>{const why=charWhy(e);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
     .filter(Boolean).sort((a,b)=>a.rank-b.rank||a.e.cw.cost-b.e.cw.cost||a.e.id-b.e.id):[];
   /* Bonds, Investment Strategies, … (ui/cwmore.js kindWhy); with an empty box when the kind or one of its filters is chosen */
   const kinds=KINDS.map(k=>{
     const listK=(f.show==='all'||f.show===k)&&(q||f.show===k||groupFiltering(f,k)>0);if(!listK)return [k,[]];
     const keep=groupKeep(f,k),tabs=KIND[k].tabs.map(([t])=>t);
-    return [k,mapAll(kindsAll[k].filter(keep),e=>{const why=kindWhy(e,q,has,inner,plainDesc);return why!==null&&{e,why,exact:!!q&&String(e.id)===q,rank:q?rank(e):2}})
+    return [k,mapAll(kindsAll[k].filter(keep),e=>{const why=kindWhy(e,q,has,inner,plainDesc);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
       .filter(Boolean).sort((a,b)=>a.rank-b.rank||tabs.indexOf(a.e.cw.tab)-tabs.indexOf(b.e.cw.tab)||kindOrder(a.e,b.e))];
   });
-  const counts=[[chars.length,'character','characters'],[equip.length,'equipment entry','equipment entries'],[plots.length,'Plot Armor','Plot Armors'],...kinds.map(([k,l])=>[l.length,KIND[k].one,KIND[k].many])].filter(x=>x[0]).map(([n,a,b])=>plural(n,a,b)).join(' · ');
+  const kindCount=([k,l])=>[l.length,KIND[k].one,KIND[k].many],ofServants=kinds.filter(([k])=>k==='servant'),others=kinds.filter(([k])=>k!=='servant');
+  const kindPart=([k,l])=>l.length?h('section',{class:'results'},h('h3',null,KIND[k].title+' ('+l.length+')'),kindTable(k,l,!!q,true)):null;
+  const counts=[[chars.length,'character','characters'],...ofServants.map(kindCount),[equip.length,'equipment entry','equipment entries'],[plots.length,'Plot Armor','Plot Armors'],...others.map(kindCount)].filter(x=>x[0]).map(([n,a,b])=>plural(n,a,b)).join(' · ');
   return h('div',{class:'searchpage'},head,box,
     h('p',{class:'mute small'},capital(where)+': '+(counts?counts+(/^\d+$/.test(q)?'. Rows with a shaded background have exactly this ID.':'.'):'no matches.')),
     chars.length?h('section',{class:'results'},h('h3',null,'Characters ('+chars.length+')'),h('table',null,h('thead',null,h('tr',null,['Name','Cost','On-Field / Off-Field','Bonds','Seasons','ID',q?'Matched':null].filter(Boolean).map(x=>h('th',null,x)))),
       h('tbody',null,chars.map(x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,h('button',{class:'link',title:'ID '+x.e.id,onclick:()=>openCw(x.e)},imgEl(x.e.icon,'','thumb'),x.e.label)),
         h('td',null,x.e.cw.cost+'-Cost'),h('td',null,versionsText(x.e)),h('td',null,bondList(x.e)),h('td',null,seasonCell(x.e)),h('td',{class:'mono'},String(x.e.id)),q?h('td',{class:'mute small'},x.why):null))))):null,
+    ofServants.map(kindPart),
     equip.length?h('section',{class:'results'},h('h3',null,'Equipment ('+equip.length+')'),h('table',null,h('thead',null,h('tr',null,['Name','Group','Type','Seasons','ID',q?'Matched':null].filter(Boolean).map(x=>h('th',null,x)))),
       h('tbody',null,equip.map(x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,h('button',{class:'link',title:'ID '+x.e.id,onclick:()=>openCw(x.e)},imgEl(x.e.icon,'','thumb'),x.e.label)),
         h('td',null,TAB_NAME[x.e.cw.tab]),h('td',{class:'mute'},x.e.sub||''),h('td',null,seasonCell(x.e)),h('td',{class:'mono'},String(x.e.id)),q?h('td',{class:'mute small'},x.why):null))))):null,
     plots.length?h('section',{class:'results'},h('h3',null,'Plot Armor ('+plots.length+')'),plotTable(plots,!!q,true)):null,
-    kinds.map(([k,l])=>l.length?h('section',{class:'results'},h('h3',null,KIND[k].title+' ('+l.length+')'),kindTable(k,l,!!q,true)):null));
+    others.map(kindPart));
 }
 
-export {CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,
+export {shownId, openVersion, openCwView, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, skillTable, OTHER_KINDS, CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,
   description, descriptionText, plainText, plainDesc, chip, roleLink, plotChip, from, plural, capital, seasonTag, seasonCell, cwText, stat, showGroup, filterBy};

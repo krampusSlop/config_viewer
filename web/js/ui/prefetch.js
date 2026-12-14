@@ -17,6 +17,8 @@ const BY_GROUP={
   'Currency Wars characters':{overview:[...T('cwRole cwRoleStar cwRoleDisplay cwRoleTag cwFrontSP cwRecEquip cwPlotRecom cwPlot cwTrait beConfig beData beSkill mazeBuff mazeDefault avatar avatarSkill cwProperty avatarProperty extraEffect cwCraft cwSeasonCraft'),'cwskills'],
     offfield:T('cwRole cwBackRank cwBackExRank cwBackCone cwRankSkill cwRoleStar cwProperty avatarProperty extraEffect beSkill cwItem'),
     abilities:[...T('cwRoleStar beConfig beData beSkill cwConst avatar avatarSkill'),'cwskills'],text:[...T('cwRoleStar beConfig beData beSkill extraEffect avatar avatarSkill cwProperty avatarProperty cwItem'),'cwskills']},
+  'Currency Wars servants':{overview:[...T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar beConfig beData beSkill avatar avatarSkill servantSkill'),'cwskills'],
+    abilities:[...T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar cwConst beConfig beData beSkill avatar avatarSkill servantSkill'),'cwskills'],text:T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar beConfig beData beSkill servantSkill servantSkillLink skillLink extraEffect cwProperty avatarProperty cwItem')},
   'Currency Wars Plot Armor':{overview:T('cwPlot cwPlotTag cwPlotRemark cwPlotRecom cwRole cwTrait cwItem activityAvatar'),abilities:T('cwPlot cwPlotBuff')},
   'Currency Wars Bonds':{overview:T('cwTrait cwTraitShow cwTraitLayer cwTraitBuff cwTraitBuffPlus cwTraitRemark cwSubTrait cwRole cwPlot cwProperty avatarProperty cwItem beConfig beData'),abilities:T('cwTrait cwSubTrait')},
   'Currency Wars Investment Strategies':{overview:T('cwAugment cwAugmentRemark cwTrait cwItem cwProperty avatarProperty'),abilities:T('cwAugment')},
@@ -28,7 +30,7 @@ const BY_GROUP={
   'Currency Wars Store Items':{overview:T('cwGoods cwTrailGoods cwJadeGoods cwTrait cwItem cwCategory cwProperty avatarProperty cwRole'),abilities:T('cwGoods cwTrailGoods')},
 };
 /* the landing pages of Currency Wars' other indexes (ui/cwmore.js), and Expected Profit */
-const CW_VIEW={equipment:T('cwEquip cwConsumable cwItem cwTag cwCraft cwSeasonCraft cwProperty avatarProperty'),bond:T('cwTrait cwTraitShow cwRole'),strategy:T('cwAugment cwItem cwProperty avatarProperty'),environment:T('cwPortal cwNpc cwItem cwEquip cwConsumable cwRole'),
+const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwTag cwCraft cwSeasonCraft cwProperty avatarProperty'),bond:T('cwTrait cwTraitShow cwRole'),strategy:T('cwAugment cwItem cwProperty avatarProperty'),environment:T('cwPortal cwNpc cwItem cwEquip cwConsumable cwRole'),
   companion:T('cwPal'),opponent:T('cwCamp cwCampSeason cwMonster monster'),affix:T('cwAffix cwAffixOld cwItem cwProperty avatarProperty'),item:T('cwForge cwResource cwCoin'),goods:T('cwGoods cwTrailGoods cwJadeGoods cwItem cwCategory cwProperty avatarProperty'),profit:['cwprofit',...T('cwTorch')]};
 /* the special tables of characters, Bonds and a Voyage Companion (ui/cwtables.js), by cw.table */
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',

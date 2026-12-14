@@ -13,6 +13,9 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
   GridFightSpotLight:'cwPlot',GridFightSpotLightTag:'cwPlotTag',GridFightSpotLightRemark:'cwPlotRemark',GridFightRoleRecomSpotLight:'cwPlotRecom',
   GridFightRoleBasicInfo:'cwRole',GridFightTraitBasicInfo:'cwTrait',GridFightSpotLightMazebuff:'cwPlotBuff',
   GridFightRoleStar:'cwRoleStar',GridFightRoleSkillDisplay:'cwRoleDisplay',GridFightRoleRecommendEquip:'cwRecEquip',GridFightEquipRecommendRole:'cwEquipRecRole',
+  /* characters' servants: what Currency Wars changes about the On-Field ones per star (config, skills) and those skills, which
+     by shape would join the Viewer's servant skills; the Off-Field ones' Battle Event and skills (core/cw.js servantEntities) */
+  GridFightServantStar:'cwServantStar',GridFightServantSkill:'cwServantSkill',GridFightBackServant:'cwBackServant',
   /* characters' On-Field skills, all levels (12.8 MB): split by the build into pieces by skill ID (cwskill/<n>). By shape
      it would join the Viewer's character skills */
   GridFightFrontSkill:'cwFrontSkill',

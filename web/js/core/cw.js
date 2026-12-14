@@ -13,13 +13,15 @@
    descriptions of each version), GridFightRoleSkillDisplay (cwRoleDisplay: each version's title and role tags),
    GridFightRoleRecommendEquip (cwRecEquip) and GridFightRoleRecomSpotLight (cwPlotRecom): recommended equipment and Plot
    Armor per version; GridFightEquipRecommendRole (cwEquipRecRole: the characters recommended for an equipment);
-   GridFightFrontSkill (cwFrontSkill: On-Field skills, in pieces by skill ID, frontSkillRows); SpecialAvatar
+   GridFightFrontSkill (cwFrontSkill: On-Field skills, in pieces by skill ID, frontSkillRows); their servants:
+   GridFightServantStar (cwServantStar), GridFightServantSkill (cwServantSkill), GridFightBackServant (cwBackServant);
+   SpecialAvatar
    (specialAvatar) and SkillTreePointPreset_*.json (skillPreset): default skill levels, read by the build only. */
 import {S} from './state.js';
 import {rows, text} from './text.js';
 import {stem, val} from './decode.js';
 import {need} from './remote.js';
-import {bonusItems} from './cwmore.js';
+import {bonusItems, KIND} from './cwmore.js';
 
 const CW_GROUP='Currency Wars equipment',PLOT_GROUP='Currency Wars Plot Armor',ROLE_GROUP='Currency Wars characters';
 /* the Equipment Index's tabs as the game shows them (user, 2026-12-06), and one for equipment the index leaves out */
@@ -226,6 +228,7 @@ function roleLevels(r){
 function roleSkillLevel(en,row){
   const L=en.cw.levels&&en.cw.levels.skills;if(!L)return undefined;
   const a=row.AttackType,t=row.SkillTriggerKey||'';
+  if(isServantEntry(en))return a==='Servant'?L.memoSkill:/^SkillP/.test(t)?L.memoTalent:undefined;
   return a==='Normal'?L.basic:a==='BPSkill'?L.skill:a==='Ultra'?L.ultimate:a==='ElationDamage'?L.elation:a==='Assist'?L.talent:a==='Servant'?L.memoSkill:/^SkillAeon/.test(t)?L.aeon:/^SkillP/.test(t)?L.talent:undefined;
 }
 /* how the default skill levels of a character come about, for its Abilities and Skill text tabs. Off-Field skills have
@@ -235,9 +238,10 @@ function roleSkillLevel(en,row){
 function roleLevelNote(en){
   if(en.cwv&&en.cwv.v==='Back')return 'Off-Field skills have no levels (GridFightBackBESkillConfig has one row for each), so there is none to pick: their values go by the star level, chosen above.';
   const l=en.cw.levels;if(!l)return 'Defaults: the Viewer’s, as no trial character (SpecialAvatar) was found for it.';
-  const s=l.skills,list=s?[['Basic ATK',s.basic],['Skill',s.skill],['Ultimate',s.ultimate],['Talent',s.talent],['Elation Skill',s.elation],['memosprite skills',s.memoSkill],['memosprite talents',s.memoTalent]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(', '):'';
-  return 'Defaults: Currency Wars characters are trial characters. This one is SpecialAvatar '+l.special+' at world level '+l.worldLevel+' (GridFight_SpecialAvatarWorldLevel): level '+l.level+', skill-tree preset '+(l.key||'none')+
-    (s?' (SkillTreePointPreset): '+list+'.':l.max?' (SkillTreePointPreset): the highest its level allows, which the Viewer’s defaults are (Basic ATK 6, Skill, Ultimate and Talent 10).':', which sets no skill levels, so the Viewer’s defaults apply.')+' Skills with a lower maximum are capped.'+
+  const servant=isServantEntry(en),memo=s=>[['memosprite skills',s.memoSkill],['memosprite talents',s.memoTalent]];
+  const s=l.skills,list=s?(servant?memo(s):[['Basic ATK',s.basic],['Skill',s.skill],['Ultimate',s.ultimate],['Talent',s.talent],['Elation Skill',s.elation],...memo(s)]).filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(', '):'';
+  return 'Defaults: Currency Wars characters are trial characters. '+(servant?'Its character':'This one')+' is SpecialAvatar '+l.special+' at world level '+l.worldLevel+' (GridFight_SpecialAvatarWorldLevel): level '+l.level+', skill-tree preset '+(l.key||'none')+
+    (s?' (SkillTreePointPreset): '+list+'.':l.max?' (SkillTreePointPreset): the highest its level allows, which the Viewer’s defaults are ('+(servant?'6':'Basic ATK 6, Skill, Ultimate and Talent 10')+').':', which sets no skill levels, so the Viewer’s defaults apply.')+' Skills with a lower maximum are capped.'+
     /* user, 2026-12-12 */
     (s?' In game these are the levels of the trial character, and of your own character where Mapping raises its traces to them; where your own character’s trace is at a higher level, the game uses that level (pick it above).':'');
 }
@@ -248,14 +252,71 @@ function cwOwnSkill(view,row){
   const w=view.cwv;if(!w||!row)return false;
   if(w.v==='Back')return true;
   if((w.own||[]).includes(row.SkillID))return false;
-  return !!(row.SkillName||row.SkillDesc);
+  return !!(row.SkillDesc||row.SkillName&&!row.borrowed);
+}
+/* ----- servants (memosprites) -----
+   One entry per character that has one (user, 2026-12-14: "add servants to CW section"). The abilities of 12 characters'
+   On-Field versions, 6 a season, create the normal game's servant (CreateServant; AvatarServantConfig, ServantID 10000 +
+   character ID). GridFightServantStar holds what Currency Wars changes about it, per star: its config
+   (JsonOverrideConfig) and skills (SkillOverrideSrc -> SkillOverrideDest, 0 for a new one: GridFightServantSkill). Where the
+   row names neither (Castorice's; in Season 2 also Hyacine's and Robin • Summeretto's) or there is no row (Evernight's,
+   Cyrene's), it is as in the normal game. Off-Field, five have one too: a Battle Event of its own (GridFightBackServant
+   ServantBEID) with the skills BESkillIDList, which its character's list in GridFightRoleStar holds as well.
+   ID: the character's, as in both tables (ID, RoleID). The ServantID (cw.sid) could not be the address: Evernight's and
+   Cyrene's have none of their own, so both seasons' have the same, and Season 2's (1000000 + character ID) are skill IDs
+   too. cw.own: the versions that differ from the normal game. GridFightServantStar also has five IDs that are no
+   character's (9156, 9162, 9174, 9177, 9187; nor is there a config, skill or ability for them): left out */
+const isServantEntry=en=>!!en&&!!en.cw&&en.cw.kind==='servant';
+/* the entries with On-Field and Off-Field versions, stars and skills: characters and their servants */
+const hasVersions=en=>!!en&&!!en.cw&&(!!en.cw.char||isServantEntry(en));
+const frontServantRows=id=>rows('cwServantStar').filter(r=>r.ID===id),backServantRows=id=>rows('cwBackServant').filter(r=>r.RoleID===id&&r.ServantBEID);
+const changesServant=r=>!!r.JsonOverrideConfig||(r.SkillOverrideDest||[]).some(Boolean);
+/* prev: the entries so far, for the characters and the servants' names */
+function servantEntities(prev){
+  const normal=new Map(rows('servant').map(r=>[r.ServantID,r])),viewer=new Map((prev||[]).filter(e=>e.group==='Servants').map(e=>[e.id,e])),out=[];
+  for(const e of (prev||[]).filter(x=>x.cw&&x.cw.char)){
+    const r=normal.get(10000+e.cw.avatar);if(!r)continue;
+    const front=frontServantRows(e.id),versions=[...(rows('cwServantStar').length&&e.cw.versions.includes('Front')?['Front']:[]),...(backServantRows(e.id).length?['Back']:[])];
+    if(!versions.length)continue;
+    const sid=front.length?front[0].ServantID:r.ServantID;
+    out.push({group:KIND.servant.group,id:e.id,label:(viewer.get(r.ServantID)||{}).label||'Servant '+r.ServantID,sub:e.label,row:r,
+      cw:{kind:'servant',tab:'servants',seasons:e.cw.seasons,versions,stars:e.cw.stars,avatar:e.cw.avatar,levels:e.cw.levels,sid,normal:r.ServantID,
+        own:[...(front.some(changesServant)?['Front']:[]),...(versions.includes('Back')?['Back']:[])]},
+      icon:r.HeadIcon||undefined,search:[...new Set([sid,r.ServantID])].join(' ')});
+  }
+  return out;
+}
+/* a servant's version at one star, an entry as roleView's. On-Field: its config, the skills GridFightServantStar gives it at
+   that star and those of the normal game it keeps (own). Off-Field: its Battle Event with its config and skills */
+function servantView(en,v,star){
+  const ids=l=>[...new Set((l||[]).filter(Boolean))];
+  if(v==='Back'){
+    const all=backServantRows(en.id),r=all.find(x=>x.Star===star)||all[0]||{},role=roleStars(en).find(x=>x.Star===r.Star)||{};
+    const data=rows('beData').find(x=>x.BattleEventID===r.ServantBEID),cfgRow=rows('beConfig').find(x=>x.BattleEventID===r.ServantBEID);
+    return Object.assign(Object.create(en),{config:data&&data.Config?stem(data.Config):undefined,cwv:{v,star,r,be:r.ServantBEID,cfgRow,data,ids:ids(r.BESkillIDList),shown:role.BackShowSkillIDList||[]}});
+  }
+  const r=frontServantRows(en.id).find(x=>x.Star===star)||{},replaced=new Set(ids(r.SkillOverrideSrc));
+  return Object.assign(Object.create(en),{config:stem(r.JsonOverrideConfig||en.row.Config||''),
+    /* the field's name is the game's own */
+    cwv:{v,star,r,ids:ids([...(r.SkillOverrideDest||[]),...(r.ServantShowSkiilIDList||[])]),shown:r.ServantShowSkiilIDList||[],own:(en.row.SkillIDList||[]).filter(id=>!replaced.has(id))}});
+}
+const cwView=(en,v,star)=>isServantEntry(en)?servantView(en,v,star):roleView(en,v,star);
+/* a character's servant and a servant's character, as entries (both have the character's ID) */
+const servantOf=en=>kindById('servant',en.id);
+const otherHalf=en=>isServantEntry(en)?roleById(en.id):servantOf(en);
+/* for a view, the other half's view in the same version and star: each lists the other's abilities, and a character's Skill text
+   ends with its servant's skills, as in the Viewer (queries.js linkedEntities) */
+function linkedView(view){
+  const e=otherHalf(view),{v,star}=view.cwv;
+  return e&&e.cw.versions.includes(v)?[{relation:isServantEntry(view)?'Summoner':'Servant',en:cwView(e,v,star)}]:[];
 }
 /* a character's version (Front: On-Field, Back: Off-Field) at one star (GridFightRoleStar), for its Abilities and Skill
    text tabs: an entry like the character's, with the config its abilities come from and the skills it has (cwv).
    On-Field: JsonOverrideConfig, the skills SkillOverrideDest (the character's own skills, replaced) and
    FrontShowSkillIDList (GridFightFrontSkill). Off-Field: its Battle Event (BEID: GridFightBackBEConfig and
    GridFightBackBEData, which are Battle Events in the Viewer) with its config, BackAbilityName, and the skills
-   BESkillIDList and BackShowSkillIDList (GridFightBackBESkillConfig). On-Field also keeps the character's own skills
+   BESkillIDList and BackShowSkillIDList (GridFightBackBESkillConfig), but its servant's, which its servant's view has
+   (Hyacine's and Little Ica's talents are both SkillP01). On-Field also keeps the character's own skills
    (AvatarConfig SkillList, AvatarSkillConfig) that SkillOverrideSrc does not replace (own): Anaxa replaces none of
    hers and only adds a talent */
 const roleStars=en=>rows('cwRoleStar').filter(x=>x.ID===en.id).sort((a,b)=>a.Star-b.Star);
@@ -263,7 +324,8 @@ function roleView(en,v,star){
   const all=roleStars(en),r=all.find(x=>x.Star===star)||all[0]||{},ids=l=>[...new Set(l.filter(Boolean))];
   if(v==='Back'){
     const data=rows('beData').find(x=>x.BattleEventID===r.BEID),cfgRow=rows('beConfig').find(x=>x.BattleEventID===r.BEID);
-    return Object.assign(Object.create(en),{config:data&&data.Config?stem(data.Config):undefined,cwv:{v,star:r.Star,r,be:r.BEID,cfgRow,data,ids:ids([...(r.BESkillIDList||[]),...(r.BackShowSkillIDList||[])]),shown:r.BackShowSkillIDList||[]}});
+    const servant=servantOf(en),theirs=servant&&servant.cw.versions.includes('Back')?servantView(servant,v,r.Star).cwv.ids:[];
+    return Object.assign(Object.create(en),{config:data&&data.Config?stem(data.Config):undefined,cwv:{v,star:r.Star,r,be:r.BEID,cfgRow,data,ids:ids([...(r.BESkillIDList||[]),...(r.BackShowSkillIDList||[])]).filter(id=>!theirs.includes(id)),shown:r.BackShowSkillIDList||[]}});
   }
   const avatar=rows('avatar').find(x=>x.AvatarID===en.cw.avatar),replaced=new Set((r.SkillOverrideSrc||[]).filter(Boolean));
   return Object.assign(Object.create(en),{config:r.JsonOverrideConfig?stem(r.JsonOverrideConfig):undefined,cwv:{v,star:r.Star,r,ids:ids([...(r.SkillOverrideDest||[]),...(r.FrontShowSkillIDList||[])]),shown:r.FrontShowSkillIDList||[],
@@ -326,4 +388,4 @@ const inRecipeSeason=(r,season)=>season===undefined||!r.seasons.length||r.season
 const madeBy=(id,season)=>cwRecipes().filter(r=>r.out===id&&inRecipeSeason(r,season));
 const usedIn=(id,season)=>cwRecipes().filter(r=>r.cost.includes(id)&&inRecipeSeason(r,season));
 
-export {ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};
+export {ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, isServantEntry, hasVersions, servantEntities, servantView, cwView, servantOf, linkedView, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};
