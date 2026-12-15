@@ -38,11 +38,18 @@ function corrosionOf(en,row,ctx){
     return params.some(x=>x===undefined)?null:{own:true,modifier:own.modifier,params,phase:2,ratio:params[4],source:'PassiveSkill01 (MonsterSkillConfig)',turns:[]};
   }
   const e=ctx&&stageEntry(ctx.stageId,row.MonsterID);if(!e)return null;
-  const p=rows('invasionParam').find(x=>x.InvasionID===e.level);if(!p)return null;
-  const params=p.ParamList.map(x=>Number(val(x))),phases=phaseCount(en),desc=(rows('invasionBuff').find(x=>x.InvasionID===e.level)||{}).InvasionDesc;
-  return {level:e.level,roman:ROMAN[e.level]||String(e.level),sign:SIGN[e.level]||'('+e.level+')',modifier:'MCommon_Gluttony_LV'+e.level,ability:'ChallengePeakBattle_GluttonyAbility_LV'+e.level,
-    params,phase:phases,ratio:params[phases>1?4:1],source:'StageMonsterInvasionParam, InvasionID '+e.level,turns:e.turns,desc,body:bodyOf(row,e.ids)};
+  const l=levelOf(rows('invasionParam').find(x=>x.InvasionID===e.level));if(!l)return null;
+  const phases=phaseCount(en);
+  return {...l,phase:phases,ratio:l.params[phases>1?4:1],turns:e.turns,body:bodyOf(row,e.ids)};
 }
+/* one Corruption Level: its values, its modifier and the stage ability that adds it */
+function levelOf(p){
+  if(!p)return null;
+  const level=p.InvasionID,desc=(rows('invasionBuff').find(x=>x.InvasionID===level)||{}).InvasionDesc;
+  return {level,roman:ROMAN[level]||String(level),sign:SIGN[level]||'('+level+')',modifier:'MCommon_Gluttony_LV'+level,ability:'ChallengePeakBattle_GluttonyAbility_LV'+level,
+    params:p.ParamList.map(x=>Number(val(x))),source:'StageMonsterInvasionParam, InvasionID '+level,desc};
+}
+const corrosionLevels=()=>[...rows('invasionParam')].sort((a,b)=>a.InvasionID-b.InvasionID).map(levelOf);
 /* the damage that empties the new HP until the enemy dies, as a part of the new max HP, when every hit takes `extra` times its
    damage on top: each bar of HP splits into damage and Dirty HP, and the next bar is what is not dirty. Overkill is not counted,
    and neither is Dirty HP from elsewhere (Aha's) */
@@ -60,4 +67,4 @@ function corrosionInputs(c,def,pm){
   if(def&&c&&def.name===c.modifier)c.params.forEach((value,i)=>pm.set(stableHash('MDF_Param'+(i+1)),{label:(c.own?'PassiveSkill01':'Corruption Level '+c.roman)+'['+i+']',where:PARAM_MEANING[i]+' ('+c.source+')',value,given:true,known:true}));
   return pm;
 }
-export {PARAM_MEANING, corrosionOf, corrosionDamage, corrosionInputs};
+export {PARAM_MEANING, corrosionOf, corrosionLevels, corrosionDamage, corrosionInputs};

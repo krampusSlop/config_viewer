@@ -237,6 +237,8 @@ function tierceOf(g){
   const dmg=v.find(x=>Array.isArray(x)&&x.length&&x.every(y=>typeof y==='string'));
   return {id:g.TierceID,pre,events:events||[],elements:dmg,row};
 }
+/* a rotation's floors or difficulties in order, with their names */
+const mazesOf=(g,sec)=>rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID).map((maze,i)=>({maze,label:(sec.key==='moc'?'Floor ':'Difficulty ')+(maze.Floor??i+1)}));
 function challengePage(sec){
   const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
   if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
@@ -249,10 +251,10 @@ function challengePage(sec){
   const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
     {at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
   out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.BeginTime.slice(0,10)+' to '+s.EndTime.slice(0,10)+(s.BeginTime<=now&&now<s.EndTime?' · current':s.BeginTime>now?' · upcoming':''):' · no schedule')));
-  const mazes=rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID);
+  const named=mazesOf(g,sec),mazes=named.map(x=>x.maze);
   if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
   const key=sec.key+':'+g.GroupID;let m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
-  out.append(diffButtons(mazes.map((x,i)=>[x.ID,(sec.key==='moc'?'Floor ':'Difficulty ')+(x.Floor??i+1)]),m.ID,id=>{S.stageNav.diff[key]=id;render()}));
+  out.append(diffButtons(named.map(x=>[x.maze.ID,x.label]),m.ID,id=>{S.stageNav.diff[key]=id;render()}));
   const extra=byKey('chGroupExtra','GroupID').get(g.GroupID)||{},mazeExtra=byKey('chMazeExtra','ID').get(m.ID)||{},tierce=tierceOf(g);
   const shown=new Set();
   /* buffs that hold for every stage of this difficulty */
@@ -328,4 +330,4 @@ function stageBanner(){
     h('div',{class:'row'},h('button',{onclick:()=>openStagePath(c.from)},'Back to stage'),h('button',{title:'Shows the monster’s own values and removes the stage from the address',onclick:()=>{S.stageCtx=null;render()}},'Show without stage')));
 }
 
-export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, tierceOf, challengePage, peakPage, echoPage, stagesPage, stageBanner};
+export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, challengePage, peakPage, echoPage, stagesPage, stageBanner};

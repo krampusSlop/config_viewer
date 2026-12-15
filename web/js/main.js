@@ -6,6 +6,7 @@ import {isCwMode, advancedSearch, openCw} from './ui/cw.js';
 import {goHome} from './ui/crumbs.js';
 import {isCw} from './core/cw.js';
 import {renderList} from './ui/sidebar.js';
+import {viewerSearch} from './ui/search.js';
 import {startRouter, goBack, goForward} from './ui/router.js';
 
 const status=(...x)=>$('status').replaceChildren(...x);
@@ -17,7 +18,7 @@ $('search').addEventListener('input',()=>{rememberBox();clearTimeout(typing);typ
 $('search').addEventListener('focus',()=>{load('search').catch(()=>{})},{once:true});
 /* Enter: every match, with IDs, on the search page */
 /* in Currency Wars, its own search page, with filters (also with an empty box) */
-$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(isCwMode())return advancedSearch();Object.assign(S,{mode:'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render()});
+$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(isCwMode())advancedSearch();else viewerSearch()});
 $('back').addEventListener('click',goBack);
 $('forward').addEventListener('click',goForward);
 $('home').addEventListener('click',e=>{e.preventDefault();goHome()});

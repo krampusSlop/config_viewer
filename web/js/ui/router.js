@@ -11,10 +11,11 @@ import {KIND, KINDS, KIND_ABILITIES, KIND_TEXT} from '../core/cwmore.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
 /* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
    #/cw/characters, #/cw/bonds, …, #/cw/expected-profit */
+import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',profit:'expected-profit',...Object.fromEntries(KINDS.map(k=>[k,KIND[k].landing]))};
 const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v]));
 
-const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Skill pools':'skill-pools','Ability files':'files'};
+const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
 const SECTION_KEYS=['eow','moc','pf','as','aa'];
 const TABS=['overview','abilities','text'];
@@ -31,7 +32,7 @@ function urlOf(){
   /* "Nothing here" keeps the address it could not show, so it can be corrected */
   if(S.notFound)return S.notFound;
   if(S.mode==='home')return '#/';
-  if(S.mode==='search'){const p=[S.query?'q='+enc(S.query):null,S.searchHidden?'hidden=1':null].filter(Boolean);return '#/search'+(p.length?'?'+p.join('&'):'')}
+  if(S.mode==='search'){const p=[S.query?'q='+enc(S.query):null,...searchParams(S.searchFilter),S.searchHidden?'hidden=1':null].filter(Boolean);return '#/search'+(p.length?'?'+p.join('&'):'')}
   if(S.mode==='stages')return '#/stages/'+stagePath();
   /* Currency Wars: #/cw, #/cw/characters and #/cw/plot-armor (landing pages), #/cw/character/ID (version=off-field for
      the Off-Field version of a character with both), #/cw/equipment/ID, #/cw/plot-armor/ID, #/cw/search?q= with its
@@ -56,7 +57,7 @@ function urlOf(){
   }
   const q=[];
   const e=S.sel;if(!e)return '#/';
-  if(S.tab!=='overview')q.push('tab='+S.tab);
+  if(S.tab!=='overview'&&e.group!=='Mechanics')q.push('tab='+S.tab);
   if(S.variant[e.key]&&S.variant[e.key]!==e.id)q.push('variant='+S.variant[e.key]);
   if(S.nova[e.key]===false)q.push('version=normal');else if(S.nova[e.key]===true&&e.sub==='Trial')q.push('version=novaflare');
   if(S.tab==='abilities'&&S.def){
@@ -77,7 +78,7 @@ function readUrl(hash){
   const q=Object.fromEntries(query.split('&').filter(Boolean).map(x=>{const i=x.indexOf('=');return i<0?[x,'']:[x.slice(0,i),dec(x.slice(i+1))]}));
   S.stageCtx=null;S.wantStage=null;S.def=null;S.skillLevel=null;S.wantDef=null;
   if(!parts.length){S.mode='home';S.sel=null;return true}
-  if(parts[0]==='search'&&parts.length===1){S.mode='search';S.query=q.q||'';S.searchHidden=q.hidden==='1';S.searchAll={};return true}
+  if(parts[0]==='search'&&parts.length===1){S.mode='search';S.query=q.q||'';S.searchHidden=q.hidden==='1';S.searchFilter=readSearchFilter(q);S.searchAll={};return true}
   if(parts[0]==='cw'){
     const season=q.season===ALL_SEASONS?ALL_SEASONS:/^\d+$/.test(q.season||'')?+q.season:undefined;
     if(parts[1]==='search'&&parts.length===2){S.mode='cwsearch';S.query=q.q||'';S.cwFilter=readFilter(q);S.cwSeason=season;return true}
@@ -117,14 +118,14 @@ function readUrl(hash){
   return true;
 }
 
-const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
+const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
   :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason()]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,cwSeason:S.cwSeason,cwView:S.cwView,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
 function applySnap(p){
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchAll:{},cwSeason:p.cwSeason,
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchFilter:copy(p.searchFilter||NO_SEARCH_FILTER),searchAll:{},cwSeason:p.cwSeason,
     cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
 /* the stage page an address names ("as/3022/1"); without one, the last stage page */

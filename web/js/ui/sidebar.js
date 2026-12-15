@@ -5,8 +5,9 @@ import {isLoaded, need, load} from '../core/remote.js';
 import {render} from './app.js';
 import {isCwMode, renderCwList} from './cw.js';
 import {characterOrder} from '../core/entities.js';
+import {viewerSearch} from './search.js';
 
-const GROUPS=['Characters','Monsters','Battle Events','Servants','Light Cones','Relics','Skill pools','Ability files'],PREVIEW=8;
+const GROUPS=['Characters','Monsters','Battle Events','Servants','Light Cones','Relics','Mechanics','Skill pools','Ability files'],PREVIEW=8;
 function renderList(){
   /* the Currency Wars section has its own list */
   if(isCwMode())return renderCwList();
@@ -14,7 +15,7 @@ function renderList(){
   /* names and IDs are searched at once; file names once their list has arrived */
   const extra=isLoaded('search')?need('search'):null;
   if(q&&!extra)load('search').then(renderList,()=>{});
-  box.replaceChildren();
+  box.replaceChildren(h('div',{class:'cwadv small'},h('button',{class:'link',title:'The search page, with filters and sorting by base stats (Enter in the search box opens it too)',onclick:viewerSearch},'Advanced search')));
   for(const g of GROUPS){
     let all=S.ents.filter(e=>e.group===g&&!e.hidden&&(!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra?extra[e.no]:e.search||'')).toLowerCase().includes(q)));
     if(!all.length)continue;
@@ -30,7 +31,7 @@ function renderList(){
     box.append(sec);
   }
   /* file names are searched once their list has arrived */
-  if(q&&!box.children.length)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'”.':'Searching…'));
+  if(q&&box.children.length<2)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'”.':'Searching…'));
   side.scrollTop=top;
 }
 

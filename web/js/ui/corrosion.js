@@ -9,6 +9,7 @@ import {textBody} from './text.js';
 import {monsterStat} from './monster.js';
 import {monsterEntry} from './stages.js';
 import {monsterLink} from './format.js';
+import {mechanicLink} from './mechanics.js';
 import {render} from './app.js';
 import {afterRender} from './router.js';
 
@@ -48,7 +49,7 @@ function corrosionBlock(en,r,t,levelRow,ctx){
   if(ratio===undefined)return null;
   const d=corrosionDamage(c,stat.value*ratio),to=(title,...kids)=>link(c,en,r.MonsterID,ctx,title,kids),num=x=>stat3(x);
   const card=(label,value,...notes)=>h('div',{class:'stat'},label,h('b',null,value),notes.filter(Boolean).map(n=>h('div',{class:'small mute'},n)));
-  return h('div',{class:'add corrosionbox'},h('div',{class:'cap'},'Voracity Corrosion'+(c.phase>1?' · phase '+c.phase:'')),h('div',{class:'stats'},
+  return h('div',{class:'add corrosionbox'},h('div',{class:'cap'},mechanicLink('voracity-corrosion','Voracity Corrosion'),c.phase>1?' · phase '+c.phase:''),h('div',{class:'stats'},
       card('Corruption level',to(titleOf(c),c.own?'its own version':c.sign+' Level '+c.roman)),
       card('Corrosion HP',to('The new max HP after the first killing blow',num(d.max)),fmt(c.ratio*100)+'% of '+(c.phase>1?'phase '+c.phase+'’s max HP':'its max HP')),
       card('Damage to Corrosion needed',to(rangeTitle(c,d,whole)+NOT_COUNTED,rangeText(d,num)),d.elation===d.regular?'of any kind':'all Elation DMG – no Elation DMG')),
@@ -58,7 +59,7 @@ function corrosionBlock(en,r,t,levelRow,ctx){
 /* above the modifier's definition: the values it runs with here */
 function corrosionValues(c){
   const own=c.params.map((x,i)=>[i,x]);
-  return h('div',{class:'ref add corrosionvalues'},h('b',null,titleOf(c)),h('span',{class:'mute small'},' · '+c.source),c.desc?textBody(c.desc):null,
+  return h('div',{class:'ref add corrosionvalues'},h('b',null,titleOf(c)),h('span',{class:'mute small'},' · '+c.source+' · ',mechanicLink('voracity-corrosion','all levels')),c.desc?textBody(c.desc):null,
     h('table',null,own.map(([i,x])=>h('tr',null,h('td',{class:'mono'},'MDF_Param'+(i+1)),h('td',{class:'formula'},i===2||i===3?'× '+fmt(x):fmt(x*100)+'%'),h('td',null,c.own&&i===4?PARAM_MEANING[i].replace('its last phase','phase 2'):PARAM_MEANING[i],(i===1||i===4)&&(c.phase>1)!==(i===4)?h('span',{class:'mute'},' (not this enemy)'):null)))));
 }
 /* the groups of the Abilities tab: the modifier, its Dirty HP, and the stage ability that adds it */

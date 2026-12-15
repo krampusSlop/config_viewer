@@ -6,7 +6,11 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
   ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo',
   /* Voracity Corrosion (core/corrosion.js): the enemies that have it per stage, the values and the text of each level */
-  StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff'};
+  StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff',
+  /* Aha's support against it: the buff for each progress of the event (ui/mechanics.js) */
+  ActivityVoracityInvasionBuf:'invasionSupport',
+  /* level multipliers (ui/mechanics.js) */
+  AvatarBreakDamage:'breakDamage',ElationBasicLevelDamage:'elationDamage'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
    shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',

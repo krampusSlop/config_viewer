@@ -11,6 +11,7 @@ const BY_GROUP={
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},
+  Mechanics:T('invasion invasionParam invasionBuff invasionSupport stageBuff breakDamage elationDamage'),
   'Skill pools':{overview:T('commonSkill'),abilities:T('commonSkill elationSkill'),text:T('commonSkill extraEffect elationSkill')},
   'Ability files':{overview:[],abilities:T('avatar avatarSkill'),text:[]},
   'Currency Wars equipment':{overview:T('cwEquip cwConsumable cwItem cwCategory cwTag cwCraft cwSeasonCraft cwProperty avatarProperty extraEffect cwConst cwPlot cwEquipRecRole cwRecEquip cwRole'),abilities:T('cwEquip cwItem'),recipes:T('cwEquip cwConsumable cwItem cwCraft cwSeasonCraft')},
@@ -50,7 +51,7 @@ function prefetchFor(){
   else if(S.mode==='cw'&&S.cwView==='chars')keys.push(...T('cwRole cwTrait cwRoleDisplay cwRoleTag'));
   else if(S.mode==='cw'&&CW_VIEW[S.cwView])keys.push(...CW_VIEW[S.cwView]);
   else if(S.mode==='viewer'&&S.sel){
-    const e=S.sel;keys.push(...BY_GROUP[e.group][S.tab]||[]);
+    const e=S.sel;keys.push(...(e.group==='Mechanics'?BY_GROUP.Mechanics:BY_GROUP[e.group][S.tab]||[]));
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
   }
   prefetch(keys);

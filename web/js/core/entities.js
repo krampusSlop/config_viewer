@@ -6,6 +6,7 @@ import {h, list} from '../ui/dom.js';
 import {cwEntities, plotEntities, roleEntities, servantEntities, hasVersions, cwView} from './cw.js';
 import {moreEntities} from './cwmore.js';
 import {idsIn, newCharacterId} from './scans.js';
+import {mechanicEntities} from './mechanics.js';
 
 function exRank(r){
   const v=Object.entries(r).filter(([k])=>k!=='__file').map(x=>x[1]);
@@ -86,7 +87,7 @@ function buildEntities(){
      Viewer's sidebar and search (by folder, file name, or "GridFight" in the pool name); links still open them */
   for(const p of S.pools){const dir=p.file.split('/').slice(-2,-1)[0];e.push({group:'Skill pools',id:p.name,label:p.name,sub:dir==='ConfigCommonSkillPool'?'':dir,pool:p.pool,file:p.file,hidden:/^(FateRin|GridFight)$/.test(dir)||/^(FateRin|GridFight)/.test(stem(p.file))||/GridFight/.test(p.name)})}
   for(const f of S.abilityFiles)e.push({group:'Ability files',id:f,label:stem(f),sub:stems.get(stem(f))>1?f.split('/').slice(-2,-1)[0]||'':'',file:f});
-  e.push(...monsterEntities());
+  e.push(...monsterEntities(),...mechanicEntities());
   /* Currency Wars equipment, Plot Armor and characters: their own section, not in the Viewer's lists (core/cw.js) */
   e.push(...cwEntities(),...plotEntities(),...roleEntities(e));
   /* the characters' servants, after the characters, whose versions and names they take */

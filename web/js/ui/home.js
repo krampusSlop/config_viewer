@@ -16,7 +16,7 @@ function homePage(){
   const b=getBoot();
   const card=g=>{
     const all=S.ents.filter(e=>e.group===g&&!e.hidden);if(!all.length)return null;
-    const some=all.filter(e=>e.score&&!characterOrder(e)).slice(-6).reverse();
+    const some=all.filter(e=>(e.score||g==='Mechanics')&&!characterOrder(e)).slice(-6).reverse();
     return h('section',{class:'card'},h('h3',null,g),h('div',{class:'mute small'},all.length+' entries'),
       h('div',null,some.map(e=>h('button',{class:'item',onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))),
       /* the same switch as the sidebar's own "Show all" / "Show fewer"; opening shows only this group, so the others are collapsed
@@ -25,7 +25,7 @@ function homePage(){
         :h('button',{class:'link small',onclick:()=>{S.expanded={[g]:true};S.closed={};for(const x of GROUPS)if(x!==g)S.closed[x]=true;render();$('list').parentElement.scrollTop=0}},'Show all in the sidebar'));
   };
   return h('div',null,h('h2',null,'Honkai: Star Rail config data'),
-    h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, with skill IDs and ability definitions), or start from a type. Data loads as you open pages.'),
+    h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, with skill IDs and ability definitions; Advanced search has filters and sorting by base stats), or start from a type. Data loads as you open pages.'),
     h('div',{class:'cards'},GROUPS.map(card),h('section',{class:'card'},h('h3',null,'Stages'),h('div',{class:'mute small'},'Echo of War and endgame'),
       SECTIONS.map(x=>h('button',{class:'item',onclick:()=>{S.mode='stages';S.stageNav.section=x.key;render()}},x.name))),
       cwEnts().length?h('section',{class:'card'},h('h3',null,h('button',{class:'link',title:'The section’s landing page',onclick:()=>openCw(null)},'Currency Wars')),h('div',{class:'mute small'},capital(seasonName(cwSeason()))+': '+[[roleEnts().filter(e=>e.cw.main),' characters'],[equipEnts(),' equipment entries'],[plotEnts(),' Plot Armors']].map(([l,w])=>[l.filter(e=>inSeason(e,cwSeason())).length,w]).filter(([n])=>n).map(([n,w])=>n+w).join(', ')),

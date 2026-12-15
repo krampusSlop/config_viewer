@@ -17,6 +17,7 @@ import {prefetchFor} from './prefetch.js';
 import {isCwMode, renderCwList, cwPage, cwSearchPage} from './cw.js';
 import {KIND, KINDS} from '../core/cwmore.js';
 import {crumbs} from './crumbs.js';
+import {mechanicsPage} from './mechanics.js';
 /* titles of the Currency Wars landing pages */
 const VIEW_TITLE={equipment:'Equipment',plot:'Plot Armor',chars:'Characters',profit:'Expected Profit',...Object.fromEntries(KINDS.map(k=>[k,KIND[k].title]))};
 
@@ -84,6 +85,8 @@ function buildPage(){
   const en=S.sel;
   if(en&&en.group==='Monsters'&&S.mode==='viewer')resolveStage();
   if(!en||S.mode==='home')return [homePage()];
+  /* a Mechanics page has no tabs; the chosen tab waits for the next entry */
+  if(en.group==='Mechanics')return [h('div',{class:'head'},h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},en.group))),mechanicsPage(en)];
   const head=h('div',{class:'head'});
   const mv=monsterView(en),monster=en.group==='Monsters';
   const pic=monster?en.template&&(en.template.RoundIconPath||en.template.IconPath):en.row&&(en.row.DefaultAvatarHeadIconPath||en.row.HeadIcon||en.row.ThumbnailPath);

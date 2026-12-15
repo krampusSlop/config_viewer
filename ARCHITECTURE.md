@@ -12,6 +12,7 @@
   `images` resolves game image paths, `crumbs` draws the path above a page's title, the rest is the prototype's view code
   split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwservants` (the characters' servants),
   `cwmore` (the other categories, Expected Profit), `cwtables` (Store Items, the characters' special tables).
+  Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
 ## Loading: Pending
@@ -83,7 +84,7 @@ with filters (see "Currency Wars" below; `tags=`, `match=`, `diff=` are still re
 The way up (user, 2026-12-12): every page but the home page, `#/cw` and the stage pages has a path above its title
 (`ui/crumbs.js`: "Currency Wars › Store Items", "Viewer › Characters"; real links, so they open in new tabs), and the top
 bar's button of the section you are in goes to its landing page (from another section it returns to where you were there).
-`#/search?q=TEXT` is the search page (Enter in the search box, `ui/search.js`): entries with IDs and what matched,
+`#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&sort=hp&dir=asc`): entries with IDs and what matched,
 skills by ID or name (from `skills`), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
 stays in the address bar. Another entity or stage page starts at the
@@ -114,7 +115,7 @@ files and everything else. Files are recognised by their content (`web/js/core/c
 folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
   `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `MazeBuff`, `CocoonConfig`,
-  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, all three optional:
+  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, all optional:
   `core/corrosion.js`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
   `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
   `GridFightSeasonCraft`, `GridFightEquipUpgrade`, `GridFightEquipTag`, `GridFightConstCommon`,

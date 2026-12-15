@@ -1,0 +1,109 @@
+/* The pages of the Viewer's Mechanics group (core/mechanics.js): they have no tabs */
+import {S} from '../core/state.js';
+import {mapAll} from '../core/remote.js';
+import {val} from '../core/decode.js';
+import {rows} from '../core/text.js';
+import {gameName} from '../core/entities.js';
+import {ownCorrosion} from '../core/scans.js';
+import {corrosionOf, corrosionLevels, corrosionDamage} from '../core/corrosion.js';
+import {h, fmt} from './dom.js';
+import {percent} from './format.js';
+import {textBody, openEntity} from './text.js';
+import {byKey} from './monster.js';
+import {ENDGAME, abilityLink, mazesOf, tierceOf, nameOf} from './stages.js';
+import {openStagePath} from './router.js';
+
+/* a link to one of these pages; only its text when the page is not there */
+function mechanicLink(id,label){
+  const e=S.ents.find(x=>x.group==='Mechanics'&&x.id===id);
+  return e?h('button',{class:'link',title:'The page on '+e.label,onclick:()=>openEntity(e)},label||e.label):label||null;
+}
+const scroll=(...kids)=>h('div',{class:'scroll'},h('table',null,kids));
+const source=(...names)=>h('p',{class:'small mute'},'From '+names.join(', ')+'.');
+
+/* ----- Voracity Corrosion ----- */
+/* where each endgame stage is: StageID -> for each rotation that has it, the address of the stage page and a name for it */
+function stagePlaces(){
+  const out=new Map(),add=(ids,path,sec,group,label)=>{for(const id of ids||[]){if(!out.has(id))out.set(id,[]);out.get(id).push({path,sec,group,label})}};
+  for(const g of rows('chGroup')){
+    const sec=ENDGAME.findIndex(x=>x.type&&x.type===g.ChallengeGroupType),mode=ENDGAME[sec];if(!mode)continue;
+    const name=mode.name+': '+(gameName(g.GroupName)||'')+' ('+g.GroupID+') · ',at=m=>mode.key+'/'+g.GroupID+'/'+m.ID,mazes=mazesOf(g,mode);
+    for(const {maze,label} of mazes)for(const n of [1,2])add(maze['EventIDList'+n],at(maze),sec,g.GroupID,name+label+' · node '+n);
+    const t=tierceOf(g),pre=t&&mazes.find(x=>x.maze.ID===t.pre);if(pre)add(t.events,at(pre.maze),sec,g.GroupID,name+pre.label+' · node 3');
+  }
+  const sec=ENDGAME.findIndex(x=>x.key==='aa'),level=byKey('peakLevel','ID');
+  for(const g of rows('peakGroup')){
+    const name=ENDGAME[sec].name+': '+(gameName(g.Title)||'')+' ('+g.ID+') · ',path='aa/'+g.ID,title=r=>gameName(r&&r.Title);
+    (g.PreLevelIDList||[]).forEach((id,i)=>{const r=level.get(id);if(r)add(r.EventIDList,path,sec,g.ID,name+(title(r)||'Knight '+(i+1)))});
+    const king=level.get(g.BossLevelID),boss=byKey('peakBoss','ID').get(g.BossLevelID);
+    if(king)add(king.EventIDList,path,sec,g.ID,name+(title(king)||'King'));
+    if(boss)add(boss.HardEventIDList,path+'/plight',sec,g.ID,name+(gameName(boss.HardTitle)||'King, Plight'));
+  }
+  return out;
+}
+/* the enemies with a version of their own, whatever stage they are in (Divine Skull of Indulgence): once per name and values */
+function ownVersions(){
+  const seen=new Set();
+  return mapAll(S.ents.filter(e=>e.group==='Monsters'&&ownCorrosion(e).length),e=>{const c=corrosionOf(e,e.row,null);return c&&{...c,name:e.label}})
+    .filter(c=>{const k=c&&c.name+JSON.stringify(c.params);if(!c||seen.has(k))return false;seen.add(k);return true});
+}
+function corrosionPage(){
+  const levels=corrosionLevels(),all=[...levels,...ownVersions()],pct=x=>percent(x),times=x=>'× '+fmt(x);
+  /* an enemy's own version has only the ratio of its number of phases in use */
+  const unused=(c,i)=>c.own&&(i===1)===(c.phase>1);
+  const row=(label,note,cell)=>h('tr',null,h('td',null,label,note?h('div',{class:'small mute'},note):null),all.map(c=>h('td',{class:'formula nw'},cell(c))));
+  const param=(i,show)=>c=>[show(c.params[i]),unused(c,i)&&(i===1||i===4)?h('div',{class:'small mute'},'not used'):null];
+  const damage=i=>c=>{if(unused(c,i))return '–';const d=corrosionDamage({...c,ratio:c.params[i]},1);return d.elation===d.regular?pct(d.regular):[pct(d.elation),' – ',pct(d.regular)]};
+  const out=h('div',null,
+    h('p',{class:'desc'},'When its HP would run out in its last phase, the enemy does not die: it gets a new max HP, the Corrosion HP, and is healed to full. From then on each hit takes extra HP and leaves the same amount as Dirty HP, which cannot be healed. A killing blow defeats the enemy only once enough of its HP is Dirty HP; before that it is healed to its current max restorable HP.'),
+    levels.length&&levels[levels.length-1].desc?[h('div',{class:'cap'},'In-game text'),textBody(levels[levels.length-1].desc)]:null,
+    h('h3',null,'Values by Corruption Level'),
+    scroll(h('tr',null,h('th',null,''),all.map(c=>h('th',null,c.own?[c.name,h('div',{class:'small mute'},'phase '+c.phase)]:[h('span',{class:'corrosion'},c.sign),' Level '+c.roman]))),
+      row('Dirty HP needed to defeat it','part of the Corrosion HP · MDF_Param1',param(0,pct)),
+      row('Corrosion HP, one phase','part of its max HP · MDF_Param2',param(1,pct)),
+      row('Corrosion HP, several phases','part of its last phase’s max HP · MDF_Param5',param(4,pct)),
+      row('Extra HP lost to other damage','times the damage · MDF_Param3',param(2,times)),
+      row('Extra HP lost to Elation DMG','times the damage · MDF_Param4',param(3,times)),
+      row('Damage needed, one phase','after the heal, part of its max HP',damage(1)),
+      row('Damage needed, several phases','after the heal, part of its last phase’s max HP',damage(4)),
+      h('tr',null,h('td',null,'Modifier'),all.map(c=>h('td',{class:'small'},abilityLink(c.modifier))))),
+    h('p',{class:'small mute'},'Damage needed: all of it Elation DMG – none of it Elation DMG; overkill and Dirty HP from other sources are not counted.'+(all.length>levels.length?' An enemy with a version of its own has the percentages of the phase named above its values, and the values come from its skill.':'')),
+    source('StageMonsterInvasionParam',...(all.length>levels.length?['MonsterSkillConfig']:[])));
+  /* Aha's support: the event's table says from which progress on each buff holds */
+  const support=rows('invasionSupport').map(r=>({r,buff:byKey('stageBuff','ID').get(r.BuffID)})).filter(x=>x.buff).sort((a,b)=>(a.r.BuffLevel||0)-(b.r.BuffLevel||0));
+  if(support.length){
+    const COLUMNS=[['ATK'],['DEF'],['Max HP'],['SPD'],['CRIT DMG',true]],value=(x,p)=>x?(p?'+'+percent(x):'+'+fmt(x)):'–';
+    out.append(h('h3',null,'Aha’s support'),h('p',{class:'desc'},'In stages with Voracity Corrosion, all characters on the player’s side also have one of these. Which one depends on the progress of the event that gives them, which all players of a server fill together.'),
+      scroll(h('tr',null,['Buff','Event progress',...COLUMNS.map(c=>c[0]),'Ability'].map(x=>h('th',null,x))),
+        support.map(({r,buff})=>h('tr',null,h('td',null,h('b',null,gameName(buff.BuffName)||'Buff '+buff.ID),h('span',{class:'mute small'},' '+buff.ID)),h('td',null,r.ProgressPercent?'from '+percent(r.ProgressPercent):'from the start'),
+          COLUMNS.map(([,p],i)=>h('td',{class:'formula nw'},value(Number(val((buff.ParamList||[])[i]))||0,p))),h('td',{class:'small'},abilityLink(buff.InBattleBindingKey))))),
+      source('ActivityVoracityInvasionBuf','MazeBuff'));
+  }
+  /* where it is: the endgame stages as links, newest first, and the others by their number */
+  const places=stagePlaces(),sign=new Map(levels.map(l=>[l.level,l])),ids=r=>[...new Set((r.MonsterInvasionList||[]).map(x=>Object.values(x).find(v=>typeof v==='number')))];
+  const stages=rows('invasion').flatMap(r=>(places.get(r.StageID)||[null]).map(place=>({r,place}))),known=stages.filter(x=>x.place).sort((a,b)=>a.place.sec-b.place.sec||b.place.group-a.place.group||a.r.StageID-b.r.StageID),others=new Map();
+  for(const {r,place} of stages)if(!place){const k=r.InvasionID+'|'+ids(r).join();if(!others.has(k))others.set(k,[]);others.get(k).push(r)}
+  const levelCell=id=>{const l=sign.get(id);return h('td',{class:'nw'},l?[h('span',{class:'corrosion'},l.sign),' '+l.roman]:String(id))},names=r=>[...new Set(ids(r).map(nameOf))].join(', ');
+  if(stages.length)out.append(h('h3',null,'Stages'),scroll(h('tr',null,['Stage','Level','Enemies that have it'].map(x=>h('th',null,x))),
+      known.map(({r,place})=>h('tr',null,h('td',null,h('button',{class:'link',title:'Stage '+r.StageID,onclick:()=>openStagePath(place.path)},place.label)),levelCell(r.InvasionID),h('td',null,names(r)))),
+      [...others.values()].map(l=>h('tr',null,h('td',null,'Other stages: ',h('span',{class:'mono small'},l.map(r=>r.StageID).join(', '))),levelCell(l[0].InvasionID),h('td',null,names(l[0]))))),
+    source('StageInvasionConfig'));
+  return out;
+}
+
+/* ----- level multipliers ----- */
+function levelTable(kind,field,about,table){
+  const all=[...rows(kind)].sort((a,b)=>a.Level-b.Level),parts=[];
+  for(let i=0;i<all.length;i+=20)parts.push(all.slice(i,i+20));
+  /* a few left over (Level 120) go below the last twenty */
+  if(parts.length>1&&parts[parts.length-1].length<5)parts[parts.length-2].push(...parts.pop());
+  return h('div',null,h('p',{class:'desc'},about),
+    h('div',{class:'leveltables'},parts.map(p=>h('table',null,h('tr',null,h('th',null,'Level'),h('th',null,'Multiplier')),p.map(r=>h('tr',null,h('td',null,r.Level),h('td',{class:'formula'},fmt(Number(val(r[field]))))))))),
+    source(table));
+}
+const PAGE={
+  'voracity-corrosion':corrosionPage,
+  'break-level-multiplier':()=>levelTable('breakDamage','BreakBaseDamage','The multiplier for each level of the attacker, which is used in Break and Super Break damage calculation.','AvatarBreakDamage'),
+  'elation-level-multiplier':()=>levelTable('elationDamage','ElationBasicLevelDamage','The multiplier for each level of the attacker, which is used in Elation damage calculation.','ElationBasicLevelDamage')};
+const mechanicsPage=en=>h('div',{class:'mechanics'},PAGE[en.id]());
+export {mechanicLink, mechanicsPage};

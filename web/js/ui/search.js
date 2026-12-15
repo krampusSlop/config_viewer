@@ -9,9 +9,79 @@ import {openEntity, openTrace} from './text.js';
 import {GROUPS} from './sidebar.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
+import {rows} from '../core/text.js';
+import {characterOrder, pathText} from '../core/entities.js';
+import {stats} from '../core/queries.js';
+import {elementName, pathName, ELEMENT} from './format.js';
+import {$, stat3} from './dom.js';
+import {SLUG} from './router.js';
 
 const FIRST=100,MOST=2000;
 const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',pool:'Skill pool',made:'Modifier made from a template'};
+/* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
+   what to show (a group of entries, skills or ability definitions), and for characters and Light Cones type, rarity, Path, element
+   (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text -----*/
+const NO_SEARCH_FILTER={show:'all',type:[],rarity:[],path:[],element:[],sort:'',dir:'desc'};
+const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
+/* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
+const TYPES=['regular','event','trial'],LISTS=['type','rarity','path','element'],ONLY_CHARACTERS=['type','element'];
+const narrowing=f=>LISTS.some(k=>f[k].length);
+const searchParams=x=>{const f=x||NO_SEARCH_FILTER;return [f.show!=='all'?'show='+f.show:null,...LISTS.map(k=>f[k].length?k+'='+f[k].join(','):null),f.sort?'sort='+f.sort:null,f.sort&&f.dir==='asc'?'dir=asc':null].filter(Boolean)};
+function readSearchFilter(q){
+  const words=s=>[...new Set(String(s||'').split(',').filter(x=>/^\w+$/.test(x)))];
+  const show=[...Object.values(SLUG),'skills','definitions'].includes(q.show)?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
+  return !stat?{...NO_SEARCH_FILTER,show}:{show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+}
+/* Enter in the search box, and the sidebar's link. On the search page the filters stay; from elsewhere it starts without them */
+function viewerSearch(){
+  if(S.mode!=='search')S.searchFilter={...NO_SEARCH_FILTER};
+  Object.assign(S,{mode:'search',query:$('search').value.trim(),notFound:null,searchAll:{}});render();
+}
+/* Characters and Light Cones with their base stats at the highest level, made once */
+const stars=r=>(/\d+$/.exec(String(r.Rarity||''))||[''])[0];
+function statRows(group){
+  const key='searchStats|'+group,had=S.idx.get(key);if(had)return had;
+  const cone=group==='Light Cones',by=new Map(),id=cone?'EquipmentID':'AvatarID';
+  for(const r of rows(cone?'equipPromo':'avatarPromo')){if(!by.has(r[id]))by.set(r[id],[]);by.get(r[id]).push(r)}
+  const list=S.ents.filter(e=>e.group===group).map(e=>{
+    const promo=by.get(e.id),level=promo?Math.max(...promo.map(r=>r.MaxLevel)):0,v=promo?stats(promo,level).values:{},r=e.row||{};
+    return {e,level,type:cone?undefined:TYPES[characterOrder(e)],rarity:stars(r),path:r.AvatarBaseType,element:r.DamageType,hp:v.HP,atk:v.ATK,def:v.DEF,spd:cone?undefined:v.SPD};
+  });
+  S.idx.set(key,list);return list;
+}
+function filterBox(f){
+  const set=patch=>{S.searchFilter={...f,...patch};render()};
+  const btn=(kids,on,onclick,title)=>h('button',{class:on?'on':'','aria-pressed':String(on),onclick,title},kids);
+  const line=(label,kids)=>h('div',{class:'fline'},h('span',{class:'cap'},label),h('div',{class:'chips',role:'group','aria-label':label},kids));
+  const show=s=>set(s==='all'||STAT_GROUPS[s]?{show:s,...(s==='light-cones'?{type:[],element:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
+  const here=GROUPS.filter(g=>S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
+    line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),['skills','Skills'],['definitions','Ability definitions']].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
+  if(f.show==='all'||STAT_GROUPS[f.show]){
+    const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones';
+    const chips=(key,label)=>{const values=[...new Set(list.map(x=>x[key]).filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b))));return values.map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})))};
+    out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★').reverse()),line('Path',chips('path',pathText)),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v)),
+      line('Sort by base',STAT_KEYS.filter(k=>!(cones&&k==='spd')).map(k=>sortButton(f,k))));
+  }
+  if(searchParams(f).length)out.append(h('button',{class:'link small',onclick:()=>set({...NO_SEARCH_FILTER})},'Clear filters'));
+  return out;
+}
+/* highest first; again: lowest first; a third time: not sorted */
+function sortButton(f,k){
+  const on=f.sort===k,next=!on?{sort:k,dir:'desc'}:f.dir==='desc'?{sort:k,dir:'asc'}:{sort:'',dir:'desc'};
+  return h('button',{class:on?'on':'','aria-pressed':String(on),title:!on?'Highest first':f.dir==='desc'?'Now highest first; click for lowest first':'Now lowest first; click to stop sorting',onclick:()=>{S.searchFilter={...f,...next};render()}},k.toUpperCase()+(on?f.dir==='asc'?' ▲':' ▼':''));
+}
+function statTable(group,f,keep){
+  const cone=group==='Light Cones',keys=STAT_KEYS.filter(k=>!(cone&&k==='spd')),hit=(k,v)=>!f[k].length||f[k].includes(v);
+  const list=statRows(group).filter(x=>hit('type',x.type)&&hit('rarity',x.rarity)&&hit('path',x.path)&&hit('element',x.element)&&keep(x.e)),sign=f.dir==='asc'?1:-1;
+  /* event and trial characters stay below the others, as in the sidebar; no value comes last */
+  list.sort((a,b)=>characterOrder(a.e)-characterOrder(b.e)||(f.sort?(a[f.sort]===undefined)-(b[f.sort]===undefined)||sign*((a[f.sort]||0)-(b[f.sort]||0)):0)||a.e.id-b.e.id);
+  if(!list.length)return null;
+  const levels=[...new Set(list.map(x=>x.level).filter(Boolean))];
+  return h('section',{class:'results stattable'},h('h3',null,group+' ('+list.length+')'),h('div',{class:'small mute'},'Base stats at Lv. '+levels.join(', ')+', without anything added to them.'),
+    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Name','Rarity','Path',...(cone?[]:['Element'])].map(x=>h('th',null,x)),keys.map(k=>h('th',{class:'chips','aria-sort':f.sort===k?f.dir==='asc'?'ascending':'descending':null},sortButton(f,k))),h('th',null,'ID'))),
+      h('tbody',null,list.map(x=>h('tr',null,h('td',null,entry(x.e),x.e.sub?h('span',{class:'mute small'},' '+x.e.sub):null),h('td',null,x.rarity?x.rarity+'★':'–'),h('td',null,pathName(x.path)||'–'),cone?null:h('td',null,elementName(x.element)||'–'),
+        keys.map(k=>h('td',{class:f.sort===k?'formula sorted':'formula'},x[k]===undefined?'–':stat3(x[k]))),h('td',{class:'mono'},String(x.e.id))))))));
+}
 /* the skills each entry shows, by entry number; made once per skills file */
 let skillsBy=null,skillsFrom=null;
 function skillsOf(no){
@@ -38,17 +108,28 @@ function openDefinition(d){
 const entry=e=>h('button',{class:'link',title:e.group+' '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label);
 
 function searchPage(){
-  const q=(S.query||'').trim(),low=q.toLowerCase();
-  if(!q)return h('div',null,h('h2',null,'Search'),h('p',{class:'mute'},'Type in the search box and press Enter. Names, IDs (also skill IDs), file names and ability definition names are searched.'));
-  const missing=['search','skills','defs'].filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
-  const extra=need('search'),num=/^\d+$/.test(q),withHidden=!!S.searchHidden;
+  const q=(S.query||'').trim(),low=q.toLowerCase(),f=S.searchFilter||NO_SEARCH_FILTER;
+  const title=h('h2',null,'Search',q?[': ',h('span',{class:'mono'},q)]:null),box=filterBox(f);
+  const hint=h('p',{class:'mute'},'Type in the search box and press Enter'+(['skills','definitions'].includes(f.show)?'.':', or choose a filter.')+' Names, IDs (also skill IDs), file names and ability definition names are searched.');
+  const withStats=!!STAT_GROUPS[f.show]||narrowing(f)||!!f.sort;
+  if(!q&&!withStats&&['all','skills','definitions'].includes(f.show))return h('div',{class:'searchpage'},title,box,hint);
+  const missing=(q?['search','skills','defs']:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
+  if(withStats){
+    const words=q?need('search'):null,keep=e=>!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(words[e.no]||'')).toLowerCase().includes(low);
+    /* Light Cones have no type, no element and no SPD */
+    const tables=Object.entries(STAT_GROUPS).filter(([k])=>(f.show==='all'||f.show===k)&&!(k==='light-cones'&&(ONLY_CHARACTERS.some(x=>f[x].length)||f.sort==='spd'))).map(([,g])=>statTable(g,f,keep)).filter(Boolean);
+    return h('div',{class:'searchpage'},title,box,tables.length?tables:h('p',{class:'mute'},'No matches.'));
+  }
+  const inShow=g=>f.show==='all'||f.show===g;
+  const extra=q?need('search'):[],num=/^\d+$/.test(q),withHidden=!!S.searchHidden;
   const matches=e=>(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra[e.no]||'')).toLowerCase().includes(low);
   /* Currency Wars entries have their own section and search page */
   const hidden=S.ents.filter(e=>e.hidden&&!isCw(e)),hiddenMatches=hidden.filter(matches).length;
   const hiddenPools=new Set(hidden.filter(e=>e.group==='Skill pools').map(e=>e.id));
 
   /* entries: what the sidebar finds, all of it, with the reason */
-  const ents=S.ents.filter(e=>!isCw(e)&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
+  const ents=S.ents.filter(e=>!isCw(e)&&inShow(SLUG[e.group])&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
+    if(!q)return {e,exact:false,why:'',rank:0};
     const exact=String(e.id)===q||(e.ids||[]).some(x=>String(x)===q)||skillsOf(e.no).some(s=>String(s[0])===q);
     const variant=e.group==='Monsters'&&(e.ids||[]).find(x=>String(x).includes(low)&&x!==e.id);
     const skill=skillsOf(e.no).find(s=>String(s[0])===q)||skillsOf(e.no).find(s=>String(s[0]).includes(low));
@@ -58,11 +139,11 @@ function searchPage(){
   }).sort((a,b)=>a.rank-b.rank||GROUPS.indexOf(a.e.group)-GROUPS.indexOf(b.e.group)||String(a.e.label).localeCompare(b.e.label));
 
   /* skills, by ID or name */
-  const sk=need('skills'),skills=sk.list.filter(s=>String(s[0]).includes(low)||s[3].toLowerCase().includes(low))
+  const sk=q?need('skills'):{list:[],files:[]},skills=!inShow('skills')?[]:sk.list.filter(s=>String(s[0]).includes(low)||s[3].toLowerCase().includes(low))
     .sort((a,b)=>(String(b[0])===q)-(String(a[0])===q)||(b[3].toLowerCase().startsWith(low))-(a[3].toLowerCase().startsWith(low))||a[0]-b[0]);
 
   /* ability definitions, by name */
-  const defs=need('defs').all.filter(d=>(withHidden||!(d.kind==='pool'&&hiddenPools.has(d.name)))&&d.name.toLowerCase().includes(low))
+  const defs=!q||!inShow('definitions')?[]:need('defs').all.filter(d=>(withHidden||!(d.kind==='pool'&&hiddenPools.has(d.name)))&&d.name.toLowerCase().includes(low))
     /* modifiers AddModifier makes from a template (ReferenceModifierName) have no definition of their own */
     .concat([...S.instances].filter(([n])=>!S.defs.has(n)&&n.toLowerCase().includes(low)).map(([name,from])=>({name,kind:'made',file:'from '+from.join(', '),parent:'',from})))
     .sort((a,b)=>(b.name.toLowerCase()===low)-(a.name.toLowerCase()===low)||(b.name.toLowerCase().startsWith(low))-(a.name.toLowerCase().startsWith(low))||a.name.localeCompare(b.name));
@@ -81,7 +162,7 @@ function searchPage(){
   const kinds=Object.entries(hidden.reduce((a,e)=>(a[e.group]=(a[e.group]||0)+1,a),{})).map(([g,n])=>n+' '+g.toLowerCase()).join(', ');
   const toggle=hidden.length?h('label',{class:'small'},h('input',{type:'checkbox',checked:withHidden,onchange:e=>{S.searchHidden=e.target.checked;render()}}),' Include hidden entries',
     h('span',{class:'mute'},' ('+kinds+' that the lists leave out'+(!withHidden&&hiddenMatches?'; '+hiddenMatches+' match this search':'')+')')):null;
-  return h('div',{class:'searchpage'},h('h2',null,'Search: ',h('span',{class:'mono'},q)),toggle,
+  return h('div',{class:'searchpage'},title,box,toggle,
     h('p',{class:'mute small'},counts?counts+(num?'. Rows with a shaded background have exactly this ID.':'.'):'No matches.'),...parts);
 }
-export {searchPage};
+export {searchPage, viewerSearch, NO_SEARCH_FILTER, searchParams, readSearchFilter};

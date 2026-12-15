@@ -10,6 +10,8 @@ import {pathName, elementName} from './format.js';
 import {monsterOverview} from './monster.js';
 import {poolSkills, ref} from './ability.js';
 import {keyBlock, textBody} from './text.js';
+import {corrosionLevels} from '../core/corrosion.js';
+import {mechanicLink} from './mechanics.js';
 
 /* a Battle Event's own texts (BattleEventConfig), #1, #2, … filled from its ParamList: the description (DescrptionText,
    a text key) and the action bar's (ActionBarDescrptionText), the latter only where its wording differs (for 120 of
@@ -35,7 +37,11 @@ function overview(en){
         poolSkills(en.pool).map(sk=>h('tr',null,h('td',null,sk.id),h('td',null,sk.title||h('span',{class:'mute'},rows('commonSkill').length?'not in CommonAvatarSkillConfig':'—')),h('td',null,sk.name||''),h('td',null,sk.cfg.SkillType||''),h('td',null,sk.cfg.UseType||''),h('td',null,(sk.cfg.TargetInfo||{}).TargetType||''),h('td',null,sk.abilities.map((n,i)=>[i?', ':'',ref(n,null,true)])))))),
       h('div',{class:'small mute'},'Skills an ability grants by naming this pool. Names, text and parameters come from CommonAvatarSkillConfig'+(rows('commonSkill').length?' (see Skill text).':', which is not in the data folder.')));
   }
-  if(en.group==='Ability files'){const g=abilityGroups(en);return h('p',null,g.count+' abilities, '+g.mods.length+' modifiers and '+g.templates.length+' templates in this file.')}
+  if(en.group==='Ability files'){
+    const g=abilityGroups(en),corrosion=new Set(corrosionLevels().map(l=>l.modifier));
+    return h('div',null,h('p',null,g.count+' abilities, '+g.mods.length+' modifiers and '+g.templates.length+' templates in this file.'),
+      g.mods.some(d=>corrosion.has(d.name))?h('p',{class:'add'},'What the corrosion modifiers do and their values for each level: ',mechanicLink('voracity-corrosion')):null);
+  }
   const facts=[];const f=(k,v)=>{if(v!==undefined&&v!==''&&v!==null)facts.push(h('dt',null,k),h('dd',null,v))};
   f('ID',en.id);
   const links=linkedEntities(en);

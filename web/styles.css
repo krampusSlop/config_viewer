@@ -142,3 +142,7 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 .ownCorrosion{text-decoration:underline 2px var(--corrosion);text-underline-offset:3px}
 .link.corrosion{display:inline-block}.corrosionbox .stats{margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),max-content))}.corrosionbox .link.corrosion{overflow-wrap:normal}.corrosionvalues td:not(:last-child){white-space:nowrap}
 @media (max-width:760px){.corrosionbox .stats{grid-template-columns:1fr}.corrosionbox .stat b{font-size:16px}}
+/* Mechanics pages (ui/mechanics.js), and the search page's tables of base stats */
+.mechanics h3{margin:20px 0 6px}.leveltables{display:flex;flex-wrap:wrap;gap:8px 36px;align-items:flex-start}
+.fline{display:flex;align-items:baseline;gap:8px}.fline>.cap{flex:0 0 92px;margin:6px 0}.fline>.chips{flex:1;margin:4px 0}
+.stattable th.chips{display:table-cell}.stattable td.sorted{font-weight:700}.stattable td.formula{padding-right:18px}
