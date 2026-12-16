@@ -5,7 +5,7 @@ import {val} from '../core/decode.js';
 import {rows} from '../core/text.js';
 import {gameName} from '../core/entities.js';
 import {ownCorrosion} from '../core/scans.js';
-import {corrosionOf, corrosionLevels, corrosionDamage} from '../core/corrosion.js';
+import {corrosionOf, corrosionLevels, corrosionDamage, elationDebt, fullDebt} from '../core/corrosion.js';
 import {h, fmt} from './dom.js';
 import {percent} from './format.js';
 import {textBody, openEntity} from './text.js';
@@ -53,7 +53,13 @@ function corrosionPage(){
   const unused=(c,i)=>c.own&&(i===1)===(c.phase>1);
   const row=(label,note,cell)=>h('tr',null,h('td',null,label,note?h('div',{class:'small mute'},note):null),all.map(c=>h('td',{class:'formula nw'},cell(c))));
   const param=(i,show)=>c=>[show(c.params[i]),unused(c,i)&&(i===1||i===4)?h('div',{class:'small mute'},'not used'):null];
-  const damage=i=>c=>{if(unused(c,i))return '–';const d=corrosionDamage({...c,ratio:c.params[i]},1);return d.elation===d.regular?pct(d.regular):[pct(d.elation),' – ',pct(d.regular)]};
+  const needed=(c,i,debt)=>corrosionDamage({...c,ratio:c.params[i]},1,debt),stops=all.filter(c=>needed(c,4).stops);
+  const round=x=>pct(Math.round(x*1e4)/1e4),range=(d,kind)=>{const best=d[kind],worst=d[kind+'Worst'];return best===worst?round(best):round(best)+' – '+round(worst)};
+  const damage=(i,kind)=>c=>{if(unused(c,i))return '–';const d=needed(c,i);return [range(d,kind),d[kind]===d[kind+'Worst']?null:h('div',{class:'small mute'},'best – worst')]};
+  /* the same with the most Elation Debt, and with Eidolon 6 */
+  const debt=elationDebt(),nihilux=debt&&S.ents.find(e=>e.key===debt.key),e6=x=>h('div',{class:'small mute'},'E6: ',x),phasesOf=i=>i===4?2:1;
+  const inDebt=(i,show)=>c=>unused(c,i)?'–':[show(c,fullDebt(debt,phasesOf(i))),e6(show(c,fullDebt(debt,phasesOf(i),true)))];
+  const start=i=>inDebt(i,(c,d)=>pct(d.start)),debtDamage=(i,kind)=>inDebt(i,(c,d)=>range(needed(c,i,d),kind));
   const out=h('div',null,
     h('p',{class:'desc'},'When its HP would run out in its last phase, the enemy does not die: it gets a new max HP, the Corrosion HP, and is healed to full. From then on each hit takes extra HP and leaves the same amount as Dirty HP, which cannot be healed. A killing blow defeats the enemy only once enough of its HP is Dirty HP; before that it is healed to its current max restorable HP.'),
     levels.length&&levels[levels.length-1].desc?[h('div',{class:'cap'},'In-game text'),textBody(levels[levels.length-1].desc)]:null,
@@ -64,10 +70,21 @@ function corrosionPage(){
       row('Corrosion HP, several phases','part of its last phase’s max HP · MDF_Param5',param(4,pct)),
       row('Extra HP lost to other damage','times the damage · MDF_Param3',param(2,times)),
       row('Extra HP lost to Elation DMG','times the damage · MDF_Param4',param(3,times)),
-      row('Damage needed, one phase','after the heal, part of its max HP',damage(1)),
-      row('Damage needed, several phases','after the heal, part of its last phase’s max HP',damage(4)),
+      row('Damage needed, one phase: all Elation DMG','after the heal, part of its max HP',damage(1,'elation')),
+      row('Damage needed, one phase: no Elation DMG','after the heal, part of its max HP',damage(1,'regular')),
+      row('Damage needed, several phases: all Elation DMG','after the heal, part of its last phase’s max HP',damage(4,'elation')),
+      row('Damage needed, several phases: no Elation DMG','after the heal, part of its last phase’s max HP',damage(4,'regular')),
+      debt?[h('tr',null,h('th',{colspan:String(all.length+1)},'With the most Elation Debt',nihilux?[' (',h('button',{class:'link',onclick:()=>openEntity(nihilux)},nihilux.label),')']:null)),
+        row('Dirty HP at the start, one phase','part of the Corrosion HP',start(1)),
+        row('Dirty HP at the start, several phases','part of the Corrosion HP',start(4)),
+        row('Damage needed, one phase: all Elation DMG','after the heal, part of its max HP',debtDamage(1,'elation')),
+        row('Damage needed, one phase: no Elation DMG','after the heal, part of its max HP',debtDamage(1,'regular')),
+        row('Damage needed, several phases: all Elation DMG','after the heal, part of its last phase’s max HP',debtDamage(4,'elation')),
+        row('Damage needed, several phases: no Elation DMG','after the heal, part of its last phase’s max HP',debtDamage(4,'regular'))]:null,
       h('tr',null,h('td',null,'Modifier'),all.map(c=>h('td',{class:'small'},abilityLink(c.modifier))))),
-    h('p',{class:'small mute'},'Damage needed: all of it Elation DMG – none of it Elation DMG; overkill and Dirty HP from other sources are not counted.'+(all.length>levels.length?' An enemy with a version of its own has the percentages of the phase named above its values, and the values come from its skill.':'')),
+    stops.length?h('p',null,h('b',null,stops.map(c=>c.name||'Level '+c.roman).join(', ')+': '),'once enough of its HP is Dirty HP to defeat it, hits no longer take extra HP or add Dirty HP, and the rest of its HP only takes the damage itself. The hit that gets there still counts in full. At best that hit is also the killing blow; at worst many small hits get there, and the rest of the HP has to be dealt as damage.'):null,
+    debt?h('p',null,h('b',null,'Elation Debt: '),pct(debt.ratio)+' of the HP that the player’s hits take is added as Dirty HP. This goes on during the corrosion, and all of it counts towards the Dirty HP needed to defeat the enemy. The extra HP that the corrosion takes adds none, and neither does damage from other sources, like the shots of Divine Skull’s “Your Turn!”. Up to '+pct(debt.keep)+' of the max HP stays through a phase change. Gaining the Corrosion HP is not a phase change: all of the Elation Debt stays and grows with the new max HP, so the enemy starts with that much less HP. The numbers are for hits by the player that take all HP of the phase before. With E6 each phase starts with at least '+pct(debt.e6)+'.'):null,
+    h('p',{class:'small mute'},'Damage needed: overkill and Dirty HP from '+(debt?'sources not named':'other sources')+' are not counted.'+(all.length>levels.length?' An enemy with a version of its own has the percentages of the phase named above its values, and the values come from its skill.':'')),
     source('StageMonsterInvasionParam',...(all.length>levels.length?['MonsterSkillConfig']:[])));
   /* Aha's support: the event's table says from which progress on each buff holds */
   const support=rows('invasionSupport').map(r=>({r,buff:byKey('stageBuff','ID').get(r.BuffID)})).filter(x=>x.buff).sort((a,b)=>(a.r.BuffLevel||0)-(b.r.BuffLevel||0));

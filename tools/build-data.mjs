@@ -61,7 +61,7 @@ async function build(id,tmp,log){
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
-  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js');
+  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
   const {gameName,buildEntities}=await imp('entities.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
@@ -313,7 +313,7 @@ async function build(id,tmp,log){
   for(const e of monsters){hpChanges(e);sharedHP(e);ownCorrosion(e);monsterEventInfo(e);monsterCharacters(e)}
   eventCreators(0);characterGivers(0);const ec=state.idx.get('eventCreators'),cg=state.idx.get('characterGivers');
   const defsOf=c=>[...c.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),monstersOf=c=>[...c.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])]);
-  write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),ownCorrosion:drop(state.idx.get('ownCorrosion')),monsterEvents:drop(state.idx.get('monsterEvents')),monsterCharacters:drop(state.idx.get('monsterCharacters')),
+  write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),ownCorrosion:drop(state.idx.get('ownCorrosion')),corrosionStops:corrosionStops(),elationDebt:elationDebt(),monsterEvents:drop(state.idx.get('monsterEvents')),monsterCharacters:drop(state.idx.get('monsterCharacters')),
     eventDefs:defsOf(ec),eventMonsters:monstersOf(ec),characterDefs:defsOf(cg),characterMonsters:monstersOf(cg)});
 
   /* entities: what the sidebar needs, plus where the rest of each one lives */

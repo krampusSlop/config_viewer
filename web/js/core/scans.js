@@ -135,6 +135,16 @@ function ownCorrosion(en){
   const list=scanAbilities(en,(o,state,base,param)=>/AddModifier$/.test(o.$type||'')&&isObj(o.ModifierName)&&o.ModifierName.Value===OWN_CORROSION&&targetOf(o.TargetType,state,base,param)==='self'?{modifier:OWN_CORROSION,values:o.DynamicValues||{}}:null);
   c.set(en.key,list);return list;
 }
+/* the corrosion modifiers that stop taking extra HP and adding Dirty HP once enough of the HP is dirty (user, 2026-12-16): where they do
+   it (LoseHP in OnHPChange) asks for MDF_LockActive, which is 0 from then on. So far Divine Skull's own; levels 1 to 4 ask for
+   MDF_FirstTriggered, which stays 1 */
+function corrosionStops(){
+  let c=S.idx.get('corrosionStops');if(c)return c;
+  const some=(o,test)=>Array.isArray(o)?o.some(x=>some(x,test)):isObj(o)&&(test(o)||Object.values(o).some(x=>some(x,test)));
+  const locked=o=>/ByCompareDynamicValue$/.test(o.$type||'')&&isObj(o.DynamicKey)&&o.DynamicKey.Value==='MDF_LockActive',loses=o=>/LoseHP$/.test(o.$type||'');
+  c=S.index.all.filter(d=>/^MCommon_Gluttony_/.test(d.name)&&(d.body._CallbackList||[]).some(e=>e.Event==='OnHPChange'&&some(e,o=>some(o.Predicate,locked)&&some(o.SuccessTaskList,loses)))).map(d=>d.name);
+  S.idx.set('corrosionStops',c);return c;
+}
 function hpChanges(en){
   let c=S.idx.get('hpChanges');if(!c){c=new Map();S.idx.set('hpChanges',c)}
   if(c.has(en.key))return c.get(en.key);
@@ -152,4 +162,4 @@ function hpChanges(en){
   c.set(en.key,list);return list;
 }
 
-export {createdEventId, newCharacterId, idsIn, monsterEventInfo, monsterEvents, monsterCharacters, eventCreators, characterGivers, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, ownCorrosion, hpChanges};
+export {createdEventId, newCharacterId, idsIn, monsterEventInfo, monsterEvents, monsterCharacters, eventCreators, characterGivers, MAXHP_PROPS, targetOf, configBase, scanAbilities, sharedHP, ownCorrosion, corrosionStops, hpChanges};

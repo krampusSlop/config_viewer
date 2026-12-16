@@ -7,11 +7,12 @@
    the third Security Doggo and Comediologist of Pure Fiction 2028). Its field names are scrambled: the number is the MonsterID.
    The values: StageMonsterInvasionParam ParamList, also confirmed in game (King Pom-Pom in Memory of Chaos 1037 comes back with
    23,568,152 HP); the task that reads them has a scrambled name. MazeBuff's list for the same abilities has other numbers.
-   Divine Skull of Indulgence has a version of its own, MCommon_Gluttony_Unique, in phase 2, with values from its PassiveSkill01. */
+   Divine Skull of Indulgence has a version of its own, MCommon_Gluttony_Unique, in phase 2, with values from its PassiveSkill01. It
+   stops taking extra HP and adding Dirty HP once the threshold is reached (corrosionStops; user, 2026-12-16): the rest takes damage only. */
 import {S} from './state.js';
 import {rows} from './text.js';
 import {val, evaluate, stableHash} from './decode.js';
-import {ownCorrosion} from './scans.js';
+import {ownCorrosion, corrosionStops} from './scans.js';
 import {paramMap} from './queries.js';
 import {namedValues} from './entities.js';
 
@@ -52,19 +53,39 @@ function levelOf(p){
 const corrosionLevels=()=>[...rows('invasionParam')].sort((a,b)=>a.InvasionID-b.InvasionID).map(levelOf);
 /* the damage that empties the new HP until the enemy dies, as a part of the new max HP, when every hit takes `extra` times its
    damage on top: each bar of HP splits into damage and Dirty HP, and the next bar is what is not dirty. Overkill is not counted,
-   and neither is Dirty HP from elsewhere (Aha's) */
-function damagePart(threshold,extra){
-  let dirty=0,damage=0,refills=0;
-  for(;;){const bar=1-dirty;damage+=bar/(1+extra);dirty+=bar*extra/(1+extra);if(dirty>=threshold||refills>50)return {damage,refills};refills++}
+   and neither is Dirty HP from elsewhere but debt: Nihilux's Elation Debt, start (there when the new HP begins) and ratio (of the HP
+   that hits take, not of the extra HP; user, 2026-12-16). worst: the same with a version that stops at the threshold (stops), where the hit
+   that reaches it still counts in full: at best it is the killing blow (damage), at worst tiny hits reach the threshold exactly, and
+   all HP but the extra HP taken until then takes damage */
+function damagePart(threshold,extra,stops,debt={start:0,ratio:0}){
+  let dirty=debt.start,damage=0,refills=0,total=0;
+  if(stops&&dirty>=threshold)return {damage:1-dirty,refills,worst:1-dirty};
+  for(;;){const bar=1-dirty;total+=bar;damage+=bar/(1+extra);dirty+=bar*(extra+debt.ratio)/(1+extra);if(dirty>=threshold||refills>50)return {damage,refills,worst:stops?total-extra*(threshold-debt.start)/(extra+debt.ratio):damage};refills++}
 }
-/* new max HP, and the damage needed if all of it is Elation DMG and if none is */
-function corrosionDamage(c,hp){
-  const max=hp*c.ratio,[threshold,,extra,elation]=c.params,e=damagePart(threshold,elation),r=damagePart(threshold,extra);
-  return {max,elation:max*e.damage,regular:max*r.damage,elationRefills:e.refills,regularRefills:r.refills};
+/* new max HP, and the damage needed if all of it is Elation DMG and if none is, each at best and at worst (the same without stops) */
+function corrosionDamage(c,hp,debt){
+  const max=hp*c.ratio,[threshold,,extra,elation]=c.params,stops=corrosionStops().includes(c.modifier),e=damagePart(threshold,elation,stops,debt),r=damagePart(threshold,extra,stops,debt);
+  return {max,stops,elation:max*e.damage,regular:max*r.damage,elationWorst:max*e.worst,regularWorst:max*r.worst,elationRefills:e.refills,regularRefills:r.refills};
 }
+/* Elation Debt, the only Dirty HP that a character adds (Nihilux, found by the names of the inputs; user, 2026-12-16): ratio of the HP
+   lost to the player's hits, keep: the most that stays through a phase change, e6: what Eidolon 6 always has at least and keeps at
+   most (its modifier sets both). The scan of the build has it finished; null without such a character */
+function elationDebt(){
+  if(S.idx.has('elationDebt'))return S.idx.get('elationDebt');
+  const at=n=>stableHash('#'+n+'Ratio');let out=null;
+  for(const en of S.ents){
+    const cfg=en.group==='Characters'&&en.config&&S.configs.get(en.config);if(!cfg||!Object.hasOwn((cfg.d.DynamicValues||{}).Floats||{},at('SkillAeon_P1_DirtyHPConvert')))continue;
+    const pm=paramMap(en,null),read=n=>Number((pm.get(at(n))||{}).value),x={key:en.key,ratio:read('SkillAeon_P1_DirtyHPConvert'),keep:read('SkillAeon_P3_DirtyHPPhaseKeepMax'),e6:read('SkillRank_Rank06_P1_DirtyHPMin')};
+    if(x.ratio>0&&x.keep>=0&&x.e6>=0){out=x;break}
+  }
+  S.idx.set('elationDebt',out);return out;
+}
+/* the most Elation Debt when the corrosion begins: a phase change keeps some, hits that take the rest of the HP add to it, and the
+   new HP is no phase change: the debt stays as a part of it (confirmed in game by the user, 2026-12-16: 25% and 32.5%) */
+const fullDebt=(d,phases,e6)=>{const first=e6?d.e6:phases>1?Math.min(d.ratio,d.keep):0;return {start:first+d.ratio*(1-first),ratio:d.ratio}};
 /* the modifier's inputs MDF_Param1 to 5 with their values, for its page (as queries.js paramMap) */
 function corrosionInputs(c,def,pm){
   if(def&&c&&def.name===c.modifier)c.params.forEach((value,i)=>pm.set(stableHash('MDF_Param'+(i+1)),{label:(c.own?'PassiveSkill01':'Corruption Level '+c.roman)+'['+i+']',where:PARAM_MEANING[i]+' ('+c.source+')',value,given:true,known:true}));
   return pm;
 }
-export {PARAM_MEANING, corrosionOf, corrosionLevels, corrosionDamage, corrosionInputs};
+export {PARAM_MEANING, corrosionOf, corrosionLevels, corrosionDamage, corrosionInputs, elationDebt, fullDebt};

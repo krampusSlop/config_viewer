@@ -31,11 +31,14 @@ function openCorrosion(en,id,ctx,c){
 }
 const link=(c,en,id,ctx,title,...kids)=>h('button',{class:'link corrosion',title:title+'\nOpens the modifier '+c.modifier+' with these values',onclick:()=>openCorrosion(en,id,ctx,c)},kids);
 const more=n=>n?', healed '+(n>1?n+' more times':'once more')+' on the way':'';
-const rangeTitle=(c,d,num)=>d.elation===d.regular?'Damage to deal after the heal to '+num(d.max)+' HP ('+fmt(c.ratio*100)+'% of the phase’s max HP), of any kind'
-  :'Damage to deal after the heal to '+num(d.max)+' HP ('+fmt(c.ratio*100)+'% of the phase’s max HP).\nAll of it Elation DMG: '+num(d.elation)+more(d.elationRefills)+'\nNone of it Elation DMG: '+num(d.regular)+more(d.regularRefills);
+/* a version that stops at the threshold needs more damage the smaller the hits are */
+const bestWorst=(best,worst,num)=>best===worst?num(best):num(best)+' at best, '+num(worst)+' at worst';
+const rangeTitle=(c,d,num)=>d.elation===d.regularWorst?'Damage to deal after the heal to '+num(d.max)+' HP ('+fmt(c.ratio*100)+'% of the phase’s max HP), of any kind'
+  :'Damage to deal after the heal to '+num(d.max)+' HP ('+fmt(c.ratio*100)+'% of the phase’s max HP).\nAll of it Elation DMG: '+bestWorst(d.elation,d.elationWorst,num)+more(d.elationRefills)+'\nNone of it Elation DMG: '+bestWorst(d.regular,d.regularWorst,num)+more(d.regularRefills)+
+    (d.stops?'\nAt worst: many small hits, as it stops taking extra HP once enough of its HP is Dirty HP':'');
 const NOT_COUNTED='\nWithout overkill and Dirty HP from other sources';
 /* whole numbers: they are a guide, and the exact ones are on the enemy's page */
-const whole=x=>Math.round(x).toLocaleString('en-US'),rangeText=(d,num)=>d.elation===d.regular?[num(d.regular)]:[num(d.elation),' – ',num(d.regular)];
+const whole=x=>Math.round(x).toLocaleString('en-US'),rangeText=(d,num)=>d.elation===d.regularWorst?[num(d.elation)]:[num(d.elation),' – ',num(d.regularWorst)];
 /* under an enemy's HP in a stage */
 function corrosionLine(c,en,id,ctx,phases){
   const p=phases[Math.min(c.phase,phases.length)-1],hp=p&&p.hp;if(hp===undefined)return null;
@@ -52,7 +55,7 @@ function corrosionBlock(en,r,t,levelRow,ctx){
   return h('div',{class:'add corrosionbox'},h('div',{class:'cap'},mechanicLink('voracity-corrosion','Voracity Corrosion'),c.phase>1?' · phase '+c.phase:''),h('div',{class:'stats'},
       card('Corruption level',to(titleOf(c),c.own?'its own version':c.sign+' Level '+c.roman)),
       card('Corrosion HP',to('The new max HP after the first killing blow',num(d.max)),fmt(c.ratio*100)+'% of '+(c.phase>1?'phase '+c.phase+'’s max HP':'its max HP')),
-      card('Damage to Corrosion needed',to(rangeTitle(c,d,whole)+NOT_COUNTED,rangeText(d,num)),d.elation===d.regular?'of any kind':'all Elation DMG – no Elation DMG')),
+      card('Damage to Corrosion needed',to(rangeTitle(c,d,whole)+NOT_COUNTED,rangeText(d,num)),d.elation===d.regularWorst?'of any kind':d.stops?'all Elation DMG at best – no Elation DMG at worst':'all Elation DMG – no Elation DMG')),
     c.turns.length?h('div',{class:'small mute'},turnsText(c)):null,
     c.body?h('div',{class:'small mute'},'In phase '+c.phase+' it is on ',monsterLink(c.body),', the body that fights then.'):null);
 }
