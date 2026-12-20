@@ -9,8 +9,11 @@
    Investment Strategies: GridFightAugment (cwAugment), GridFightSeasonAugment (cwSeasonAugment), GridFightAugmentRemark
      (cwAugmentRemark), GridFightAugmentMazebuff (cwAugmentBuff: the stage buffs that add their battle abilities).
    Investment Environments: GridFightPortalBuff (cwPortal), GridFightSeasonPortal (cwSeasonPortal), GridFightPortalRemark
-     (cwPortalRemark); what one shows: GridFightBasicBonusPoolV2 (cwBonus) and GridFightCombinationBonus (cwComboBonus),
-     read by the build only, and GridFightNpcConfig (cwNpc).
+     (cwPortalRemark); the supplies a run starts with: GridFightBasicBonusPoolV2 (cwBonus) and GridFightCombinationBonus
+     (cwComboBonus), by rank GridFightDivisionStage (cwRankStage), GridFightDivisionInfo (cwRankInfo) and
+     GridFightDivisionLevelShow (cwRankName), read by the build only (cwSupplies), and GridFightNpcConfig (cwNpc).
+   Advantage Layout: GridFightTalent (cwTalent), GridFightSeasonTalent (cwSeasonTalent; Season 1's: cwSeasonTalentOld), and
+     the item they cost from ItemConfig (cwTalentItem, made here like cwCoin).
    Voyage Companions: GridFightPetPal (cwPal), GridFightPetPalEff (cwPalEff), GridFightPetPalEffHandBook (cwPalBook).
    Opponents: GridFightCamp (cwCamp), GridFightCampSeason (cwCampSeason: each season's enemies), GridFightMonster
      (cwMonster: each enemy's MonsterTier); the enemies are the Viewer's monsters (MonsterConfig).
@@ -27,6 +30,7 @@
 import {S} from './state.js';
 import {rows, text, keyText} from './text.js';
 import {stem, val} from './decode.js';
+import {versionOf} from './classify.js';
 
 const plain=h=>{const t=text(h);return t===undefined?undefined:String(t).replace(/<[^>]*>/g,'')};
 /* the kinds: their group, address, names and the index's tabs (the sidebar's groups). Tab names are the game's where
@@ -57,10 +61,13 @@ const KIND={
      store", "Cyrene's Poems" */
   goods:{group:'Currency Wars Store Items',path:'store-item',landing:'store-items',title:'Store Items',one:'Store Item',many:'Store Items',
     tabs:[['miracles','Aha’s Miracles'],['miracles7','Aha’s ascended Miracles'],['trail','Trailblaze Store'],['market','Jade’s black market'],['poems','Cyrene’s Poems']]},
+  /* not an index: the game's Advantage Layout screen, with its two tabs */
+  advantage:{group:'Currency Wars Advantages',path:'advantage',landing:'advantage-layout',title:'Advantage Layout',one:'Advantage',many:'Advantages',
+    tabs:[['permanent','Permanent Advantage'],['seasonal','Seasonal Advantage']]},
 };
 const KINDS=Object.keys(KIND);
 /* the kinds whose pages have an Abilities tab, and a Skill text tab */
-const KIND_ABILITIES=new Set(['servant','bond','strategy','affix','goods']),KIND_TEXT=new Set(['servant']);
+const KIND_ABILITIES=new Set(['servant','bond','strategy','affix','goods','advantage']),KIND_TEXT=new Set(['servant']);
 const KIND_TABS=KINDS.flatMap(k=>KIND[k].tabs);
 const kindOfGroup=g=>KINDS.find(k=>KIND[k].group===g);
 /* the first row of each ID */
@@ -209,7 +216,22 @@ function strategyEntities(){
    GridFightGrantBonus 11166) is for a bonus of 99 of it. In 28 of the 30 Index Funds its amount and the costs of the two
    characters shown add up to 8 (Bloodflame's 9, and 7 for the one not in the index);
    RandomAvatar [cost, star] is a random character of that cost (its Value is the cost). Build only: the result is in
-   the entries (cw.shown, cw.later). */
+   the entries (cw.supplies, cw.later).
+   Starting supplies (user, 2026-12-20: "add the full starting supplies except for the ones from Gold Blessing and Sustained
+   Combat"; Talent Reserve's description calls them so). A run starts with list 90000, which no table names: 3 Gold Coins, 2
+   random 1-Cost characters and one of a random pool (SUPPLY_POOL), as the user sees it in game; and with what its
+   environment gives. Some environments have supplies of their own in place of that list (cw.whole): the Index Funds, whose
+   ShowBonusIDList is all there is (checked in game by the user), told by its Gold Coins, which no other environment's list
+   has; and Talent Reserve ("Starting supplies are replaced with …"), by list 40028 (OWN_SUPPLIES; inferred: nothing names
+   it, but both came in 4.2 and it has the 3 random 3-Cost characters; its reward 30000 is in no table).
+   What an environment gives at the start is its ShowBonusIDList and ShowNpcIDList, or only in its description (ENV_GIVES, by
+   hand; a new environment does without: its description is on the same page).
+   The wrench goes by rank: GridFightDivisionStage names the text "The match starts with a "Precision Disassembly Wrench"" at
+   the first rank and "… but instead starts with a "Disassembly Wrench"" at Investment Master (WRENCH, by text key) */
+/* the random pool of list 90000 is on the server only, so without odds. What it gives is inferred: the lists 11901 and 11902,
+   next to 11900 (the 2 random 1-Cost characters) and named by nothing, are the two things the user has seen in its place */
+const SUPPLIES=90000,SUPPLY_POOL={20012:[11902,11901]},OWN_SUPPLIES={144:40028};
+const WRENCH={GridFight_EnvironmentDesc_Spanner_Active:350102,GridFight_EnvironmentDesc_Spanner_InActive:350101};
 /* the bonus types that are a resource of a run, as GridFightGamePlayResource calls them */
 const BONUS_RESOURCE={Refresh:'ShopRefresh',Exp:'Exp',GlobalHp:'GlobalHP',TrailblazeShopCoin:'TrailblazeShopCoin',SpotLightReplaceCnt:'SpotLightResetPoint',SpotLightFreeRefreshCnt:'SpotLightRefreshPoint'};
 function bonusItems(ids){
@@ -231,16 +253,43 @@ function bonusItems(ids){
       else out.push({t:'other',type:t||'none',param:b.BonusTypeParam,params:p.length?p:undefined,n,bonus:id});
     }return}
     if(combo.has(id)&&depth<4){const c=combo.get(id);(c.CombinationBonusList||[]).forEach((x,i)=>add(x,(n||1)*((c.BonusNumberList||[])[i]||10000)/10000,depth+1));return}
+    if(SUPPLY_POOL[id]&&SUPPLY_POOL[id].every(x=>combo.has(x))){out.push({t:'either',of:SUPPLY_POOL[id].map(x=>bonusItems([x])),n,bonus:id});return}
     out.push({t:'unknown',id,n});
   };
   for(const id of ids||[])add(id,undefined,0);
   return out.length?out.map(x=>x.n===1||x.n===undefined?Object.assign(x,{n:undefined}):x):undefined;
 }
+/* what an environment gives at the start by its description alone. p: its EffectParamList (the description's #1, …); l: what its
+   list shows (Rookie Veterans' shows its Intern Projector once, the description gives 2) */
+const ENV_GIVES={103:p=>[{t:'gold',n:p[0],note:'a crystal ore'}],109:p=>[{t:'random',cost:4,n:p[0]}],113:p=>[{t:'gold',n:p[0]},{t:'text',text:'what the random Investment Environment gives'}],118:()=>[{t:'equipcat',cat:3}],
+  133:p=>[{t:'random',some:true,cost:5,star:2,note:'can be deployed after '+p[0]+' Nodes'}],134:p=>[{t:'text',text:'“Surprise Box”',note:'opens after '+p[0]+' Nodes'}],
+  136:p=>[{t:'random',cost:1,star:p[0],note:'damage-dealing'}],137:p=>[{t:'random',cost:2,star:p[0]}],150:p=>[{t:'res',id:'ShopRefresh',n:p[0]}],151:p=>[{t:'res',id:'SpotLightRefreshPoint',n:p[1]}],
+  152:(p,l)=>l.map(x=>({...x,n:p[0]}))};
+/* an environment's part of the starting supplies; whole: the list that is there in place of the normal ones */
+function environmentSupplies(r){
+  const list=OWN_SUPPLIES[r.ID],shown=bonusItems(r.ShowBonusIDList)||[];
+  if(list&&rows('cwComboBonus').some(x=>x.BonusID===list))return {supplies:bonusItems([list]),whole:list};
+  if(shown.some(x=>x.t==='gold'))return {supplies:shown,whole:r.ShowBonusIDList[0]};
+  const own=[...(ENV_GIVES[r.ID]?ENV_GIVES[r.ID]((r.EffectParamList||[]).map(x=>Number(val(x))),shown):shown),...(r.ShowNpcIDList||[]).map(id=>({t:'npc',id}))];
+  /* said: by its description. picks: Blue Ocean, which enters a random environment: if that one has supplies of its own in place of
+     the normal ones, like an Index Funds, those are what it gives (assumed by the user, 2026-12-20, until seen in game) */
+  return own.length?{supplies:own.map(x=>x.n===1?{...x,n:undefined}:x),said:ENV_GIVES[r.ID]?true:undefined,picks:r.ID===113||undefined}:{};
+}
+/* build only: the supplies every run starts with, as the tables they are in are not sent: {Of:'normal', List, Items} (the either-or
+   last), and per season {Of:'wrench', Level, Rank (its name), Key, Item} from the rank each wrench is given at on */
+function suppliesTable(){
+  if(S.tables.cwSupplies||!rows('cwPortal').length)return;
+  const info=new Map(rows('cwRankInfo').map(r=>[r.ID,r])),normal=rows('cwComboBonus').some(r=>r.BonusID===SUPPLIES)?bonusItems([SUPPLIES]):null;
+  const wrench=rows('cwRankStage').flatMap(r=>{
+    const i=info.get(r.DivisionID)||{},key=(r.UniqueEnvironmentDescList||[]).find(k=>WRENCH[k]),name=rows('cwRankName').find(x=>x.SeasonID===i.SeasonID&&x.DivisionLevel===i.DivisionLevel);
+    return key&&i.DivisionLevel?[{Of:'wrench',SeasonID:i.SeasonID,Level:i.DivisionLevel,Rank:name&&name.DivisionName,Key:key,Item:WRENCH[key]}]:[]});
+  S.tables.cwSupplies=[...(normal?[{Of:'normal',List:SUPPLIES,Items:normal.sort((a,b)=>(a.t==='either')-(b.t==='either'))}]:[]),...wrench.sort((a,b)=>a.SeasonID-b.SeasonID||a.Level-b.Level)];
+}
 function environmentEntities(){
   const list=rows('cwPortal');if(!list.length)return [];
   const seasons=seasonsOf('cwSeasonPortal','PortalID');
   return firstRows(list).map(r=>({group:KIND.environment.group,id:r.ID,label:plain(r.PortalBuffTitle)||'Investment Environment '+r.ID,sub:'',row:r,
-    cw:{kind:'environment',tab:r.IfInBook?'env':'envother',seasons:seasons.get(r.ID)||[],shown:bonusItems(r.ShowBonusIDList),later:bonusItems(r.DelayedShowBonus)},
+    cw:{kind:'environment',tab:r.IfInBook?'env':'envother',seasons:seasons.get(r.ID)||[],...environmentSupplies(r),later:bonusItems(r.DelayedShowBonus)},
     icon:r.IconPath||undefined,search:r.JsonPath?stem(r.JsonPath):''}));
 }
 /* ----- Voyage Companions (GridFightPetPal) -----
@@ -417,6 +466,58 @@ function goodsAbility(r){
   const fits=rows('cwGoodsBuff').filter(b=>Math.fround(b.ID)===Math.fround(ref)&&nums(b.ParamList).every((x,i)=>Math.abs(x-rest[i])<1e-6)).sort((a,b)=>b.ParamList.length-a.ParamList.length);
   return fits.length?stageAbilities([fits[0]]):undefined;
 }
+/* ----- Advantage Layout (GridFightTalent, GridFightSeasonTalent) -----
+   User, 2026-12-20: "add an Advantage Layout section to CW, there is a Permanent Advantage and Seasonal Advantage". The 13
+   permanent ones stay from season to season; a season's 40 can be deployed once all of those are ("Please complete the layout
+   of all permanent Advantages first") and start anew each season (the season's notes). PreTalentIDList: what must be deployed
+   first. One of them is enough, but an Advantage with IsImportant needs them all: the user's screenshot has Break Boost (2041)
+   deployed without DEF Boost (2031), and Victory Commendation (3011) locked with two of its three. NextTalentIDList is empty.
+   The IDs follow the game's screen: 2032 is part 2, column 3, the 2nd from the top.
+   4.7 replaced Season 1's and gave their text keys to Season 2's, so Season 1's are version 4.6's, with the texts of that
+   version (4.6/GridFightSeasonTalent.json and its TextMaps; core/indexer.js addTexts). Both are optional: without one of them
+   Season 1 has the permanent ones only, as today's texts would describe Season 2's.
+   Battle abilities: the three stage buffs of GridFightTalentMazebuff, numbered after Season 1's Advantages (35602011: 2011).
+   Season 2's are linked by hand: the ability does what the description says, with its values */
+const ADVANTAGE_BUFF={1:{2011:[35602011],2061:[35602061],4031:[35604031]},2:{2011:[35602011,35602061],4031:[35604031]}};
+function advantageEntities(){
+  const now=rows('cwSeasonTalent'),seasons=new Set(now.map(r=>r.SeasonID)),old=rows('cwSeasonTalentOld').filter(r=>!seasons.has(r.SeasonID)&&String(val(r.EffectTitle)).includes('|'));
+  const list=[...new Map([...rows('cwTalent'),...old,...now].map(r=>[(r.SeasonID||'')+'|'+r.ID,r])).values()];if(!list.length)return [];
+  advantageItem(old);
+  const buffs=rows('abilityParams').filter(r=>stem(r.__file)==='GridFightTalentMazebuff');
+  return list.map(r=>{const s=r.SeasonID;return {group:KIND.advantage.group,id:s?'s'+s+'-'+r.ID:r.ID,label:plain(r.EffectTitle)||'Advantage '+r.ID,sub:String(r.ID),row:r,
+    cw:{kind:'advantage',tab:s?'seasonal':'permanent',seasons:s?[s]:[],sid:r.ID,order:(s?1e4*(100-s):0)+r.ID,abilities:stageAbilities(((ADVANTAGE_BUFF[s]||{})[r.ID]||[]).map(id=>buffs.find(b=>b.ID===id)).filter(Boolean))},
+    icon:r.IconPath||undefined,search:r.JsonPath?stem(r.JsonPath):''}});
+}
+/* build only: the item Advantages cost (GridFight_TalentPointItemID: Phantasmal Orb, called Equivalent Banknote in Season 1) as a
+   table of its own, as the browser never gets ItemConfig: its row now, then older versions', each with the seasons it is of */
+function advantageItem(old){
+  if(S.tables.cwTalentItem)return;
+  const c=rows('cwConst').find(r=>r.ConstValueName==='GridFight_TalentPointItemID'),is=r=>c&&c.Value&&r.ID===c.Value.IntValue,of=l=>[...new Set(l.map(r=>r.SeasonID))];
+  S.tables.cwTalentItem=[...rows('item').filter(is).map(r=>({...r,Seasons:of(rows('cwSeasonTalent'))})),
+    ...rows('itemOld').filter(is).map(r=>({...r,Seasons:of(old.filter(x=>versionOf(x.__file)===versionOf(r.__file)))}))];
+}
+/* the least each Advantage of a layout costs together with everything it needs: ID -> sum. It looks at every set that can be
+   deployed, in parts: from the first Advantage, or one that needs all before it, up to the next such one (691 sets at most in
+   today's layouts). A layout too branched for that gets none */
+function advantageTotals(list){
+  const out=new Map(),pre=r=>r.PreTalentIDList||[],cost=r=>r.Cost||0;
+  for(let part=list.find(r=>!pre(r).length),base=0;part&&!out.has(part.ID);){
+    const sets=new Map([[String(part.ID),[[part.ID],base+cost(part)]]]);let next,nextBase=Infinity;
+    /* sets found on the way are visited too */
+    for(const [ids,sum] of sets.values()){
+      if(sets.size>2e4)return new Map();
+      for(const id of ids)if(!(out.get(id)<=sum))out.set(id,sum);
+      for(const r of list){
+        if(!pre(r).length||ids.includes(r.ID))continue;
+        if(r.IsImportant){if(sum<nextBase&&pre(r).every(p=>ids.includes(p))){next=r;nextBase=sum}continue}
+        if(!pre(r).some(p=>ids.includes(p)))continue;
+        const more=[...ids,r.ID].sort((a,b)=>a-b),k=more.join();if(!sets.has(k))sets.set(k,[more,sum+cost(r)]);
+      }
+    }
+    part=next;base=nextBase;
+  }
+  return out;
+}
 /* the Off-Field, On-Field and memosprite skills that another character changes (GridFightSpecialModify: Cyrene per stack of
    "Epic of Chrysos", Aha with THEIR Eidolon 2), one row per change instead of one per star, with the skill's name. Build
    only: the result is a table of its own, cwModify, as the names are in tables too large for one page */
@@ -434,7 +535,7 @@ function modifyTable(){
   }
   S.tables.cwModify=[...by.values()];
 }
-function moreEntities(prev){modifyTable();givesTable();return [...bondEntities(),...strategyEntities(),...environmentEntities(),...companionEntities(),...opponentEntities(),...affixEntities(),...itemEntities(),...goodsEntities(prev)]}
+function moreEntities(prev){modifyTable();givesTable();suppliesTable();return [...bondEntities(),...strategyEntities(),...environmentEntities(),...companionEntities(),...opponentEntities(),...affixEntities(),...itemEntities(),...goodsEntities(prev),...advantageEntities()]}
 /* why the Abilities tab shows these abilities (queries.js abilityGroups) */
 function kindAbilityBasis(en){
   if(en.cw.kind==='strategy')return strategyAbilityBasis(en);
@@ -444,6 +545,7 @@ function kindAbilityBasis(en){
   const own=list.filter(a=>!a.of),versions=list.length>own.length?' Its versions’ abilities are the ones the stage buffs of their own levels name.':'';
   const why=k==='bond'&&!own.length?versions.trim():k==='bond'&&own.some(a=>a.byName)?'Linked by name: the stage buffs of its levels (GridFightTraitMazebuff) name no ability (InBattleBindingKey is empty), but '+own[0].name+' is named after its ID, as the abilities of the Bonds whose buffs name one are.'+versions
     :k==='bond'?'Each Bond level (GridFightTraitLayer) names a stage buff (MazebuffID, GridFightTraitMazebuff) whose InBattleBindingKey is the stage ability.'+versions
+    :k==='advantage'?'Stage buff '+own.flatMap(a=>a.buffs).join(', ')+' (GridFightTalentMazebuff; its InBattleBindingKey is the ability). The buffs are numbered after Season 1’s Advantages; no table ties them to Season 2’s, but the ability does what the description says, with its values.'
     :k==='affix'?'Stage buff '+own.flatMap(a=>a.buffs).join(', ')+' (GridFightAffixMazebuff; its InBattleBindingKey is the ability). No table ties it to the Affix: it has the Affix’s parameters, and its ability does what the description says. RuleParamList often names another Affix’s buff.':'';
   return why+(missing.length?' Not in the data folder: '+missing.join(', ')+'.':'')+(en.row&&en.row.JsonPath?' Its level config, '+stem(en.row.JsonPath)+'.json, is not in the game data.':'');
 }
@@ -506,4 +608,4 @@ function profitData(ownerOf){
   return {seasons,unlockers:Object.fromEntries(unlockers)};
 }
 
-export {STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, profitData};
+export {advantageTotals, STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, profitData};

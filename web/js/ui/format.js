@@ -28,7 +28,9 @@ const array=items=>h('span',null,'[',items.map((x,i)=>[i?', ':'',x]),']');
 function tableData(sources){
   const out=h('div'),all=sources.filter(([,r])=>r&&Object.keys(r).length);
   const gallery=imageRefs(Object.assign({},...all.map(([,r])=>r)));if(gallery)out.append(gallery);
-  for(const [label,r] of all){const clean=Object.assign({},r);delete clean.__file;out.append(h('details',null,h('summary',null,label),h('pre',null,JSON.stringify(clean,null,2))))}
+  /* a text of an older version is filed under "4.6|<hash>" (core/indexer.js addTexts): the row has the hash */
+  const plain=(k,v)=>k==='Hash'&&typeof v==='string'?v.replace(/^[\d.]+\|/,''):v;
+  for(const [label,r] of all){const clean=Object.assign({},r);delete clean.__file;out.append(h('details',null,h('summary',null,label),h('pre',null,JSON.stringify(clean,plain,2))))}
   return out;
 }
 function monsterLink(id){

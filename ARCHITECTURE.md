@@ -11,7 +11,8 @@
 - `web/js/ui/`: the pages. `app` draws, `router` handles addresses and history, `prefetch` holds speed hints,
   `images` resolves game image paths, `crumbs` draws the path above a page's title, the rest is the prototype's view code
   split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwservants` (the characters' servants),
-  `cwmore` (the other categories, Expected Profit), `cwtables` (Store Items, the characters' special tables).
+  `cwmore` (the other categories, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
+  (the Advantage Layout).
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
@@ -76,8 +77,9 @@ the characters' servants (ID: the character's),
 `#/cw/investment-strategy/ID?tab=abilities`, `#/cw/investment-environment/ID`, `#/cw/voyage-companion/ID`,
 `#/cw/opponent/ID`, `#/cw/affix/ID?tab=abilities` their entries, `#/cw/items` and `#/cw/item/ID` the items no index lists
 (resources have words for IDs: `#/cw/item/Exp`), `#/cw/store-items` and `#/cw/store-item/ID?tab=abilities` the Store Items
-(`#/cw/store-item/320`, `#/cw/store-item/trailblaze-101`) (`KIND` in `core/cwmore.js`), `#/cw/expected-profit` the season's
-quests, and
+(`#/cw/store-item/320`, `#/cw/store-item/trailblaze-101`), `#/cw/advantage-layout` and `#/cw/advantage/ID?tab=abilities` the
+Advantage Layout (`#/cw/advantage/1031`; a season's: `#/cw/advantage/s2-2011`) (`KIND` in `core/cwmore.js`), `#/cw/expected-profit` the
+season's quests, and
 `#/cw/search?q=TEXT&show=plot&index=basic&etags=1,6&ematch=all&ptags=1,7&pmatch=all&pdiff=0,3&group=miracles,trail&plane=1,3&season=all` its search page
 with filters (see "Currency Wars" below; `tags=`, `match=`, `diff=` are still read as `ptags=` …, `btype=` and `quality=` as
 `group=`); `season=` is left out for the latest season, `season=all` is all seasons together.
@@ -131,15 +133,17 @@ folder changes nothing, with these exceptions:
   `GridFightPortalBuff`, `GridFightSeasonPortal`, `GridFightPortalRemark`, `GridFightNpcConfig`, `GridFightBasicBonusPoolV2`,
   `GridFightCombinationBonus`, `GridFightPetPal`, `GridFightPetPalEff`, `GridFightPetPalEffHandBook`, `GridFightCamp`,
   `GridFightCampSeason`, `GridFightMonster`, `GridFightAffixConfig`, `GridFightAffixMazebuff`, `GridFightForge`,
-  `GridFightGamePlayResource`, `GridFightSeasonModule`, the store and special tables named under "Currency Wars" below,
+  `GridFightGamePlayResource`, `GridFightTalent`, `GridFightSeasonTalent`, `GridFightDivisionStage`, `GridFightDivisionInfo`,
+  `GridFightDivisionLevelShow`, `GridFightSeasonModule`, the store and special tables named under "Currency Wars" below,
   `ActivityQuestRewardConfig`, `ActivityQuestRewardTab`, `ActivityQuestRewardData`, `QuestData`, `FinishWay`,
   `RewardData` and `ItemConfig`; `CW_TABLES` in `classify.js`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
-  GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the quest, reward and item tables). Three
-  tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwModify`, GridFightSpecialModify by skill, and
-  `cwGives`, what the Bonds' trials and amounts give. `AvatarConfigEnhanced`
+  GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
+  reward and item tables). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give, and
+  `cwSupplies`, what every run starts with. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
   "AvatarSkill" and "Avatar" in a name tell some skill and source tables apart. So keep the game's file names (an
   8-character hash prefix such as `0a1b2c3d-` is ignored).
@@ -164,8 +168,12 @@ folder changes nothing, with these exceptions:
 - **Older versions:** a folder at the top of the data folder named after a game version (`4.6`) holds files of that version,
   for what the current one no longer has (user, 2026-12-12). It is optional. Its tables are kept apart from the current
   ones of the same name, and only those in `OLD_TABLES` (`classify.js`) are read: `GridFightAffixConfig` as `cwAffixOld`,
-  Season 1's Affixes. Its TextMaps fill in texts the current ones lack (they are read first, so the current ones win) and
-  may hold just those. Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
+  Season 1's Affixes, `GridFightSeasonTalent` as `cwSeasonTalentOld`, Season 1's Seasonal Advantages, and `ItemConfig` as
+  `itemOld`, just the row of the item they cost, which had another name and icon. Its TextMaps fill in texts the current ones
+  lack (they are read first, so the current ones win) and may hold just those. The game also gives a text key another text in a
+  later version (Season 2's Advantages took over the keys of Season 1's), so each text of an older version is also filed under
+  "4.6|<hash>", and the rows of its tables refer to it so (`addTexts`, `withOldTexts` in `core/indexer.js`); a row's raw data on
+  a page shows the plain hash. Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
 - **Folder names** only show in the site: an Ability file's address is its path inside the data folder
   (`#/files/Config/ConfigAbility/…`, so moving it changes its address); a skill pool's subtitle is its folder (none for
   `ConfigCommonSkillPool`); pools in `FateRin` or `GridFight` folders are hidden from the lists; two Ability files with
@@ -504,13 +512,23 @@ home cards and search page; links to them (`openEntity`) open the section.
     or the one found by reading the abilities (6, `AUGMENT_READ`). The Abilities tab says so, and that the level config
     (`JsonPath`) is not in the game data.
   - Investment Environments (`GridFightPortalBuff`, seasons `GridFightSeasonPortal`): All Investment Environments
-    (IfInBook; Season 2: 72 of 73, the user's count). What one shows in game: `ShowBonusIDList` and `DelayedShowBonus`,
+    (IfInBook; Season 2: 72 of 73, the user's count). What one gives: `ShowBonusIDList` (at the start) and `DelayedShowBonus` (later),
     bonuses of `GridFightBasicBonusPoolV2` (Item: equipment; SpecificAvatar: a character by its character ID, which in
     Season 2 is not the Currency Wars ID: 1221 Yunli is 122102, so it is shown as the season's character; RandomAvatar
     [cost, star]: a random character; BonusID 1: Gold Coins, as the quest "Claim the 99 Gold Coins" grants 99 of
     it) or
     `GridFightCombinationBonus` (BonusNumberList / 10000 of each: Scent of Gunpowder shows 2 Basic Weapon Box, its #1);
-    the build resolves them (`cw.shown`, `cw.later`), and `ShowNpcIDList` (`GridFightNpcConfig`: Peppy).
+    the build resolves them (`cw.supplies`, `cw.later`), and `ShowNpcIDList` (`GridFightNpcConfig`: Peppy).
+    Starting supplies (user, 2026-12-20), on each environment's page and in every row of the table: what it gives itself, the
+    normal supplies, and the wrench of the rank; not what the Advantages Gold Blessing and Sustained Combat add. Normal: list
+    90000, which no table names, 3 Gold Coins, 2 random 1-Cost characters and a server-only pool (20012) whose two outcomes are
+    inferred (`SUPPLY_POOL`) and as the user sees them in game. In place of it (`cw.whole`): an Index Funds' own list (told by its
+    Gold Coins; the user checked in game that it is all one gets) and Talent Reserve's 40028 (`OWN_SUPPLIES`, inferred), whose reward
+    30000 is in no table and stays that number (user). By rank: `GridFightDivisionStage`'s text keys (`WRENCH`): Precision
+    Disassembly Wrench, from Investment Master on Disassembly Wrench. By hand: what 11 environments give at the start by their
+    description alone (`ENV_GIVES`); a new one without an entry shows the normal supplies, and its description stands above them.
+    Blue Ocean (`cw.picks`) gives its Gold Coins and the supplies of the environment it picks: an Index Funds' in place of the normal
+    ones (assumed, user 2026-12-20).
   - Voyage Companions (`GridFightPetPal`, by Sort): 11 in the index (the user's count; Little Raccoon, ID 1, has no
     description and no effects). Effects (`GridFightPetPalEff` SwitchDesc) grouped as `GridFightPetPalEffHandBook`
     groups them. Season: inferred from the image paths (`…/Season2/…`); the data gives none.
@@ -549,6 +567,15 @@ home cards and search page; links to them (`openEntity`) open the section.
     (`bonusItems`). Battle abilities: 14 Miracles, linked by their first parameter like Investment Strategies
     (`GridFightEhanceMazebuff`), and the 7 Trailblaze goods of Type MazeBuff (`GridFightTraitMazebuffS2`). Crystal ores
     (`GridFightOrb`) are neither items nor store items (user); the build reads them for what they hold.
+  - Advantage Layout (user, 2026-12-20; `advantageEntities`, pages in `ui/cwadvantages.js`): the 13 Permanent Advantages
+    (`GridFightTalent`) and a season's 40 Seasonal Advantages (`GridFightSeasonTalent`; Season 1's from version 4.6, see "Older
+    versions"; without that folder Season 1 has the permanent ones only, with a note). No drawing of the game's screen, but a table with
+    what each needs (`PreTalentIDList`: "any of" them, or "all of" them for an `IsImportant` one; from the user's screenshot), what
+    it opens, its cost and its total, the least it costs with everything it needs (`advantageTotals`). Seasonal ones need every
+    permanent one first (the game: "Please complete the layout of all permanent Advantages first") and start anew each season. They cost the
+    item `GridFight_TalentPointItemID`, Phantasmal Orb (Season 1: Equivalent Banknote), which is shown on this page and not among
+    the Items (user: those are a run's). Entry IDs: the table's for permanent ones, `s2-2011` for a season's, as both seasons
+    use the same; `cw.sid` is the one shown. Battle abilities: three, from `GridFightTalentMazebuff` (`ADVANTAGE_BUFF`, by hand).
   Search filters (user, 2026-12-12: "filters by subcategory"): every category by its groups (`group=`, `GROUP_TABS` in
   `ui/cw.js`: a character's cost, a Bond's index tab, a strategy's quality, an item's type, a store), shown where the
   season has at least two; a group narrows only its own category's list. Every result table has a Seasons column

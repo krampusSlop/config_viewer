@@ -85,7 +85,7 @@ const SHOW=[['all','All'],['chars','Characters'],['servant',KIND.servant.title],
 const equipFiltering=f=>f.index.length>0||f.etags.length>0,plotFiltering=f=>f.tags.length>0||f.diff.length>0;
 /* the groups of each category, and what its groups are */
 const GROUP_TABS={chars:COST_TABS,...Object.fromEntries(KINDS.map(k=>[k,KIND[k].tabs]))},GROUP_KEYS=Object.values(GROUP_TABS).flat().map(([t])=>t);
-const GROUP_LABEL={chars:'Cost',bond:'Bond Index',strategy:'Quality',item:'Type',goods:'Store'};
+const GROUP_LABEL={chars:'Cost',bond:'Bond Index',strategy:'Quality',item:'Type',goods:'Store',advantage:'Layout'};
 const groupsOf=(f,k)=>(f.groups||[]).filter(t=>GROUP_TABS[k].some(([x])=>x===t)),planesOf=(f,k)=>k==='strategy'?f.splane||[]:[];
 const groupFiltering=(f,k)=>groupsOf(f,k).length+planesOf(f,k).length;
 const groupKeep=(f,k)=>{const g=groupsOf(f,k),planes=planesOf(f,k);return e=>(!g.length||g.includes(e.cw.tab))&&(!planes.length||planes.some(p=>e.cw.planes.includes(p)))};
@@ -669,6 +669,8 @@ function iconFollowed(s,at,name){
 }
 const cwText=(s,params)=>String(s).replace(/<property\s+type=(\w+)\s*(?:display=(\w+))?[^>]*>/gi,(m,type,display,at,all)=>{const n=propertyName(type);return display==='icon'?(iconFollowed(all,at+m.length,n)?'':'['+n+']'):n})
   .replace(/<variableproperty\s+name=(\w+)[^>]*>/gi,(m,name)=>'['+propertyName(name)+']')
+  /* Flank Destruction's note on the run */
+  .replace(/<removedaffix>([\s\S]*?)<\/removedaffix>/gi,(m,t)=>t.replace(/<name>/gi,'[name]'))
   .replace(/<textswitch\b[^>]*>|<\/textswitch>/gi,'').replace(/<variable name=([\w.]+)[^>]*>/gi,'[$1]')
   /* <variable name=""><value>/<threshold></variable> (Xianzhou Fleet's equipment count): values from the run */
   .replace(/<variable name=""[^>]*>|<\/variable>/gi,'').replace(/<(value|threshold)>/gi,'[$1]')
@@ -933,4 +935,4 @@ function cwSearchPage(){
 }
 
 export {shownId, openVersion, openCwView, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, skillTable, OTHER_KINDS, CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,
-  description, descriptionText, plainText, plainDesc, chip, roleLink, plotChip, from, plural, capital, seasonTag, seasonCell, cwText, stat, showGroup, filterBy};
+  description, descriptionText, plainText, plainDesc, chip, roleLink, plotChip, from, plural, capital, seasonTag, seasonCell, cwText, stat, constInt, showGroup, filterBy};

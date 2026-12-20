@@ -1,6 +1,6 @@
 import {stableHash, stem, isObj} from './decode.js';
 import {S} from './state.js';
-import {classify} from './classify.js';
+import {OLD_TABLES, classify, versionOf} from './classify.js';
 import {exRank, buildEntities} from './entities.js';
 
 function addParsed(path,d){
@@ -8,6 +8,17 @@ function addParsed(path,d){
   if(kind==='other'||kind==='layout')return kind;
   S.files.set(path,{kind,d});return kind;
 }
+
+/* A TextMap's texts, added to map. One of an older version (4.6/) also files each under "4.6|<hash>": the game gives a text
+   key another text in a later version (Season 2's Advantages took over the keys of Season 1's), and the current one wins under
+   the plain hash */
+function addTexts(map,path,d){
+  const v=versionOf(path);if(v)for(const k in d)map[v+'|'+k]=d[k];
+  return Object.assign(map,d);
+}
+/* a row of an older version's table, its texts being that version's where its TextMap is there */
+const withOldTexts=(o,v)=>Array.isArray(o)?o.map(x=>withOldTexts(x,v)):!isObj(o)?o:
+  Object.fromEntries(Object.entries(o).map(([k,x])=>[k,k==='Hash'&&S.textmap&&Object.hasOwn(S.textmap,v+'|'+x)?v+'|'+x:withOldTexts(x,v)]));
 
 function rebuild(){
   S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();
@@ -28,7 +39,7 @@ function rebuild(){
   const resolved=new Map();
   const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
   for(const [path,{kind,d}] of S.files){
-    if(kind==='textmap'){S.textmap=Object.assign(S.textmap||{},d);continue}
+    if(kind==='textmap'){S.textmap=addTexts(S.textmap||{},path,d);continue}
     if(kind==='hashes'){for(const [k,v] of Object.entries(d))resolved.set(Number(k),[...(resolved.get(Number(k))||[]),...v]);continue}
     if(kind==='config'){S.configs.set(stem(path),{path,d});gather(d);continue}
     if(kind==='enums'){for(const [n,e] of Object.entries(d.ConfigList))S.enums.set(n,new Map(Object.entries(e.Values||{}).map(([k,v])=>[v,k])));continue}
@@ -46,6 +57,7 @@ function rebuild(){
     /* a table, or a file that is one row (skillPreset) */
     (S.tables[kind]=S.tables[kind]||[]).push(...(Array.isArray(d)?d:[d]).map(r=>Object.assign({},r,{__file:path})));
   }
+  for(const k of Object.values(OLD_TABLES))if(S.tables[k])S.tables[k]=S.tables[k].map(r=>withOldTexts(r,versionOf(r.__file)));
   /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
      the current file of the same name has it; anything only the old copy has is kept */
   S.oldFiles=new Set(S.abilityFiles.filter(f=>{const a=S.files.get(f).d.AbilityList||[];return a.some(x=>(x.DynamicValues||{}).Values)&&!a.some(x=>(x.DynamicValues||{}).Floats)}));
@@ -82,4 +94,4 @@ function rebuild(){
   buildEntities();
 }
 
-export {addParsed, rebuild};
+export {addParsed, addTexts, rebuild};

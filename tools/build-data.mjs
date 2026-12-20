@@ -60,7 +60,7 @@ async function build(id,tmp,log){
   const t0=Date.now();
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
-  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,rebuild}=await imp('indexer.js');
+  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
   const {gameName,buildEntities}=await imp('entities.js');
   reset();
@@ -121,7 +121,7 @@ async function build(id,tmp,log){
   const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
 
   /* tables only the build reads (the browser gets what is made from them): not written */
-  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item']);
+  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item']);
   const counts={},rowAt=new Map();
   for(const [kind,list] of Object.entries(state.tables)){
     counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));
@@ -445,7 +445,7 @@ async function build(id,tmp,log){
   log(`  term aliases in ${lang}: ${writeAliases(lang,textmap)}`);
   for(const l of languages.slice(1)){
     const t1=Date.now(),map={};
-    for(const f of textFiles.get(l))try{Object.assign(map,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')))}catch(e){failed.push(f+': '+e.message)}
+    for(const f of textFiles.get(l))try{addTexts(map,f,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')))}catch(e){failed.push(f+': '+e.message)}
     for(const c of chunks)write(`text/${l}/${c.name}`,pick(c.keys,map));
     const saved={textmap:state.textmap,ents:state.ents,idx:state.idx,lc:state.lc,relics:state.relics,sel:state.sel};
     state.textmap=map;state.idx=new Map();buildEntities();writeNames(l);const aliases=writeAliases(l,map);Object.assign(state,saved);

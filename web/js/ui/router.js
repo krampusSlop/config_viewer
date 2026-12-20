@@ -85,9 +85,9 @@ function readUrl(hash){
     const view=PATH_VIEW[parts[1]];
     if(parts.length===1||view&&parts.length===2){S.mode='cw';S.sel=null;S.cwView=view||'home';S.cwSeason=season;return true}
     const kind=KINDS.find(k=>KIND[k].path===parts[1]);
-    /* IDs are numbers, but the resources among the Items have words (Exp, GlobalHP, …), and the Trailblaze Store's items
-       are trailblaze-101, … */
-    const id=parts.length!==3?null:/^\d+$/.test(parts[2])?+parts[2]:kind==='item'||kind==='goods'?parts[2]:null;
+    /* IDs are numbers, but the resources among the Items have words (Exp, GlobalHP, …), the Trailblaze Store's items
+       are trailblaze-101, … and the Seasonal Advantages s2-2011, … */
+    const id=parts.length!==3?null:/^\d+$/.test(parts[2])?+parts[2]:['item','goods','advantage'].includes(kind)?parts[2]:null;
     const e=id===null?null:parts[1]==='equipment'?cwById(id):parts[1]==='plot-armor'?plotById(id):parts[1]==='character'?roleById(id):kind?kindById(kind,id):null;if(!e)return false;
     if(hasVersions(e)){
       if(q.version==='off-field'&&e.cw.versions.includes('Back'))S.cwVersion[e.key]='Back';else delete S.cwVersion[e.key];

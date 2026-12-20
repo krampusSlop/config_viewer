@@ -136,6 +136,13 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 .cwswitch{gap:6px 18px}.cwswitch .versions{margin-top:0}
 /* Currency Wars: text kept on one line (Expected Profit rewards and IDs) */
 .nw{white-space:nowrap}
+/* words in a table's head stay whole */
+.panel th{overflow-wrap:break-word}
+/* the game's stat icons are white: a dark ground, as in game */
+img:is([src*="whiteicon" i],[src*="ui/avatar/icon/" i]){background:#2b2f40;border-radius:50%}
+/* Advantage Layout: the item's text beside its picture; where a new part of a layout begins */
+.note>.head>div{flex:1 1 240px}
+tr.cwpart td{border-top:2px solid var(--mute)}
 /* Voracity Corrosion (ui/corrosion.js): ① to ④ and its numbers in red; Divine Skull's name underlined in it */
 :root{--corrosion:#c4122f}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--corrosion:#ff6b7a}}:root[data-theme="dark"]{--corrosion:#ff6b7a}
 span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font-weight:700}

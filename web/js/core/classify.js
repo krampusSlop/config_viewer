@@ -46,6 +46,10 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
   GridFightPetPal:'cwPal',GridFightPetPalEff:'cwPalEff',GridFightPetPalEffHandBook:'cwPalBook',
   GridFightCamp:'cwCamp',GridFightCampSeason:'cwCampSeason',GridFightMonster:'cwMonster',
   GridFightAffixConfig:'cwAffix',GridFightAffixMazebuff:'cwAffixBuff',
+  /* the Advantage Layout (core/cwmore.js advantageEntities); the ranks, which decide the wrench a run starts with: read by
+     the build only (suppliesTable) */
+  GridFightTalent:'cwTalent',GridFightSeasonTalent:'cwSeasonTalent',
+  GridFightDivisionStage:'cwRankStage',GridFightDivisionInfo:'cwRankInfo',GridFightDivisionLevelShow:'cwRankName',
   /* items that are not equipment (weapon boxes, contracts, …) and the resources of a run (core/cwmore.js itemEntities) */
   GridFightForge:'cwForge',GridFightGamePlayResource:'cwResource',
   /* Store Items: Cyrene's Poems and Aha's Miracles, the Trailblaze Store, Jade's black market (core/cwmore.js
@@ -69,9 +73,10 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
 /* A folder at the top of the data folder named after a game version ("4.6") holds files of that version, for what the
    current one no longer has (user, 2026-12-12: "any files that are not from current version put them in a separate folder
    … with the version name"). Its tables are kept apart from the current ones of the same name, and only these are read;
-   its TextMaps fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first).
+   its TextMaps fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first), and
+   its tables' texts come from them (indexer.js addTexts). ItemConfig: only the rows whose name or icon was another then.
    Deeper folders named like this (Config/ConfigAbility/GridFight/4.7) are the game's own */
-const OLD_TABLES={GridFightAffixConfig:'cwAffixOld'};
+const OLD_TABLES={GridFightAffixConfig:'cwAffixOld',GridFightSeasonTalent:'cwSeasonTalentOld',ItemConfig:'itemOld'};
 const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1];
 /* tables that only tell the build which parameters a stage ability gets (#ADF_n, see build-data.mjs): the buffs of
    Simulated Universe and other modes, raid targets, … Several share AvatarMazeBuff's shape, so they go by name */
@@ -161,4 +166,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, versionOf, classify};
+export {STAGE_TABLES, CW_TABLES, OLD_TABLES, versionOf, classify};
