@@ -11,9 +11,12 @@
 - `web/js/ui/`: the pages. `app` draws, `router` handles addresses and history, `prefetch` holds speed hints,
   `images` resolves game image paths, `crumbs` draws the path above a page's title, the rest is the prototype's view code
   split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwservants` (the characters' servants),
-  `cwmore` (the other categories, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
+  `cwmore` (the other categories), `cwseason` (the pages that are not lists of entries: the gambits, Ascension Levels, the
+  guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
+  Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
+  Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
 ## Loading: Pending
@@ -35,15 +38,20 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners, the names the configs listing an ability give its inputs (`inputs`, see "Hashes of names"), the rows that give an ability its parameters (`adf`, `be`, `buffParams`, see "Parameters of abilities"), its modifiers' in-battle statuses (`status`: from MonsterStatusConfig, AvatarStatusConfig or StatusConfig by `ModifierName`), its text |
 | `config/<n>` | one character / monster / event / servant config |
 | `table/<kind>` + `text/<lang>/table/<kind>` | one table, and only the game text its rows use (one text file per language) |
-| `text/<lang>/def/<n>`, `labels`, `skills`, `aliases` | the text a definition file uses; the entries' names (`[name, subtitle]` for Currency Wars entries, whose subtitle is game text too); the skills' names; every tooltip term with the underlined strings that stand for it (per language, see below) |
+| `text/<lang>/def/<n>`, `labels`, `skills`, `aliases` | the text a definition file uses; the entries' names (`entries`: `[name, subtitle]` for Currency Wars entries, whose subtitle is game text too) and those of the items' categories (`itemCats`); the skills' names; every tooltip term with the underlined strings that stand for it (per language, see below) |
 | `stage/<n>`, `stage/index` | StageConfig in pieces of 400, by StageID |
+| `items` + `text/<lang>/items` | the index of the items (ID, category, type, stars, max held, icon: one list per field) and their names; 72 KB compressed. `boot` has only their categories, with how many items each holds |
+| `text/<lang>/itemtexts` | each item's description, or its lore where it has none, for the table of all items and the search in it (115 KB compressed) |
+| `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
+| `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
+| `imagepaths`, `itemimagepaths` | the pictures the data names, and those only items use; the server and `build-site` make `images.json` and `itemimages.json` from them (which of them exist) |
 | `cwskill/<n>`, `cwskill/index` | GridFightFrontSkill (Currency Wars characters' On-Field skills, 12.8 MB) in pieces of 25 skill IDs with every level, by SkillID (`frontSkillRows` in `core/cw.js`) |
-| `cwprofit` + `text/<lang>/cwprofit` | Currency Wars' Expected Profit: each season's quest tabs, quests, completion conditions and rewards (`profitData` in `core/cwmore.js`), made from QuestData, FinishWay, RewardData and ItemConfig, which are not sent |
+| `cwpage/<name>` + `text/<lang>/cwpage/<name>` | Currency Wars' pages that are not lists of entries (`seasonData` in `core/cwseason.js`): `gambit` (both gambits: ranks, nodes, rewards), `levels` (Ascension Levels), `guides` (Startup and Season Guide), `profit` (Expected Profit); made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig) or of no use alone. `null` when the data folder lacks the page's tables: the page then names them |
 | `scans` | max HP flags, linked HP, corrosion modifiers that stop at the Dirty HP threshold, the character with Elation Debt and its values, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
 | `names`, `enums` | hash names, enum names |
 
 The build id is a fingerprint of the sources, model code and build script, so files never change once written and cache
-for good. Only `current.json` (which build) and `images.json` are checked every time.
+for good. Only `current.json` (which build), `images.json` and, once a page needs the items, `itemimages.json` are checked every time.
 
 Building is safe with several processes at once (two dev servers, `npm run data` beside `npm run dev`, `npm run build`):
 - `.data/build.lock` lets one build run at a time; the next waits, then usually finds the data up to date. A lock whose
@@ -61,7 +69,10 @@ run of the server reload once it is back.
 
 ## Addresses
 `#/characters/1504?tab=abilities&def=NAME`, `#/monsters/ID?variant=ID`, `#/files/PATH`, `#/stages/as/3022/DIFFICULTY`.
-`version=normal|novaflare`, `n=` picks among definitions sharing a name.
+`version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
+`#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
+`#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
+tab of the game's inventory, or a key in `core/items.js`; `type` and `effect` (food: its ItemGroup, `effect=2000,2003`) count only with a category; `sort` is `name`, `rarity`, `max` or `id`.
 A monster opened from a stage adds `stage=STAGEID&wave=N[&group=I]&from=pf-2010`: the stage values are rebuilt from the stage
 data (`ctxFromLink`), `group` picks the monster group in a wave with several (own elite ratio), `from` is the stage page for
 "Back to stage". A link shows a plainer banner title ("Pure Fiction · stage … · wave 2"). "Show without stage" drops the
@@ -74,12 +85,14 @@ the characters' servants (ID: the character's),
 `#/cw/equipment/ID?tab=abilities|recipes&season=1` an equipment page, `#/cw/plot-armor/ID?tab=abilities` a Plot Armor page,
 `#/cw/bonds`, `#/cw/investment-strategies`, `#/cw/investment-environments`, `#/cw/voyage-companions`, `#/cw/opponents`,
 `#/cw/affixes` the other indexes' landing pages and `#/cw/bond/ID?tab=abilities` (`version=ID` one of a Bond's versions),
-`#/cw/investment-strategy/ID?tab=abilities`, `#/cw/investment-environment/ID`, `#/cw/voyage-companion/ID`,
+`#/cw/investment-strategy/ID?tab=abilities`, `#/cw/investment-environment/ID`, `#/cw/voyage-companion/ID?tab=abilities`,
 `#/cw/opponent/ID`, `#/cw/affix/ID?tab=abilities` their entries, `#/cw/items` and `#/cw/item/ID` the items no index lists
 (resources have words for IDs: `#/cw/item/Exp`), `#/cw/store-items` and `#/cw/store-item/ID?tab=abilities` the Store Items
 (`#/cw/store-item/320`, `#/cw/store-item/trailblaze-101`), `#/cw/advantage-layout` and `#/cw/advantage/ID?tab=abilities` the
-Advantage Layout (`#/cw/advantage/1031`; a season's: `#/cw/advantage/s2-2011`) (`KIND` in `core/cwmore.js`), `#/cw/expected-profit` the
-season's quests, and
+Advantage Layout (`#/cw/advantage/1031`; a season's: `#/cw/advantage/s2-2011`) (`KIND` in `core/cwmore.js`), `#/cw/standard-gambit` and
+`#/cw/overclock-gambit` (`rank=3`: the nodes of that rank, 1 to 9; without it those of the highest), `#/cw/ascension-levels`,
+`#/cw/startup-guide`, `#/cw/season-guide` and `#/cw/expected-profit` the pages that are not lists of entries (`PAGE` in
+`core/cwseason.js`), and
 `#/cw/search?q=TEXT&show=plot&index=basic&etags=1,6&ematch=all&ptags=1,7&pmatch=all&pdiff=0,3&group=miracles,trail&plane=1,3&season=all` its search page
 with filters (see "Currency Wars" below; `tags=`, `match=`, `diff=` are still read as `ptags=` …, `btype=` and `quality=` as
 `group=`); `season=` is left out for the latest season, `season=all` is all seasons together.
@@ -117,7 +130,7 @@ files and everything else. Files are recognised by their content (`web/js/core/c
 folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
   `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `MazeBuff`, `CocoonConfig`,
-  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, all optional:
+  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, `PlayerLevelConfig`, all optional:
   `core/corrosion.js`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
   `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
   `GridFightSeasonCraft`, `GridFightEquipUpgrade`, `GridFightEquipTag`, `GridFightConstCommon`,
@@ -136,12 +149,21 @@ folder changes nothing, with these exceptions:
   `GridFightGamePlayResource`, `GridFightTalent`, `GridFightSeasonTalent`, `GridFightDivisionStage`, `GridFightDivisionInfo`,
   `GridFightDivisionLevelShow`, `GridFightSeasonModule`, the store and special tables named under "Currency Wars" below,
   `ActivityQuestRewardConfig`, `ActivityQuestRewardTab`, `ActivityQuestRewardData`, `QuestData`, `FinishWay`,
-  `RewardData` and `ItemConfig`; `CW_TABLES` in `classify.js`), `AvatarPropertyConfig` (the game's stat names) and
+  and `RewardData`; for the gambits, Ascension Levels and the guides `GridFightStageRoute`, `GridFightNodeTemplate`,
+  `GridFightNodeTypeShow`, `GridFightNodePlugInShow`, `GridFightPenaltyRule`, `GridFightBonusRule`, `GridFightBinaryNodeRule`,
+  `GridFightBinaryDiffAddRule`, `GridFightOrbDisplay`, `GridFightAugmentMonster`, `GridFightBonfireHeal`, `GridFightSeasonExpScore`,
+  `GridFightScoreReward`, `GridFightVictoryBonus`, `GridFightSettleRank`, `GridFightTutorialStage`, `GridFightGuideQuest`,
+  `GridFightSeasonGuideQuest`, `CycleScoreReward`, `ConstValueCommon`, `OfferingTypeConfig`, `OfferingLevelConfig`; for Voyage Companions' Tea Breaks
+  `GridFightBonfireEvent`, `GridFightBonfireEventOption`, `GridFightTreasuryInfo`; `CW_TABLES` in `classify.js`), what belongs to the items
+  (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, all optional: `ITEM_TABLES`;
+  the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories
+  (`StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
+  optional: `LORE_TABLES`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
-  reward and item tables). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  reward and item tables and all others that only `core/cwseason.js`, `core/items.js` and `core/lore.js` read). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give, and
   `cwSupplies`, what every run starts with. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -209,7 +231,11 @@ folder changes nothing, with these exceptions:
 - **Markers in game text:** readings over a word (`{RUBY_B#reading}base{RUBY_E#}`, furigana in Japanese) are shown
   above the word in descriptions and dropped elsewhere (names, titles, search); `{F#her}{M#him}` becomes "her/him";
   of `{LAYOUT_MOBILE#…}{LAYOUT_CONTROLLER#…}{LAYOUT_KEYBOARD#…}` the PC wording is kept; `{SPACE}` is a space;
-  `{NICKNAME}` is "Trailblazer" (in English, in every language); `{TEXTJOIN#n}` is left as it is.
+  `{NICKNAME}` is "Trailblazer" (in English, in every language). `<s>` is shown struck through, `<align>` dropped.
+- **Texts that name other texts** are filled in when a TextMap is read (`fillIn` in `core/indexer.js`; 2026-12-22, for the Items):
+  `{TextID#key}` stands for the text with that key, mostly a place; `#{name:…,key}` for one with a number of the player's own in it;
+  `{TEXTJOIN#n}` for a wording the player chooses in the game, here its default (`TextJoinConfig` DefaultItem → `TextJoinItem`; an item's page
+  names the others). Without those tables, or without the text, the marker stays as it is.
 - Underlined keywords are matched to the text's terms in any script (`termsFor` in `core/terms.js`, used by the page
   and the build): English plurals and word beginnings for Latin script (French l'/d' dropped; a hyphenated word counts
   its parts of 3 letters or more, so German "Wind-WDS-DUR" holds "WDS-DUR"); Russian case and verb endings taken off before comparing; for
@@ -246,6 +272,69 @@ the abilities tab shows the modifier's status name, type, description and the va
 (`ReadParamList`) in every part of the site (`statusBox` in `ui/monster.js`; user, 2026-12-12: "whenever a modifier has
 a description, add it in the abilities tab, this is for all viewers"). The single-file viewer showed MonsterStatusConfig's
 only: the other two, and the table name and effect after the title, carry class `add`.
+
+## Items
+A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").
+Model: `core/items.js`; pages: `ui/items.js`. There are 5,639 items, more than all other entries together, so they are neither in `boot` nor
+entities of the build: the sidebar and the home page show their categories (`S.itemCats`), and the items join `S.ents` once something needs
+them (`need('items')`): an opened category, a search text, an item's page, the table. The home page loads none of it.
+- **Which:** the rows of every table with the columns ID, ItemMainType and ItemSubType, so a table a later version adds joins by itself. One entry per
+  ID; where two rows have the same ID, the one with a name counts.
+- **Rarity:** `Rarity` as stars, as ItemRarityConfig gives each its star picture (Normal 1, NotNormal 2, Rare 3, VeryRare 4, SuperRare 5).
+  **Max held:** `PileLimit`. For Light Cones and relics that counts one ID; the limit the game shows is the inventory tab's
+  (`DisplayCapacityLimit`), so their pages and headings name both.
+- **Categories:** the tabs of the game's inventory, with their names and order (`InventoryTabData`: the tab with the item's
+  InventoryDisplayTag that lists its ItemSubType). Virtual items (currencies, points, EXP) have a category of their own, which comes first; the rest goes by ItemSubType, else ItemMainType.
+- **Type:** the game's label (`PurposeType` → `ItemPurpose`), which half of the items have; the others' ItemSubType in words (`TYPE_NAME`, by hand, with
+  the game's terms), one that is not in that list as its own name with spaces.
+- **Texts:** the page shows description (`ItemDesc`) and lore (`ItemBGDesc`), the table the description or, in grey, the lore.
+- **Where to get it:** `ItemComefrom`, in the order of its `Sort`; 1,492 items have rows there.
+- **What it gives** (user, 2026-12-22; `giftReader`): `ItemUseData` has a row with the item's ID, and the item's `UseMethod` says what its UseParam is. `GIVES`, by hand,
+  has the four methods that give something, 78 items: FixedRewardGift (every `RewardData` row, 21), PlayerSelectedReward (one of them, 25),
+  PlayerSelectedRewardPack (named groups in `ItemGiftPackData`, 4) and RandomRewardGift (28: only the number of a pool, which is in no table). That all
+  rows of the first are given and one of the second's is what the items' descriptions say; that a pack gives one thing of each group is concluded from the groups. An item with any other
+  method shows no such part, so a new kind of gift needs a line there.
+- **What other fields of the row mean** (user, 2026-12-22, from the game; then compared with all 5,639 items):
+  - `SellType`: Sell = can be salvaged, which gives `ReturnItemIDList` (879 items; all have that list, no other item has one); Destroy = can be destroyed,
+    which gives nothing (132); without a value neither. A 5-star relic can become Relic Remains instead: `Relic_Rank5_ReturnItem_RelicRemains_ItemID` and
+    `…_ItemNum` in ConstValueCommon (`salvageReader`, for every rarity that has such a constant).
+  - `isVisible`: whether the inventory shows the item. Stellar Jade and Credits prove it: the tab "Upgrade Materials" lists their type, they do not have
+    `isVisible`, and the game does not show them there. 41 items of a tab's types are hidden this way, four Virtual ones are shown (under Valuables).
+  - `UseMethod`: what "Use" does, one kind of action each (`USES` in `ui/items.js`, by hand; a method that is not in it, such as those of a single item, is shown by its name).
+  - `ItemGroup`: what belongs together: the rarities of one material (each is synthesized from the one below, `ItemComposeConfig`), food by effect,
+    1001 for events, modes and decorations. The page links the other rarities where the items of a group differ in rarity (`familyReader`).
+- **Food by effect** (user, 2026-12-22; `foodEffects`): a filter of the table, shown when the chosen categories and types have food. The effect is the food's
+  ItemGroup, a number; its name is the tag the Omni-Synthesizer sorts recipes by (`ItemComposeConfig` ItemComposeTag → `ItemComposeTag`, "Attack
+  Consumables"). The 95 recipes for foods prove that they belong together: all of one group have the same tag, each of the five groups its own. A new group gets its
+  name the same way, without a recipe it is "Group" and its number; without the two tables there is no such filter.
+- **Links to items** elsewhere: `itemLink` and `rewardItem` in `ui/items.js` (rewards of Currency Wars and of Trailblaze Levels, the Phantasmal Orb, the Gold Coin).
+- **Links:** Light Cones and characters have the ID of their item, a relic piece's set is in `RelicConfig` (that of "any piece of a set", RelicSetShowOnly, in the
+  item's CustomDataList: all 256 name the same set), whose Eidolons an item unlocks in `AvatarRankConfig`
+  (UnlockCost) and `AvatarExRankConfig` (scrambled field names, so found by an object with an ItemID).
+- **Refills** on Trailblaze Power's page: `StaminaSaleConfig`. That it belongs to item 11 is the one fixed ID here (`POWER`): no table says so.
+  That the prices start over each day is from the game's message "Today's Trailblaze Power purchase limit reached!" (TextMap 11064846692494174881).
+- **By hand:** the names of the categories that are no inventory tab and `TYPE_NAME`, both in English in every language. A type that is in neither list still
+  has a category and a name, as above.
+- **Only in the raw data,** as their meaning is not known for sure: ReturnItemIDList, SellType, UseMethod (but for gifts), ItemGroup, isVisible, and UseMultipleMax and IsAutoUse of ItemUseData.
+- **Not in the data folder:** `ItemConfigTrainDynamic` (52 decorations again, without names), `ActivityItemConfigAvatarLD` (its 6 are in
+  `ActivityItemConfigAvatar`), the two test tables (no rows with data) and `StaminaItemList`.
+
+**Trailblaze Level EXP** (`#/mechanics/trailblaze-level`): `PlayerLevelConfig` with each level's reward (`playerLevels` in `core/items.js`: LevelRewardID → `RewardData`).
+`PlayerExp` is the EXP since Level 1, not from one level to the next: from Level 69 to 70 it takes 79,710 (user, in game, 2026-12-22). EXP past the last level becomes
+Credits, 10 for each (`PlayerExp_Scoin_ConvertRate` in `ConstValueCommon`; the build writes it on the last level's row as `Convert`). Seen in game at Level 70 (user, 2026-12-22): the
+Daily Training reward for 200 points, 380 EXP and no Credits in the data, gave 3,800 Credits.
+
+## Stories and lore
+A tab of its own beside Skill text (user, 2026-12-22): "Story" on 99 characters, "Lore" on 172 Light Cones and 64 relic sets; the event and trial characters have none.
+Collected by the build (`loreReader` in `core/lore.js`), drawn by `ui/lore.js`; it is loaded when the tab is opened.
+- **Characters:** `StoryAtlas` (a row per part), their names in `StoryAtlasTextmap`, what unlocks a part in `AtlasUnlockTextmap` (the game's words; its #1 is the name of the mission in
+  `AtlasUnlockData`, from `MainMission`). Versions with another Path have the first one's stories (`MultiplePathAvatarConfig` BaseAvatarID), of which
+  `MultiplePathAvatarAtlas` StoryIDList says which each shows.
+- **"Later in its place":** a part with a `ReplaceID` stands under the part it names, in a box with its own condition (Acheron, Phainon, Evernight, Cyrene). That the game shows it
+  instead of the first is concluded from the field's name; Acheron's are the same texts without the blacked-out lines. The page says so.
+- **Light Cones:** `ItemBGDesc` of their item. **Relic sets:** `RelicDataInfo`, for each piece its text and its story; the browser's table goes without these texts (`LORE_FIELDS`), which only this tab shows.
+- **How texts look:** `prose` keeps italics, bold, lines to the right, readings over a word and the two colours the stories use, as the theme's red and gold; descriptions (`gameText`) go without.
+- **Tabs:** `tabsOf` lists a page's tabs, `tabOn` gives the one it shows for a chosen tab, `tabFor` the one chosen after opening another entry. Mechanics pages and items have none and leave the choice for the next entry.
 
 ## Additions over the single-file viewer
 The site grew out of a single-file viewer. Text it adds to what that viewer showed carries a class: `sid` (skill IDs, Participant IDs),
@@ -386,16 +475,21 @@ home cards and search page; links to them (`openEntity`) open the section.
   the game (the user: Plot Armor came with Season 2), so Season 1 has none.
 - **Plot Armor abilities:** `GridFight_SpotLight_01.json` holds `StageAbility_GridFight_SpotLight_<ID>` for 30 of the
   31 `GridFightSpotLightMazebuff` IDs (the buff's `InBattleBindingKey`; 131000031's is in no file). No table ties
-  them to Plot Armor: the Plot Armor's level config (`JsonPath`), which is not in the game data, would. The build
-  links them where the data allows (`plotAbilities` in `core/cw.js`; result in `cw.abilities` in `boot`, so the
-  browser never loads `StatusConfig`): 23 by `StatusConfig` naming the in-battle status of one of the ability's
-  modifiers exactly as the Plot Armor ("Reaper"), Poison Expert by a status ("Deconstruct") quoted in its description,
-  and Soul Striker and Joint Follow-Up ATK by the buff's `ParamList` equalling their `EffectParamList` and no other's.
-  The Abilities tab shows them with the usual ability view (sub-abilities such as `…_FireBall` too) and a note saying
-  how each was linked and that the level config is missing. `#ADF_n` are the buff's parameters; inputs the level config or
-  the battle would set (`MDF_KillLine`, …) show as names. Unlinked: 4 abilities
-  (listed, as links to their file's page in the Viewer, on the Plot Armor landing page and on the Abilities tab of
-  Plot Armor without one) and 131000031, whose ability is in no file.
+  them to Plot Armor: the Plot Armor's level config (`JsonPath`) would, and no version of the game data has one. The build
+  links 29 of the 30 (`plotAbilities` in `core/cw.js`; user, 2026-12-22: find out what they do, and say how it is known;
+  result in `cw.abilities` in `boot`, so the browser never loads `StatusConfig`) by what the data shows, the surest first:
+  icon (24: the in-battle status, `StatusConfig`, of one of the ability's modifiers has the Plot Armor's own icon,
+  `…/MainCharacterBuff/<Plot Armor ID>.png`), the status's name, params (Soul Striker, Joint Follow-Up ATK: the buff's
+  `ParamList` is their `EffectParamList` and no other's), part (Rushing Partygoer: its 50 is among the values of no other), order
+  (Drysea Walker: the two buffs before and the two after belong to Plot Armors with ascending IDs, and it is the only one between
+  them left), read (`READ_PLOT`, by hand: Arrogant Giant, whose text alone doubles the DMG). All 14 Plot Armors without a level
+  config have an ability, 15 with one do; the other 53 do everything in their level config, e.g. Ant Effect: On-Field and
+  Off-Field Strength are values a character has in Currency Wars, and no battle ability raises them for it.
+  The Abilities tab shows an ability with the usual view (sub-abilities such as `…_FireBall` too) and says how it was linked, or that
+  there is none; the Overview says what carries the Plot Armor out. `#ADF_n` are the buff's parameters, `role_id` (in all 30) is the
+  character that has the Plot Armor; inputs the level config or the battle would set (`MDF_KillLine`, …) show as names.
+  131000030 stays unlinked: its status "Inherited Will" has the icon of a Plot Armor 100901 that is in no table (listed
+  with 131000031 on the Abilities tab of Plot Armor without an ability).
 - **Characters** (`GridFightRoleBasicInfo`, 77 in Season 1, 63 in Season 2; user 2026-12-11): an ID is the character
   ID in Season 1 (with a digit added for a few versions: 11011, 12041), character ID × 100 + 2 in Season 2 (with a
   version digit before the 2: Aeon ★ Aha 151112, 151122, 151132). Named as the Viewer's character, else from
@@ -532,6 +626,14 @@ home cards and search page; links to them (`openEntity`) open the section.
   - Voyage Companions (`GridFightPetPal`, by Sort): 11 in the index (the user's count; Little Raccoon, ID 1, has no
     description and no effects). Effects (`GridFightPetPalEff` SwitchDesc) grouped as `GridFightPetPalEffHandBook`
     groups them. Season: inferred from the image paths (`…/Season2/…`); the data gives none.
+    What an effect does (user, 2026-12-22): it runs the level config its row names (`JsonPath`, the file name the page shows), which is
+    in no version of the data. What is left of it are its parameters: the page shows what they lead to (`leadsTo`): a Tea Break
+    event (`GridFightBonfireEvent`, its options `GridFightBonfireEventOption`), an assignment, Pearliefin's treasury
+    (`GridFightTreasuryInfo`), an item, an NPC. This is in an indented box below the effect that opens (user's choice of two layouts, 2026-12-22); opened
+    boxes are open again after Back (`palOpen`). Battle abilities (`companionAbilities` in `core/cwmore.js`): the parameters of two effects and
+    one Tea Break option have the ID of a stage buff as a 32-bit float; of a ten-digit ID it is that float divided by 128 (105005,
+    Mr. Yang's Belobog Robot: 28047696 × 128 fits 3590105005 and no other). Where several IDs share the float, `PAL_READ` (by hand:
+    Bubble Wolf's two) says which one, read from what their abilities do.
   - Opponents (`GridFightCamp`, seasons and each season's enemies `GridFightCampSeason`, except that Dreammaker Interactive,
     Grayhand Biotech and The Erudition Lab are Season 1's only (user, 2026-12-12): they lost IfRandomEnabled in 4.7, the
     leftover Season 2 rows are ignored, `SEASON1_CAMPS`). Tab Reward Nodes: the five never in the random pool in any
@@ -547,10 +649,16 @@ home cards and search page; links to them (`openEntity`) open the section.
   - Affixes (`GridFightAffixConfig`, 53, All Affixes): no season in the data. Season 2's are the
     current table's, Season 1's the 55 of version 4.6 with its values (`affixRow`; 14 of them are in the current table no
     more). Without that file (see "Older versions") Season 1 has the current ones but the 12 that came with 4.7
-    (`SEASON2_AFFIXES`). Abilities:
-    `AFFIX_BUFF` (by hand): the `GridFightAffixMazebuff` row with the Affix's parameters, where several have them the one
-    whose ability does what the text says. No table names it: `RuleParamList`, used until 2026-12-12, gives another Affix's
-    buff for 24 of them. In 47 of the 62 an in-battle status has the Affix's name. Five Affixes (the Store, squad HP) have none.
+    (`SEASON2_AFFIXES`). Abilities: no table names an Affix's stage buff (`GridFightAffixMazebuff`). What adds it is the Affix's level
+    config (`JsonPath`), in no version of the data; other level configs get the ID of the buff they add as a parameter (Investment
+    Strategies, Store Items), an Affix's gets none, so it must be written in the file. `RuleParamList`, used until 2026-12-12, is a
+    leftover number, right for 1001 to 1005 and 4041 only. `affixBuffs` in `core/cwmore.js` finds the buffs by rules (user, 2026-12-22;
+    before that a list made by hand, which it gives again for all 67): the in-battle status of the ability's modifier has the Affix's
+    name (48), or a part of it (4: 1006 to 1009), the only buff left with its values (7), several buffs that have its values one after the
+    other (2: 3004 and 3005, which pair is whose by their order, so assumed), or the one between those of its neighbours (1). Five
+    have none (4018, 4019, 4020, 4039, 4040: the Store, squad HP). The Abilities tab says which rule it was. 1006 to 1009 have new values
+    in their text since 4.7, but their stage buffs still the old ones: the Overview says so ("Values"). The landing page lists the
+    stage buffs of no Affix.
   - Items (user, 2026-12-12: "Basic Weapons Box and various invitations", which no index lists): the 11 `GridFightItems`
     that are neither equipment nor consumables, which are the rows of `GridFightForge` (description, type: Weapon Box,
     Employment Contract, Codex, Invitation; what one lets you choose: FuncType, EquipCategory, EquipNum, ParamList
@@ -601,6 +709,24 @@ home cards and search page; links to them (`openEntity`) open the section.
   Season 2, the latest, is the default. An entry's own page always shows one season (`seasonOf`). The seasons of some
   entries come from the data's history (`git log` of `turnbasedgamedata`: 4.7.0 brought Season 2, 4.6 is the last of
   Season 1): a season table can keep rows for what the season no longer has.
+- **Pages that are not lists of entries** (`PAGE` in `core/cwseason.js`, which gives them their address, title, sidebar button, card on
+  the landing page and place in the search; pages: `ui/cwseason.js`; user, 2026-12-22, Expected Profit 2026-12-12). A new one needs an
+  entry in `PAGE`, its data in `seasonData` and its page in `PAGE_OF`.
+- **Standard Gambit, Overclock Gambit:** the nodes of the chosen rank (`rank=`), then the ores and what is known to be in them, the types of
+  nodes, the ranks of the season, what is in effect at each, rewards for ranks, the rating, point rewards, and the beginner stages and the first
+  run, which have nodes of their own. Chain: `GridFightStageRoute` (a route's nodes) → `GridFightNodeTemplate` (type, Gold, `IsAugment`,
+  `PenaltyBonusRuleID`) → `GridFightPenaltyRule` (countdown, squad HP lost) and `GridFightCombinationBonus` (what it drops: ores,
+  `GridFightOrb`; `BonusNumberList` 11000 is read as one, and 10% for one more). Points: `GridFightSeasonExpScore`. Many contents are
+  only a number ("reward list 20019"): they are in no table of any version. Inferred, and said so on the page: a rank's route is its score
+  rule × 1000 + 100 for each rank above the first (`ROUTE`; the routes change where the ranks' texts do), and the rules of an Encounter
+  Node's difficulties (`ENCOUNTER_SET`, by hand, by the tens digit of its number; an unknown digit shows less). By hand from the game's rules, as no
+  table has it: Plot Armor before the boss battles of planes 1 and 2 (`PLOT_PLANES`), in seasons that have Plot Armor. Not known: whether
+  `GridFight_OCSeasonExpRatio` 60 lowers an Overclock Gambit's Ascension Points below the table's (the page says so).
+  Point rewards: `CycleScoreReward` (7 days, shared with Divergent and Simulated Universe since 4.2), before that `GridFightScoreReward`.
+- **Ascension Levels:** `GridFightSeasonModule` OfferingID → `OfferingTypeConfig` (highest level) → `OfferingLevelConfig` → `RewardData`; a table per
+  season with its total.
+- **Startup Guide, Season Guide:** `GridFightGuideQuest`, `GridFightSeasonGuideQuest` (from 4.7 on): chapters of quests, shown like those of
+  Expected Profit; ChapterAimQuest is the chapter's own quest.
 - **Expected Profit** (`#/cw/expected-profit`, user 2026-12-12): the season's quests by tab. Chain: GridFightSeasonModule
   (ActivityQuestConfigID) → ActivityQuestRewardConfig (QuestTabGroupList) → ActivityQuestRewardTab ("Expected Profit":
   QuestTabList) → ActivityQuestRewardData (tab name, QuestList) → QuestData → FinishWay (the completion condition:
@@ -608,6 +734,6 @@ home cards and search page; links to them (`openEntity`) open the section.
   A title's #1, #2, #3, #4 are the FinishWay's ParamInt1, ParamInt2, ParamInt3 and Progress. Parameters are links
   where the FinishType's name says what they are (…Trait… a Bond, …Role… a character, …SpotLight… a Plot Armor, …).
   Every quest unlocks after quest 7302101 (no title; GridFightDivisionStageFinish, ParamInt1 1). The build makes the
-  page's data (`cwprofit`), so the large tables are never sent. The page explains no numbers (user, 2026-12-12), but links
+  page's data (`cwpage/profit`), so the large tables are never sent. The page explains no numbers (user, 2026-12-12), but links
   a condition to what it counts where the data tells: the ability that checks a BattleChallenge (`BattleAchievement`) or
-  raises a saved value (`finishSources`; `by` in `cwprofit`), and the special table it is about (`QUEST_TABLE`).
+  raises a saved value (`finishSources` in `core/cwseason.js`; `by` in the page's data), and the special table it is about (`QUEST_TABLE`).

@@ -60,9 +60,9 @@ async function build(id,tmp,log){
   const t0=Date.now();
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
-  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,rebuild}=await imp('indexer.js');
+  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js');
+  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -121,7 +121,12 @@ async function build(id,tmp,log){
   const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
 
   /* tables only the build reads (the browser gets what is made from them): not written */
-  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item']);
+  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
+    'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
+    'itemPurpose','itemTab','itemFrom','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag',
+    'story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
+  /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
+  if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
   for(const [kind,list] of Object.entries(state.tables)){
     counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));
@@ -142,12 +147,13 @@ async function build(id,tmp,log){
       for(let i=0;i<ids.length;i+=SKILL_SHARD){const part=ids.slice(i,i+SKILL_SHARD).flatMap(id=>by.get(id)),n=shards.length;shards.push(ids[i]);write('cwskill/'+n,pack(part));writeText('cwskill/'+n,part)}
       write('cwskill/index',{shards});continue;
     }
-    write('table/'+kind,pack(list));writeText('table/'+kind,list);
+    const without=LORE_FIELDS[kind],sent=without?list.map(r=>Object.fromEntries(Object.entries(r).filter(([f])=>!without.includes(f)))):list;
+    write('table/'+kind,pack(sent));writeText('table/'+kind,sent);
   }
 
-  /* Currency Wars' Expected Profit: the seasons' quests with their conditions and rewards (core/cwmore.js profitData),
-     made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig) */
-  {const {profitData}=await imp('cwmore.js'),{roleView}=await imp('cw.js');
+  /* Currency Wars' pages that are not lists of entries (core/cwseason.js: the gambits, Ascension Levels, the guides, Expected
+     Profit), made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig): cwpage/<name> */
+  {const {SEASON_DATA,seasonData}=await imp('cwseason.js'),{roleView}=await imp('cw.js');
     /* whose Abilities tab lists a definition: a Currency Wars character's (and in which version) or a Bond's */
     const ownerOf=name=>{
       const parents=(state.defs.get(name)||[]).map(d=>d.parent).filter(Boolean);
@@ -157,7 +163,28 @@ async function build(id,tmp,log){
       }
       return {};
     };
-    const p=profitData(ownerOf);write('cwprofit',p);writeText('cwprofit',p||{});if(p)gatherImages(p)}
+    for(const name of SEASON_DATA){const p=seasonData(name,ownerOf);write('cwpage/'+name,p);writeText('cwpage/'+name,p||{});if(p)gatherImages(p)}}
+
+  /* items (core/items.js): the index, and the rows in pieces with what belongs to each */
+  const itemList=items.itemRows(),index=itemList.length?items.itemIndex(itemList):null,itemPictures=new Set();
+  if(index){
+    const {cats,...rest}=index,more=items.itemMore(),pictures=o=>{for(const v of Object.values(o))if(typeof v==='string'&&IMAGE.test(v))itemPictures.add(v.toLowerCase())};
+    write('items',rest);
+    for(let i=0,n=0;i<itemList.length;i+=index.piece,n++){
+      const part=itemList.slice(i,i+index.piece).map(x=>x.row),extra={};part.forEach((r,at)=>{pictures(r);const m=more(r);if(m)extra[at]=m});
+      write('item/'+n,{rows:pack(part),more:extra});writeText('item/'+n,[part,extra]);
+    }
+  }
+
+  /* lore (core/lore.js), a few entries of a group in one file. Entries with the same (the Trailblazer's versions) share it.
+     loreAt: entry -> [file, place in it] */
+  const loreAt=new Map();
+  {const loreOf=loreReader();let n=0;
+    for(const [group,size] of Object.entries(LORE_PIECE)){
+      const own=state.ents.filter(e=>e.group===group).map(e=>[e,loreOf(e)]).filter(([,x])=>x).map(([e,x])=>[e,x,JSON.stringify(x)]),list=[...new Map(own.map(([,x,k])=>[k,x]))],place=new Map();
+      for(let i=0;i<list.length;i+=size,n++){const part=list.slice(i,i+size);part.forEach(([k],at)=>place.set(k,[n,at]));const data=part.map(([,x])=>x);write('lore/'+n,data);writeText('lore/'+n,data);gatherImages(data)}
+      for(const [e,,k] of own)loreAt.set(e,place.get(k));
+    }}
 
   /* definitions: names and places in one index, bodies per source file */
   const all=state.index.all,defNo=new Map(all.map((d,i)=>[d,i])),files=[...new Set(all.map(d=>d.file))],fileNo=new Map(files.map((f,i)=>[f,i]));
@@ -308,7 +335,8 @@ async function build(id,tmp,log){
   write('enums',[...state.enums].map(([n,m])=>[n,[...m]]));
 
   /* whole-data scans: one monster would need dozens of files, "created by" all of them */
-  const drop=m=>[...m].filter(([,v])=>v.length);
+  /* m is missing when there was no monster to scan (a data folder without enemies) */
+  const drop=m=>[...m||[]].filter(([,v])=>v.length);
   const monsters=state.ents.filter(e=>e.group==='Monsters');
   for(const e of monsters){hpChanges(e);sharedHP(e);ownCorrosion(e);monsterEventInfo(e);monsterCharacters(e)}
   eventCreators(0);characterGivers(0);const ec=state.idx.get('eventCreators'),cg=state.idx.get('characterGivers');
@@ -343,7 +371,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e)};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}
@@ -351,13 +379,17 @@ async function build(id,tmp,log){
     return o;
   });
   write('search',search);
-  write('boot',{language:lang,languages,counts,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
   write('imagepaths',[...images].sort());
+  write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 
   /* names in every language: the entries' (made by the same code, with that language's TextMap) and the skills' */
   /* a Currency Wars entry's subtitle is game text too (its type: Diamond, Hacking Component, …), so it comes as [label, sub] */
   const names=()=>{const label=new Map(state.ents.map(e=>[e.key,e.cw&&e.sub?[e.label,e.sub]:e.label]));return [entities.map(e=>label.get(e.group+':'+e.id)??e.label),skillSource.map(r=>gameName(r.SkillName)||'')]};
-  const writeNames=l=>{const [labels,skillNames]=names();write(`text/${l}/labels`,labels);write(`text/${l}/skills`,skillNames)};
+  const writeNames=l=>{
+    const [labels,skillNames]=names();write(`text/${l}/labels`,{entries:labels,itemCats:index?items.categoryNames(index.cats):[]});write(`text/${l}/skills`,skillNames);
+    if(index){write(`text/${l}/items`,items.itemNames(itemList,index));write(`text/${l}/itemtexts`,items.itemTexts(itemList))}
+  };
   writeNames(lang);
 
   /* Per language, every term in the tooltip lists with the underlined strings that stand for it in that language's
@@ -446,6 +478,7 @@ async function build(id,tmp,log){
   for(const l of languages.slice(1)){
     const t1=Date.now(),map={};
     for(const f of textFiles.get(l))try{addTexts(map,f,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')))}catch(e){failed.push(f+': '+e.message)}
+    fillIn(map);
     for(const c of chunks)write(`text/${l}/${c.name}`,pick(c.keys,map));
     const saved={textmap:state.textmap,ents:state.ents,idx:state.idx,lc:state.lc,relics:state.relics,sel:state.sel};
     state.textmap=map;state.idx=new Map();buildEntities();writeNames(l);const aliases=writeAliases(l,map);Object.assign(state,saved);
@@ -469,20 +502,22 @@ async function build(id,tmp,log){
   return id;
 }
 
-/* which of the images the data mentions exist: {path without extension: file}; matched without regard to case or extension */
+/* which of the images the data mentions exist: {path without extension: file}; matched without regard to case or extension.
+   items: those of the items alone, which the site asks for with the items */
 export function imageManifest(){
   const cur=current();if(!cur)return {};
-  const wanted=new Set(JSON.parse(fs.readFileSync(path.join(config.outDir,cur.build,'imagepaths.json'),'utf8')).map(p=>p.replace(IMAGE,'')));
-  const out={};
+  const paths=name=>JSON.parse(fs.readFileSync(path.join(config.outDir,cur.build,name+'.json'),'utf8')).map(p=>p.replace(IMAGE,''));
+  const itemsOnly=new Set(paths('itemimagepaths')),wanted=new Set([...paths('imagepaths'),...itemsOnly]);
+  const files={},items={};
   for(const f of walk(config.imageDir,n=>IMAGE.test(n))){
     /* the folder may be SpriteOutput's parent, SpriteOutput itself, or anything above */
     const parts=f.toLowerCase().replace(IMAGE,'').split('/');
     for(let i=0;i<=parts.length;i++){
       const k=i<parts.length?parts.slice(i).join('/'):'spriteoutput/'+parts.join('/');
-      if(wanted.has(k)){if(!out[k]||/\.webp$/i.test(f))out[k]=f;break}
+      if(wanted.has(k)){const out=itemsOnly.has(k)?items:files;if(!out[k]||/\.webp$/i.test(f))out[k]=f;break}
     }
   }
-  return {wanted:wanted.size,found:Object.keys(out).length,files:out};
+  return {wanted:wanted.size,found:Object.keys(files).length+Object.keys(items).length,files,items};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

@@ -1,12 +1,12 @@
 /* Currency Wars pages for Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents, Affixes
-   and Items (user, 2026-12-12), and Expected Profit (the season's quests): landing pages (#/cw/bonds, …), entry pages
+   and Items (user, 2026-12-12): landing pages (#/cw/bonds, …), entry pages
    (#/cw/bond/ID, …), their tables on the search page. Model: core/cwmore.js; the section's other pages: ui/cw.js. */
 import {S} from '../core/state.js';
+import {need} from '../core/remote.js';
 import {rows, text, richText, richKeyText} from '../core/text.js';
 import {val, stem} from '../core/decode.js';
-import {need} from '../core/remote.js';
-import {STORE_BOND, affixRow, SEASON1_CAMPS, KIND, KIND_ABILITIES, PLANES, BOND_TYPE, opponentEnemies} from '../core/cwmore.js';
-import {ALL_SEASONS, seasonName, kindEnts, kindById, cwById, roleById, roleEnts, plotEnts, equipEnts, cwSeason, inSeason, seasonOf, COST_TABS, TAB_NAME} from '../core/cw.js';
+import {STORE_BOND, affixRow, affixBuffsLeft, SEASON1_CAMPS, KIND, KIND_ABILITIES, PLANES, BOND_TYPE, opponentEnemies} from '../core/cwmore.js';
+import {seasonName, kindEnts, kindById, cwById, roleById, roleEnts, plotEnts, equipEnts, cwSeason, inSeason, seasonOf, COST_TABS, TAB_NAME} from '../core/cw.js';
 import {versionOf} from '../core/classify.js';
 import {h, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
@@ -15,7 +15,9 @@ import {openEntity} from './text.js';
 import {abilitiesTab} from './ability.js';
 import {render} from './app.js';
 import {ADVANTAGE_HEAD, advantageCells, advantageHome, advantageOverview} from './cwadvantages.js';
-import {goodsOverview, goodsText, goodsWhy, costText, storeName, tableLink, tableRole, tableName, roleTablePage} from './cwtables.js';
+import {itemLink} from './items.js';
+import {hasItems} from '../core/items.js';
+import {goodsOverview, goodsText, goodsWhy, costText, storeName, tableLink, tableName, roleTablePage} from './cwtables.js';
 import {shownId, openVersion, VERSION_NAME, versionsText, openCw, openAbility, defLink, description, descriptionText, plainText, chip, roleLink, plotChip, from, plural, cwText, stat, showGroup, filterBy, capital, seasonTag, seasonCell} from './cw.js';
 
 /* the source table of each kind, for notes */
@@ -72,7 +74,7 @@ const INTRO={
   bond:(all,season)=>'The Bond Index has two tabs, Faction Bond and School Bond (user); GridFightSeasonTraitShow lists the Bonds it shows. In the index’s order (TraitSortPriority; user). Other Bonds: a single character’s (Unique) and Plot Armor’s, which the index leaves out.',
   strategy:()=>'By quality, as the game names them (Golden is “Gold” in the data). Plane of Appearance: ChapterLimitList; an empty one means all three planes. The search page filters by quality and Plane of Appearance.',
   environment:()=>'The index’s one tab, All Investment Environments; one of the season’s is left out of it (IfInBook not set). Starting supplies: everything a run starts with in it, but for what Gold Blessing and Sustained Combat of the Advantage Layout add.',
-  companion:()=>'In the order of GridFightPetPal Sort. Little Raccoon (no description and no effects) is not counted in the index (the user counts 11). The data gives Voyage Companions no season: they are listed in the season their images are filed under (Season2), which is inferred.',
+  companion:all=>'In the order of GridFightPetPal Sort. Little Raccoon (no description and no effects) is not counted in the index (the user counts 11). The data gives Voyage Companions no season: they are listed in the season their images are filed under (Season2), which is inferred.'+(x=>x.length?' With a battle ability: '+x.map(e=>e.label).join(', ')+'.':'')(all.filter(e=>(e.cw.abilities||[]).length)),
   opponent:(all,season)=>'The Opponent Index: the season’s opponents with IfRandomEnabled (inferred from the user’s count of 20), by ID; the game puts the ones you have met first.'+(season===2?'':' Dreammaker Interactive, Grayhand Biotech and The Erudition Lab (Season 1) had it until Season 2 came.')+' Reward Nodes: five opponents that were never in that pool in any version; that they are the enemies of Reward Nodes is inferred (their pages say how). Each page lists its Boss Enemy, Elite Enemies and Normal Enemies (GridFightMonster MonsterTier) and the boss’s story.',
   affix:(all,season)=>'One tab, All Affixes. The data gives Affixes no season'+(rows('cwAffixOld').length?': '+[season===1?'':'Season 2’s are those of the current table',season===2?'':'Season 1’s are those of version 4.6, the last of that season, with its values; 14 of them are not in the current table any more'].filter(Boolean).join('; ')+'.'
     :'; its history shows that 12 came with Season 2 (version 4.7), which are listed there only.'+(season===2?'':' Season 1 had 14 more and some other values: they are in the table of version 4.6, which the data folder does not have.')),
@@ -110,7 +112,13 @@ function kindHome(k){
   const parts=K.tabs.map(([tab,name])=>[tab,name,all.filter(e=>e.cw.tab===tab).sort(kindOrder)]).filter(x=>x[2].length);
   return h('div',null,h('h2',null,K.title),
     h('p',{class:'mute'},plural(all.length,K.one,K.many)+' in '+seasonName(season)+' ('+TABLE[k]+')'+(k==='servant'?'':': '+parts.map(([,name,l])=>l.length+' '+name).join(', '))+'. '+INTRO[k](all,season),' ',h('button',{class:'link',onclick:()=>filterBy({show:k})},'Filter them on the search page'),'.'),
-    parts.map(([tab,name,l])=>[h('h3',{class:'plothead'},name+' ('+l.length+')',' ',h('button',{class:'link small',onclick:()=>showGroup(tab)},'in the sidebar')),kindTable(k,l)]));
+    parts.map(([tab,name,l])=>[h('h3',{class:'plothead'},name+' ('+l.length+')',' ',h('button',{class:'link small',onclick:()=>showGroup(tab)},'in the sidebar')),kindTable(k,l)]),k==='affix'?buffsLeft():null);
+}
+/* the stage buffs of Affixes that no Affix here has (core/cwmore.js affixBuffs) */
+function buffsLeft(){
+  const [open,none]=affixBuffsLeft(kindEnts('affix'),n=>need('defs').defs.has(n));
+  return open.length||none.length?h('p',{class:'small mute'},open.length?['Stage buffs of no Affix here (GridFightAffixMazebuff): ',open.map((b,i)=>[i?', ':'',b.ID+' ',defLink(b.InBattleBindingKey),(b.ParamList||[]).length?' '+list(b.ParamList):'']),'. ']:null,
+    none.length?plural(none.length,'other names an ability','others name abilities')+' of no file of the game data: '+none.map(b=>b.ID).join(', ')+'.':null):null;
 }
 
 /* ----- entry pages ----- */
@@ -129,7 +137,8 @@ function kindAbilities(en){
   if(en.cw.kind==='strategy')return (en.cw.abilities||[]).length?abilitiesTab(en):h('div',{class:'note'},'No battle ability is linked to this Investment Strategy: its parameters name no stage buff (GridFightAugmentMazebuff). What it does in a run is in its level config'+(en.row&&en.row.JsonPath?', '+stem(en.row.JsonPath)+'.json':'')+', which is not in the game data.');
   if(en.cw.kind==='goods'&&!(en.cw.abilities||[]).length)return h('div',{class:'note'},'No battle ability: '+(en.cw.tab==='trail'?'only the Trailblaze Store’s items of Type MazeBuff have one.':en.cw.tab==='market'?'the black market sells things, not effects.':'its parameters name no stage buff (GridFightEhanceMazebuff). What it does is in its level config, '+stem(en.row.JsonPath||'')+'.json, which is not in the game data.'));
   if(en.cw.kind==='advantage'&&!(en.cw.abilities||[]).length)return h('div',{class:'note'},'No battle ability is linked to this Advantage: only three stage buffs are for Advantages (GridFightTalentMazebuff). What it does is in its level config'+(en.row&&en.row.JsonPath?', '+stem(en.row.JsonPath)+'.json':'')+', which is not in the game data.');
-  if(!(en.cw.abilities||[]).length)return h('div',{class:'note'},'No stage ability: '+(en.cw.kind==='bond'?'the stage buffs of its levels (GridFightTraitMazebuff) name none (InBattleBindingKey is empty), and no ability is named after its ID.':'no stage buff (GridFightAffixMazebuff) has its parameters and fits its text.')+(en.row&&en.row.JsonPath?' Its level config, '+stem(en.row.JsonPath)+'.json, is not in the game data.':''));
+  if(en.cw.kind==='companion'&&!(en.cw.abilities||[]).length)return h('div',{class:'note'},'No battle ability: none of its effects, and no option of their Tea Break events, has the ID of a stage buff among its parameters. What they do is in their level configs (GridFightPetPalEff JsonPath), which are not in the game data.');
+  if(!(en.cw.abilities||[]).length)return h('div',{class:'note'},'No stage ability: '+(en.cw.kind==='bond'?'the stage buffs of its levels (GridFightTraitMazebuff) name none (InBattleBindingKey is empty), and no ability is named after its ID.':'no stage buff (GridFightAffixMazebuff) has its name or its values. What it does is outside of battle.')+(en.row&&en.row.JsonPath?' Its level config, '+stem(en.row.JsonPath)+'.json, is not in the game data.':''));
   return h('div',null,h('p',{class:'small mute'},'#ADF_1, #ADF_2, … are the parameters of the stage buff that starts the ability, so they show as numbers. Other inputs are named values that are set in battle and show as names.'),abilitiesTab(en));
 }
 /* --- Bonds --- */
@@ -293,15 +302,15 @@ function companionOverview(en){
   if(r.Desc)out.append(h('div',{class:'cap'},'Description'),description(r.Desc,[]));
   /* effects, as GridFightPetPalEffHandBook groups them: category (CategoryDesc), group (GroupDesc), effects */
   const eff=id=>{const x=effs.get(id);if(!x)return h('div',{class:'missing'},'Effect '+id+': not in GridFightPetPalEff');
-    return h('div',{class:'small'},h('span',{class:'mono mute'},id+' '),x.SwitchDesc?description(x.SwitchDesc,x.EffectParamList||[]):null,
+    return h('div',{class:'small paleff'},h('span',{class:'mono mute'},id+' '),x.SwitchDesc?description(x.SwitchDesc,x.EffectParamList||[]):null,
       x.AddDesc?h('div',{class:'mute'},description(x.AddDesc,x.EffectParamList||[])):null,
-      h('div',{class:'mute'},[(x.EffectParamList||[]).length?'EffectParamList '+list(x.EffectParamList):null,x.JsonPath?stem(x.JsonPath)+'.json (not in the game data)':null,x.IsOCEffective?'IsOCEffective':null].filter(Boolean).join(' · ')))};
+      h('div',{class:'mute'},[(x.EffectParamList||[]).length?'EffectParamList '+list(x.EffectParamList):null,x.JsonPath?stem(x.JsonPath)+'.json (not in the game data)':null,x.IsOCEffective?'IsOCEffective':null].filter(Boolean).join(' · ')),leadsTo(en,x))};
   const cats=[...new Set(book.map(x=>x.CategoryID))],inBook=new Set(book.flatMap(x=>x.PetPalEffList||[]));
-  if(cats.length)out.append(h('h3',null,'Effects'),h('div',{class:'small mute'},'Grouped as GridFightPetPalEffHandBook groups them (category, then group); each effect’s text is its SwitchDesc (GridFightPetPalEff).'),
-    ...cats.map(c=>{const g=book.filter(x=>x.CategoryID===c);return h('article',{class:'skill'},h('h4',null,plainText(g[0].CategoryDesc)||'Category '+c),
-      ...g.map(x=>h('div',null,h('div',null,h('b',null,description(x.GroupDesc,[]))),...(x.PetPalEffList||[]).map(eff))))}));
+  if(cats.length)out.append(h('h3',{class:'plothead'},'Effects'),h('div',{class:'small mute'},'Grouped as GridFightPetPalEffHandBook groups them (category, then group); each effect’s text is its SwitchDesc (GridFightPetPalEff). The boxes below the effects open: they hold what the parameters (EffectParamList) lead to. The level configs named here (JsonPath) are in no version of the game data, so more than that is not known. The numbers after a Tea Break option are mostly a reward’s number, how many, and the squad HP it costs.'),
+    ...cats.map(c=>{const g=book.filter(x=>x.CategoryID===c);return h('article',{class:'skill palcat'},h('h4',null,plainText(g[0].CategoryDesc)||'Category '+c),
+      ...g.map(x=>h('div',{class:'palgroup'},h('div',null,h('b',null,description(x.GroupDesc,[]))),...(x.PetPalEffList||[]).map(eff))))}));
   const rest=(r.EffIDList||[]).filter(id=>!inBook.has(id));
-  if(rest.length)out.append(h('h3',null,'Other effects'),...rest.map(eff));
+  if(rest.length)out.append(h('h3',{class:'plothead'},'Other effects'),...rest.map(eff));
   const [l,f]=facts();
   f('ID',String(en.id));
   f('Voyage Companion Index',en.cw.tab==='pal'?h('span',null,'#'+(kindEnts('companion').filter(x=>x.cw.tab==='pal').sort(kindOrder).indexOf(en)+1),from('Sort '+r.Sort)):h('span',null,'not counted',from('no description and no effects')));
@@ -309,6 +318,37 @@ function companionOverview(en){
   f('Seasons',en.cw.seasons.length?h('span',null,en.cw.seasons.join(', '),from('inferred from its image paths (…/Season2/…); the data gives none')):h('span',{class:'mute'},'none known'));
   out.append(h('dl',{class:'facts'},l),tableData([['GridFightPetPal row',r]]));
   return out;
+}
+/* what the parameters of a Voyage Companion's effect lead to, where the data says so: events of the Backstage Tea Break with their
+   options, assignments, a treasury, an item, the companion as an NPC, a battle ability (core/cwmore.js companionAbilities).
+   Below the effect, indented, in a box that says what is in it (user, 2026-12-22, from screenshots of two layouts: "collapsible
+   and indented"). A box the reader opened is open again when they come back to the page */
+const palOpen=new Set();
+const numbers=l=>(l||[]).map(p=>Number(val(p))),ownTab=(tab,label)=>h('button',{class:'link',onclick:()=>{S.tab=tab;S.def=null;render()}},label);
+const battle=(en,of)=>{const l=(en.cw.abilities||[]).filter(of);return l.length?h('div',null,h('span',{class:'mute'},'Battle ability: '),l.map((a,i)=>[i?', ':'',h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>openAbility(en,a.name)},a.name)])):null};
+function leadsTo(en,x){
+  const l=numbers(x.EffectParamList),events=l.map(n=>rows('cwTeaEvent').find(e=>e.ID===n)).filter(Boolean),mine=events.filter(e=>!e.PetPalID||e.PetPalID===en.id),others=events.filter(e=>!mine.includes(e));
+  /* an event and an assignment can have the same number (10800401): in an effect it is the event */
+  const trials=l.filter(n=>!events.some(e=>e.ID===n)&&rows('cwTrial').some(r=>r.PrayType==='PetPal'&&r.ID===n)),treasury=l.length===1&&rows('cwTreasury').find(r=>r.ID===l[0]),items=l.filter(n=>cwById(n)||kindById('item',n)),npc=rows('cwNpc').find(r=>r.ID===l[0]&&plainText(r.NpcName)===en.label);
+  /* [what it is, in the heading, its line or lines] */
+  const fight=battle(en,a=>a.effect===x.ID&&!a.option),parts=[
+    npc?['NPC',h('div',{class:'mute'},'It appears in the run as NPC '+npc.ID+(plainText(npc.NpcDesc)?': “'+plainText(npc.NpcDesc)+'”':''))]:null,items.length?[(items.length>1?'Items: ':'Item: ')+items.map(n=>(cwById(n)||kindById('item',n)).label).join(', '),h('div',null,h('span',{class:'mute'},'Item: '),items.map((n,i)=>[i?', ':'',shownItem({t:'item',id:n})]))]:null,
+    treasury?['Treasury: '+(plainText(treasury.TreasuryTitle)||treasury.ID),h('div',null,h('span',{class:'mute'},'Opens: '),plainText(treasury.TreasuryTitle)||'treasury '+treasury.ID,h('span',{class:'mute'},' (GridFightTreasuryInfo '+treasury.ID+'; what it holds is not in the data)'))]:null,
+    trials.length?[plural(trials.length,'assignment','assignments'),h('div',null,h('span',{class:'mute'},'One of its '),ownTab('table','assignments'),h('span',{class:'mute'},': '+trials.join(', ')))]:null,fight?['Battle ability',fight]:null,
+    mine.length?[plural(mine.length,'Tea Break event','Tea Break events')+': '+[...new Set(mine.map(e=>plainText(e.EventCardTitle)||e.ID))].join(', '),mine.map(e=>teaEvent(en,e))]:null,
+    others.length?[plural(others.length,'event of other Voyage Companions','events of other Voyage Companions'),h('div',{class:'tea'},h('span',{class:'mute'},'Events of other Voyage Companions: '),[...new Set(others.map(e=>e.PetPalID))].map((id,i)=>[i?', ':'',kindLink('companion',id),h('span',{class:'mute'},' ('+others.filter(e=>e.PetPalID===id).map(e=>e.ID).join(', ')+')')]))]:null].filter(Boolean);
+  if(!parts.length)return null;
+  const k=en.id+' '+x.ID;
+  return h('details',{class:'palmore',open:palOpen.has(k),ontoggle:e=>{if(e.target.open)palOpen.add(k);else palOpen.delete(k)}},h('summary',null,parts.map(p=>p[0]).join(' · ').replace(/^./,c=>c.toUpperCase())),parts.map(p=>h('div',null,p[1])));
+}
+/* an event of the Backstage Tea Break (GridFightBonfireEvent) and what one can choose there (GridFightBonfireEventOption) */
+function teaEvent(en,e){
+  const options=rows('cwTeaOption').filter(o=>o.EventID===e.ID);
+  return h('div',{class:'tea'},h('div',null,h('span',{class:'mute'},'Tea Break event '),h('b',null,plainText(e.EventCardTitle)||''),h('span',{class:'mute mono'},' '+e.ID)),plainText(e.EventCardDesc)?h('div',{class:'mute'},plainText(e.EventCardDesc)):null,
+    options.length?h('ul',null,options.map(o=>{
+      const l=numbers(o.EffectParamList),trials=l.filter(n=>rows('cwTrial').some(r=>r.PrayType==='PetPal'&&r.ID===n));
+      return h('li',null,h('b',null,plainText(o.Title)||'Option '+o.OptionID),': ',trials.length?['assignment '+trials.join(', ')+' (',ownTab('table','its details'),')']:[o.Desc?description(o.Desc,o.EffectParamList||[]):null,l.length?h('span',{class:'mute mono'},' '+list(o.EffectParamList)):null],
+        battle(en,a=>a.option&&a.option[0]===e.ID&&a.option[1]===o.OptionID))})):h('div',{class:'mute'},'No options in GridFightBonfireEventOption.'));
 }
 /* --- Opponents --- */
 function enemyRow(x){
@@ -348,7 +388,11 @@ function affixOverview(en,season){
   f('ID',String(en.id));
   f('Affix Index','All Affixes');
   f('Version',version?h('span',null,version,from('the last of Season 1: GridFightAffixConfig of that version'+(en.cw.seasons.includes(2)?'':'; not in the data since 4.7, which brought Season 2'))):undefined);
-  f('Stage buffs',buffs.length?h('span',null,buffs.map((b,i)=>[i?h('br'):null,h('span',{class:'mono'},String(b.ID)),b.missing?h('span',{class:'missing'},' not in GridFightAffixMazebuff'):h('span',null,' → ',h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},b.InBattleBindingKey||'no ability'),(b.ParamList||[]).length?h('span',{class:'mute small'},' ParamList '+list(b.ParamList)):null)]),from('GridFightAffixMazebuff; linked by its parameters, no table names it')):h('span',{class:'mute'},'none: it does nothing in battle'));
+  f('Stage buffs',buffs.length?h('span',null,buffs.map((b,i)=>[i?h('br'):null,h('span',{class:'mono'},String(b.ID)),b.missing?h('span',{class:'missing'},' not in GridFightAffixMazebuff'):h('span',null,' → ',h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},b.InBattleBindingKey||'no ability'),(b.ParamList||[]).length?h('span',{class:'mute small'},' ParamList '+list(b.ParamList)):null)]),from('GridFightAffixMazebuff; no table names it: how it was found is on the Abilities tab')):h('span',{class:'mute'},'none: it does nothing in battle'));
+  f('Added to the battle by',buffs.length?h('span',null,levelConfig(r)||'nothing in the game data',h('div',{class:'small mute'},'An Affix’s level config gets no ID of a stage buff as a parameter, as those of Investment Strategies do; so it must be written in the file itself.')):undefined);
+  /* 1006 to 1009: new values in 4.7, but the buffs still have the old ones */
+  const had=buffs.flatMap(b=>b.ParamList||[]);
+  f('Values',en.cw.link&&en.cw.link.values!=='now'&&list(r.EffectParamList)!==list(had)?h('span',{class:'missing'},'The text has '+list(r.EffectParamList)+', the stage buff '+list(had)+(en.cw.link.values==='then'?', which the text had in version 4.6':'')+'. Which one the game uses can only be seen in a run.'):undefined);
   f('RuleParamList',(r.RuleParamList||[]).length?h('span',null,params(r.RuleParamList),from('as it is: for many Affixes another one’s buff')):undefined);
   f('Level config (JsonPath)',levelConfig(r));
   f('Parameters (EffectParamList)',params(r.EffectParamList));
@@ -381,7 +425,7 @@ function itemOverview(en,season){
   const r=en.row||{},out=h('div'),text1=itemText(en);
   if(text1)out.append(h('div',{class:'cap'},'Description'),text1);
   const [l,f]=facts();
-  f('ID',String(en.id));
+  f('ID',en.cw.coin&&hasItems()?h('span',null,String(en.id)+' ',h('span',{class:'small'},'(',itemLink(en.id,'its page in the Viewer'),')')):String(en.id));
   f('Type',h('span',null,itemType(en),from(isForge(en)?'GridFightForge ForgeTypeDesc':en.cw.coin?'ItemConfig':'GridFightGamePlayResource')));
   if(isForge(en)){
     const [what,tab,name,list1,make]=itemChoice(en,season);
@@ -400,61 +444,6 @@ function itemOverview(en,season){
   }
   const it=rows('cwItem').find(x=>x.ID===en.id);
   out.append(h('dl',{class:'facts'},l),tableData(isForge(en)?[['GridFightForge row',r],['GridFightItems row',it]]:[[en.cw.coin?'ItemConfig row':'GridFightGamePlayResource row',r]]));
-  return out;
-}
-
-/* ----- Expected Profit (#/cw/expected-profit): the season's quests by tab, as the game shows them, with their
-   completion conditions (FinishWay) and rewards (RewardData); made by the build (core/cwmore.js profitData) ----- */
-/* a FinishWay parameter that names an entry, by the FinishType's name: …Trait… Bonds, …Role… characters, … */
-const PARAM_KIND=[[/Trait/,'bond'],[/SpotLight/,'plot'],[/Augment/,'strategy'],[/Portal/,'environment'],[/Camp/,'opponent'],[/Affix/,'affix'],[/PetPal/,'companion'],[/Role|Avatar/,'role'],[/Equip|Item/,'equip']];
-function paramLink(type,v,season){
-  const k=(PARAM_KIND.find(([re])=>re.test(type))||[])[1];
-  if(k==='plot'){const e=S.ents.find(x=>x.group==='Currency Wars Plot Armor'&&x.id===v);if(e)return plotChip(v)}
-  else if(k==='role'){const e=roleById(v);if(e)return roleLink(v)}
-  else if(k==='equip'){if(cwById(v))return chip(v)}
-  else if(k&&kindById(k,v))return kindLink(k,v);
-  return h('span',{class:'mono'},String(v));
-}
-/* what more of a quest's condition can be followed (user, 2026-12-12: link it, without explaining the numbers): the
-   definitions that set or raise what it counts (core/cwmore.js finishSources), and the table it is about */
-const QUEST_TABLE={GridFightBuyJadeGoodsCnt:()=>'market',GridFightSettleWithClaraEnhanceNum:()=>'modifications',GridFightTraitSelectEnhanceGainAll:()=>'cards',
-  GridFightGainSpecialGoods:f=>f.ParamInt1===1?'poems':'miracles',GridFightGlobalSavedValue:f=>rows('cwTorch').some(r=>Object.hasOwn(r.SavedValueAddList||{},f.ParamStr1))?'torchflame':null};
-function questLinks(f,by,season){
-  const key=QUEST_TABLE[f.FinishType]&&QUEST_TABLE[f.FinishType](f),role=key&&tableRole(key,season);
-  const source=b=>{const e=b.role?roleById(b.role):b.bond?kindById('bond',b.bond):null;return e?h('button',{class:'link mono',title:'Open it on the Abilities tab of '+e.label,onclick:()=>openAbility(e,b.name,b.version)},b.name):defLink(b.name)};
-  return [(by||[]).length?h('div',{class:'small'},h('span',{class:'k'},f.FinishType==='BattleChallenge'?'Checked by ':'Raised by '),by.map((b,i)=>[i?', ':'',source(b)])):null,role?h('div',{class:'small'},h('span',{class:'k'},'See '),tableLink(role)):null];
-}
-function finishText(f,season,by){
-  if(!f)return h('span',{class:'missing'},'no FinishWay row');
-  const ps=[];
-  for(const k of ['ParamInt1','ParamInt2','ParamInt3'])if(f[k]!==undefined&&f[k]!==0)ps.push([k,paramLink(f.FinishType,f[k],season)]);
-  if((f.ParamIntList||[]).length)ps.push(['ParamIntList',h('span',null,'[',f.ParamIntList.map((v,i)=>[i?', ':'',paramLink(f.FinishType,v,season)]),']')]);
-  if((f.ParamItemList||[]).length)ps.push(['ParamItemList',h('span',{class:'mono'},JSON.stringify(f.ParamItemList))]);
-  if(f.ParamStr1)ps.push(['ParamStr1',h('span',{class:'mono'},f.ParamStr1)]);
-  return h('span',null,h('span',{class:'mono'},f.FinishType),ps.length?h('div',{class:'small'},ps.map(([k,v],i)=>[i?' · ':'',h('span',{class:'k'},k+' '),v])):null,questLinks(f,by,season),
-    f.Progress!==undefined?h('div',{class:'small mute'},'Progress '+f.Progress):null);
-}
-const rewardText=r=>!r?h('span',{class:'mute'},'none'):r.missing?h('span',{class:'missing'},'RewardData has no row '+r.id):
-  h('span',null,(r.items||[]).map((x,i)=>[i?h('br'):null,h('span',{class:'nw'},imgEl(x.icon,'','thumb'),plainText(x.name)||'item '+x.id,h('span',{class:'mute'},' ×'+fmt(x.count)))]),h('div',{class:'small mute sid nw'},'RewardData '+r.id));
-/* the title's #1, #2, #3 and #4 are FinishWay ParamInt1, ParamInt2, ParamInt3 and Progress */
-const questTitle=q=>q.title?description(q.title,[q.finish&&q.finish.ParamInt1,q.finish&&q.finish.ParamInt2,q.finish&&q.finish.ParamInt3,q.finish&&q.finish.Progress].map(v=>v===undefined?undefined:{Value:v})):h('span',{class:'mute'},'no title');
-function profitPage(){
-  const x=need('cwprofit'),season=cwSeason();
-  if(!x)return h('div',null,h('h2',null,'Expected Profit'),h('p',{class:'mute'},'The data folder lacks the quest tables (GridFightSeasonModule, ActivityQuestReward…, QuestData, FinishWay, RewardData, ItemConfig).'));
-  /* with all seasons, each season's quests in turn, the latest first */
-  const every=season===ALL_SEASONS,groups=every?x.seasons.slice().sort((a,b)=>b.season-a.season):x.seasons.filter(s=>s.season===season);
-  if(!groups.length)return h('div',null,h('h2',null,'Expected Profit'),h('p',{class:'mute'},'No Expected Profit quests for '+seasonName(season)+'.'));
-  const unlock=[...new Set(groups.flatMap(g=>g.tabs.flatMap(t=>t.quests.filter(q=>q.unlock&&q.unlock.type==='FinishQuest').flatMap(q=>q.unlock.params))))];
-  const out=h('div',null,h('h2',null,plainText(groups[0].name)||'Expected Profit'),
-    h('p',{class:'mute'},[...new Set(groups.map(g=>g.season))].map(n=>'Season '+n+': '+groups.filter(g=>g.season===n).flatMap(g=>g.tabs).map(t=>(plainText(t.name)||'tab '+t.id)+' ('+t.quests.length+')').join(', ')).join('. ')+'. GridFightSeasonModule → ActivityQuestRewardConfig '+groups.map(g=>g.config).join(', ')+' → ActivityQuestRewardTab '+groups.map(g=>g.group).join(', ')+' → ActivityQuestRewardData (the tabs) → QuestData; each quest’s completion condition is its FinishWay row (FinishType and parameters: what a FinishType counts is game code, only its name and parameters are data), its reward a RewardData row.'),
-    unlock.length?h('p',{class:'small mute'},'Every quest here unlocks after quest'+(unlock.length>1?'s ':' ')+unlock.map(id=>{const u=x.unlockers[id];return id+(u&&u.finish?' (FinishWay '+u.finish.FinishType+[1,2,3].filter(n=>u.finish['ParamInt'+n]!==undefined).map(n=>', ParamInt'+n+' '+u.finish['ParamInt'+n]).join('')+(u.finish.Progress!==undefined?', Progress '+u.finish.Progress:'')+')':'')}).join(', ')+' (UnlockType FinishQuest), which has no title.'):null);
-  for(const g of groups)for(const t of g.tabs){
-    out.append(h('h3',{class:'plothead'},(every?'Season '+g.season+': ':'')+(plainText(t.name)||'Tab '+t.id),h('span',{class:'mute small'},' '+t.quests.length+' · tab '+t.id)),
-      h('table',null,h('thead',null,h('tr',null,['Quest','Completion condition (FinishWay)','Reward','ID'].map(c=>h('th',null,c)))),
-        h('tbody',null,t.quests.map(q=>h('tr',null,h('td',null,q.missing?h('span',{class:'missing'},'not in QuestData'):questTitle(q)),
-          h('td',null,q.missing?null:finishText(q.finish,g.season,q.by)),h('td',{class:'small'},q.missing?null:rewardText(q.reward)),h('td',{class:'mono small nw'},String(q.id)))))));
-  }
-  out.append(h('p',{class:'small mute'},'Titles: #1, #2, #3 and #4 are the FinishWay’s ParamInt1, ParamInt2, ParamInt3 and Progress. A parameter is a link where the FinishType’s name says what it is (…Trait… a Bond, …Role… a character, …SpotLight… a Plot Armor, …), else a number. Stellar Jade is RewardData Hcoin (ItemConfig 1).'));
   return out;
 }
 
@@ -478,4 +467,4 @@ function kindWhy(e,q,has,inner,plainDesc){
   return null;
 }
 
-export {shownItem, levelConfig, facts, flag, itemsNamed, TABLE, kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, profitPage, QUALITY_NAME, planeName};
+export {shownItem, levelConfig, facts, flag, itemsNamed, TABLE, kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, QUALITY_NAME, planeName};

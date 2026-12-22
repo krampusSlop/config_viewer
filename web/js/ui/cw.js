@@ -19,12 +19,15 @@ import {KIND, KINDS, KIND_TABS, PLANES} from '../core/cwmore.js';
 import {kindEnts, kindById} from '../core/cw.js';
 import {mazeBuffs, mazeBuffParams, mazeBuffOn} from '../core/queries.js';
 import {tableName, roleTablePage} from './cwtables.js';
-import {kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, profitPage, QUALITY_NAME, planeName} from './cwmore.js';
+import {kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, QUALITY_NAME, planeName} from './cwmore.js';
+import {PAGE, PAGES} from '../core/cwseason.js';
+import {seasonPage} from './cwseason.js';
 import {servantPage} from './cwservants.js';
 
 const CW_TAB_KEYS=['overview','abilities','recipes','text','offfield','table'];
-/* landing pages: the section's (equipment), Plot Armor's, the characters', each kind's of core/cwmore.js, Expected Profit */
-const VIEWS=['home','equipment','plot','chars',...KINDS,'profit'];
+/* landing pages: the section's (equipment), Plot Armor's, the characters', each kind's of core/cwmore.js, and the pages that are
+   not lists of entries (core/cwseason.js: the gambits, Ascension Levels, the guides, Expected Profit) */
+const VIEWS=['home','equipment','plot','chars',...KINDS,...PAGES];
 /* the kinds of core/cwmore.js but the servants, which the section lists right after the characters */
 const OTHER_KINDS=KINDS.filter(k=>k!=='servant');
 const isCwMode=()=>S.mode==='cw'||S.mode==='cwsearch';
@@ -185,8 +188,10 @@ function renderCwList(){
     }
   }
   OTHER_KINDS.forEach(kindList);
-  if(!q)box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView==='profit'?' on':''),title:'The season’s quests (Expected Profit): conditions and rewards',onclick:()=>openCw(null,false,'profit')},'Expected Profit'));
-  if(q&&!all.length&&!shown.length&&!charsShown.length&&!more)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'” in '+seasonName(season)+'.':'Searching…'));
+  /* the pages that are not lists of entries, found by their titles */
+  const pages=PAGES.filter(p=>!q||PAGE[p].title.toLowerCase().includes(q));
+  pages.forEach(p=>box.append(h('button',{class:'item cwtop cwnext'+(S.mode==='cw'&&!S.sel&&S.cwView===p?' on':''),title:PAGE[p].hint,onclick:()=>openCw(null,false,p)},PAGE[p].title)));
+  if(q&&!all.length&&!shown.length&&!charsShown.length&&!more&&!pages.length)box.append(h('p',{class:'mute small'},extra?'No matches for “'+$('search').value.trim()+'” in '+seasonName(season)+'.':'Searching…'));
   side.scrollTop=top;
 }
 
@@ -202,7 +207,7 @@ function cwHome(){
   if(S.cwView==='plot')return plotHome();
   if(S.cwView==='chars')return charsHome();
   if(KINDS.includes(S.cwView))return kindHome(S.cwView);
-  if(S.cwView==='profit')return profitPage();
+  if(PAGES.includes(S.cwView))return seasonPage(S.cwView);
   const season=cwSeason(),here=l=>l.filter(e=>inSeason(e,season)),all=here(equipEnts()),plots=here(plotEnts()).sort(byId),chars=here(roleEnts()).filter(e=>e.cw.main);
   /* every category links to its page: in a row at the top and as the title of its part (user, 2026-12-12: "the CW landing
      page only has a link for Characters out of the top-level categories") */
@@ -216,14 +221,14 @@ function cwHome(){
   const category=(view,name,list,tab)=>h('section',{class:'card'},title(view,name),h('div',{class:'mute small'},plural(list.length,'entry','entries')),sample(list.filter(e=>tab==='plot'||e.cw.tab===tab)),sidebar(tab));
   return h('div',null,h('h2',null,'Currency Wars'),
     h('nav',{class:'chips cwcats','aria-label':'Categories'},categories.map(([view,name,l])=>h('button',{title:'All '+name+' of '+seasonName(season),onclick:go(view)},name,h('span',{class:'mute'},' '+l.length))),
-      h('button',{title:'The season’s quests',onclick:go('profit')},'Expected Profit')),
+      PAGES.map(p=>h('button',{title:PAGE[p].hint,onclick:go(p)},PAGE[p].title))),
     h('p',{class:'mute'},capital(seasonName(season))+', chosen at the top of the sidebar. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:advancedSearch},'search page'),', which also has filters.'),
     chars.length?[title('chars','Characters',chars.length),h('div',{class:'cards'},COST_TABS.map(t=>group(t,chars,byId)),servants[2].length?category(...servants,'servants'):null)]:null,
     all.length?[title('equipment','Equipment',all.length),h('div',{class:'cards'},CW_TABS.map(t=>group(t,all,cwOrder)))]:null,
     h('h3',{class:'plothead'},'More'),
     h('div',{class:'cards'},plots.length?category('plot','Plot Armor',plots,'plot'):null,
       kinds.map(([k,name,l])=>category(k,name,l,KIND[k].tabs.find(([t])=>l.some(e=>e.cw.tab===t))[0])),
-      h('section',{class:'card'},title('profit','Expected Profit'),h('div',{class:'mute small'},'The season’s quests: what completes each, and its reward'))));
+      PAGES.map(p=>h('section',{class:'card'},title(p,PAGE[p].title),h('div',{class:'mute small'},PAGE[p].hint)))));
 }
 /* the equipment's landing page: the tabs of the game's Equipment Index with their entries (user, 2026-12-12) */
 function equipHome(){
@@ -527,6 +532,7 @@ function plotHome(){
       h('button',{class:'link',onclick:()=>filterBy({show:'plot'})},'all Plot Armor there'),'.'),
     h('div',{class:'cap'},'Tags'),h('div',{class:'chips'},tags.map(id=>chip(plotTagName(id),count(e=>e.cw.tags.includes(id)),'Plot Armor with this tag',{show:'plot',tags:[id]}))),
     h('div',{class:'cap'},'Enemy difficulty'),h('div',{class:'chips'},diffs.map(n=>chip(diffText(n),count(e=>e.cw.diff===n),n?'EnemyDiffLvAdd '+n:'No EnemyDiffLvAdd',{show:'plot',diff:[n]}))),
+    h('p',null,plural(battlePlots(all).length,'Plot Armor','Plot Armors')+' of '+all.length+' have a battle ability',h('span',{class:'mute'},' (on their Abilities tab, with the reason for the link)'),'; the others are carried out by their level configs alone, which are not in the game data.'),
     h('h3',{class:'plothead'},'All Plot Armors ('+all.length+')'),plotTable(all),
     h('p',{class:'small mute'},'Listed by ID, the game’s order as far as the user has seen it. Season'+(all[0].cw.seasons.length>1?'s':'')+': '+seasonNote(all[0].cw.seasons)+'.'),
     unlinkedNote());
@@ -580,17 +586,21 @@ function openDefinition(name){
   Object.assign(S,{mode:'viewer',sel:file,tab:'abilities',def:d,wantDef:null,skillLevel:null,stageCtx:null,wantStage:null,notFound:null});render();
 }
 const defLink=name=>h('button',{class:'link mono',title:'Open it in the Viewer, on its file’s page',onclick:()=>openDefinition(name)},name);
-/* the unlinked ones, as links, and the stage buffs whose ability is in no file */
+/* the unlinked ones, as links, and the stage buffs whose ability is in no file. __left (core/cw.js plotAbilities): the ability's
+   status has the icon of a Plot Armor that is not in the table */
 function unlinkedNote(){
   const u=unlinkedAbilities();if(!u.abilities.length&&!u.none.length)return null;
-  return h('p',{class:'small mute'},u.abilities.length?['Battle abilities not linked to any Plot Armor: ',u.abilities.map((n,i)=>[i?', ':'',defLink(n)]),'.']:null,
+  const of=b=>b.__left?h('span',null,' (its status '+(plainText(b.__left.name)?'“'+plainText(b.__left.name)+'”':b.__left.status)+' has the icon of a Plot Armor '+b.__left.icon+', which is not in the game’s tables)'):null;
+  return h('p',{class:'small mute'},u.abilities.length?['Battle abilities of no Plot Armor here: ',u.abilities.map((b,i)=>[i?', ':'',defLink(b.InBattleBindingKey),of(b)]),'.']:null,
     u.none.length?' The stage buff'+(u.none.length>1?'s ':' ')+u.none.join(', ')+' (GridFightSpotLightMazebuff) name'+(u.none.length>1?'':'s')+' an ability that is in no file of the game data.':null);
 }
+/* the Plot Armors with a battle ability */
+const battlePlots=l=>l.filter(e=>(e.cw.abilities||[]).length);
 /* the battle abilities no Plot Armor is linked to (core/cw.js plotAbilities), and the stage buffs whose ability is in no file */
 function unlinkedAbilities(){
   const linked=new Set(plotEnts().flatMap(e=>(e.cw.abilities||[]).map(a=>a.buff)));
   const open=rows('cwPlotBuff').filter(b=>!linked.has(b.ID)),defs=need('defs').defs;
-  return {abilities:open.filter(b=>defs.has(b.InBattleBindingKey)).map(b=>b.InBattleBindingKey),none:open.filter(b=>!defs.has(b.InBattleBindingKey)).map(b=>b.ID)};
+  return {abilities:open.filter(b=>defs.has(b.InBattleBindingKey)),none:open.filter(b=>!defs.has(b.InBattleBindingKey)).map(b=>b.ID)};
 }
 function plotPage(en){
   const r=en.row||{},head=h('div',{class:'head'}),pic=imgEl(r.Icon,en.label,'portrait');if(pic)head.append(pic);
@@ -602,8 +612,8 @@ function plotPage(en){
 /* the battle abilities linked to it (inferred: see core/cw.js plotAbilities), with the usual ability view */
 function plotAbilitiesTab(en){
   if((en.cw.abilities||[]).length)return abilitiesTab(en);
-  const config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':'its level config';
-  return h('div',null,h('div',{class:'note'},'No battle ability is linked to this Plot Armor. Plot Armor names none: what it does in a run is in its level config, '+config+', which is not in the game data, and no table ties the battle abilities of GridFight_SpotLight_01.json to Plot Armor. 26 of them are linked by their in-battle status names (StatusConfig) or their parameters.'),
+  const config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':'a level config';
+  return h('div',null,h('div',{class:'note'},'This Plot Armor has no battle ability: '+battlePlots(plotEnts()).length+' others have one, and each of those is linked for a reason given on its own page. What this one does is in its level config, '+config+', which is not in the game data. It most likely changes values before the battle starts: On-Field and Off-Field Strength, for example, are values a character has in Currency Wars like ATK or SPD, and no battle ability raises them for this Plot Armor.'),
     unlinkedNote());
 }
 function plotOverview(en){
@@ -630,12 +640,14 @@ function plotOverview(en){
     rec.second.length?h('div',{class:'small mute'},'In second lists (SecondRecommendSpotLightList, not shown in the index): ',roleList(rec.second)):null));
   const items=plotItems(r);
   f('Equipment named',items.length?h('span',null,items.map((id,i)=>[i?', ':'',chip(id)])):undefined);
+  /* what carries it out: a battle ability (core/cw.js plotAbilities), its level config, or both */
+  const own=en.cw.abilities||[],tab=()=>{S.tab='abilities';render()};
+  f('Carried out by',h('span',null,own.length?['the battle ability ',own.map((a,i)=>[i?', ':'',h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>openAbility(en,a.name)},a.name)]),h('span',{class:'mute small'},' (inferred: why is on the ',h('button',{class:'link',onclick:tab},'Abilities tab'),')')]:null,
+    own.length&&r.JsonPath?'; the rest by ':null,r.JsonPath?[own.length?'its level config':'its level config alone',h('span',{class:'mute small'},' (not in the game data)')]:own.length?h('span',{class:'mute small'},'; it has no level config'):'nothing in the game data'));
   f('IsCarry',flag(r.IsCarry));f('IsOCEffective',flag(r.IsOCEffective));
   f('Level config (JsonPath)',r.JsonPath?h('span',null,h('span',{class:'mono'},stem(r.JsonPath)+'.json'),h('span',{class:'mute small'},' (not in the game data)')):undefined);
   f('Parameters (EffectParamList)',params.length?h('span',{class:'mono'},list(params)):undefined);
-  const linked=(en.cw.abilities||[]).length;
   out.append(h('dl',{class:'facts'},facts),
-    h('div',{class:'small mute'},linked?'The Abilities tab shows the battle abilit'+(linked>1?'ies':'y')+' linked to it (inferred: no table names them; its level config is not in the game data).':'No battle ability is linked to it (see the Abilities tab).'),
     tableData([['GridFightSpotLight row',r],['GridFightSpotLightRemark row',remark],['GridFightTraitBasicInfo row (its Bond)',bond]]));
   return out;
 }
@@ -667,8 +679,13 @@ function iconFollowed(s,at,name){
   const words=next.split(/[\s/"“”]+/).filter(Boolean).slice(0,6);
   return n.split(/\s+/).every(w=>words.some(x=>x===w||w.startsWith(x+'-')));
 }
-const cwText=(s,params)=>String(s).replace(/<property\s+type=(\w+)\s*(?:display=(\w+))?[^>]*>/gi,(m,type,display,at,all)=>{const n=propertyName(type);return display==='icon'?(iconFollowed(all,at+m.length,n)?'':'['+n+']'):n})
+/* Ashwolf's assignments: <PetPalQuestDesc …> stands for the assignment and its reward, #1/#2 for the progress in the run, not for
+   parameters (their effects' are the IDs of the assignments) */
+const assignmentText=s=>/<PetPalQuestDesc\b/i.test(s)?s.replace(/#1\/#2/g,'[value]/[threshold]').replace(/<PetPalQuestDesc\b[^>]*type=praydrop[^>]*>/gi,'[reward]').replace(/<PetPalQuestDesc\b[^>]*>/gi,'[assignment]'):s;
+const cwText=(s,params)=>assignmentText(String(s)).replace(/<property\s+type=(\w+)\s*(?:display=(\w+))?[^>]*>/gi,(m,type,display,at,all)=>{const n=propertyName(type);return display==='icon'?(iconFollowed(all,at+m.length,n)?'':'['+n+']'):n})
   .replace(/<variableproperty\s+name=(\w+)[^>]*>/gi,(m,name)=>'['+propertyName(name)+']')
+  /* an option of the Backstage Tea Break: the character it copies, …, known in the run only */
+  .replace(/<bonfireoption\s+type=(\w+)[^>]*>/gi,(m,type)=>'['+({role:'character',prayquest:'assignment',pregenreward:'reward'}[type.toLowerCase()]||type)+']')
   /* Flank Destruction's note on the run */
   .replace(/<removedaffix>([\s\S]*?)<\/removedaffix>/gi,(m,t)=>t.replace(/<name>/gi,'[name]'))
   .replace(/<textswitch\b[^>]*>|<\/textswitch>/gi,'').replace(/<variable name=([\w.]+)[^>]*>/gi,'[$1]')
@@ -918,9 +935,11 @@ function cwSearchPage(){
     return [k,mapAll(kindsAll[k].filter(keep),e=>{const why=kindWhy(e,q,has,inner,plainDesc);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
       .filter(Boolean).sort((a,b)=>a.rank-b.rank||tabs.indexOf(a.e.cw.tab)-tabs.indexOf(b.e.cw.tab)||kindOrder(a.e,b.e))];
   });
+  /* the pages that are not lists of entries, by title */
+  const pages=q&&f.show==='all'?PAGES.filter(p=>has(PAGE[p].title)):[];
   const kindCount=([k,l])=>[l.length,KIND[k].one,KIND[k].many],ofServants=kinds.filter(([k])=>k==='servant'),others=kinds.filter(([k])=>k!=='servant');
   const kindPart=([k,l])=>l.length?h('section',{class:'results'},h('h3',null,KIND[k].title+' ('+l.length+')'),kindTable(k,l,!!q,true)):null;
-  const counts=[[chars.length,'character','characters'],...ofServants.map(kindCount),[equip.length,'equipment entry','equipment entries'],[plots.length,'Plot Armor','Plot Armors'],...others.map(kindCount)].filter(x=>x[0]).map(([n,a,b])=>plural(n,a,b)).join(' · ');
+  const counts=[[chars.length,'character','characters'],...ofServants.map(kindCount),[equip.length,'equipment entry','equipment entries'],[plots.length,'Plot Armor','Plot Armors'],...others.map(kindCount),[pages.length,'page','pages']].filter(x=>x[0]).map(([n,a,b])=>plural(n,a,b)).join(' · ');
   return h('div',{class:'searchpage'},head,box,
     h('p',{class:'mute small'},capital(where)+': '+(counts?counts+(/^\d+$/.test(q)?'. Rows with a shaded background have exactly this ID.':'.'):'no matches.')),
     chars.length?h('section',{class:'results'},h('h3',null,'Characters ('+chars.length+')'),h('table',null,h('thead',null,h('tr',null,['Name','Cost','On-Field / Off-Field','Bonds','Seasons','ID',q?'Matched':null].filter(Boolean).map(x=>h('th',null,x)))),
@@ -931,7 +950,8 @@ function cwSearchPage(){
       h('tbody',null,equip.map(x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,h('button',{class:'link',title:'ID '+x.e.id,onclick:()=>openCw(x.e)},imgEl(x.e.icon,'','thumb'),x.e.label)),
         h('td',null,TAB_NAME[x.e.cw.tab]),h('td',{class:'mute'},x.e.sub||''),h('td',null,seasonCell(x.e)),h('td',{class:'mono'},String(x.e.id)),q?h('td',{class:'mute small'},x.why):null))))):null,
     plots.length?h('section',{class:'results'},h('h3',null,'Plot Armor ('+plots.length+')'),plotTable(plots,!!q,true)):null,
-    others.map(kindPart));
+    others.map(kindPart),
+    pages.length?h('section',{class:'results'},h('h3',null,'Pages ('+pages.length+')'),pages.map(p=>h('div',null,h('button',{class:'link',onclick:()=>openCw(null,false,p)},PAGE[p].title),h('span',{class:'mute small'},' '+PAGE[p].hint)))):null);
 }
 
 export {shownId, openVersion, openCwView, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, skillTable, OTHER_KINDS, CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,

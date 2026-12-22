@@ -13,6 +13,7 @@ import {ref, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
 import {openCw, openCwView} from './cw.js';
+import {tabFor} from './lore.js';
 
 /* why a page has no skill text: the entity lists no skills (most GridFight Battle Events), or none of its skill IDs has a row */
 function noSkillText(en){
@@ -36,12 +37,14 @@ function underlined(u,terms){
 }
 /* game text: colour and style tags are dropped, #n[fmt] is filled from ParamList; underlined phrases get their terms */
 function gameText(str,params,terms){
-  const clean=String(str).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/\\n/g,'\n').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'');
+  const clean=String(str).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/\\n/g,'\n').replace(/<\/?(color|unbreak|i|b|size|align)(=[^>]*)?>/gi,'');
   const out=h('div',{class:'desc'});let last=0,at=out;
-  for(const m of clean.matchAll(/<(\/?)u>|#(\d+)\[(i|f\d)\](%?)|\{RUBY_B#([^}]*)\}([\s\S]*?)\{RUBY_E#\}/gi)){
+  for(const m of clean.matchAll(/<(\/?)u>|#(\d+)\[(i|f\d)\](%?)|\{RUBY_B#([^}]*)\}([\s\S]*?)\{RUBY_E#\}|<s>([\s\S]*?)<\/s>/gi)){
     at.append(...withFull(clean.slice(last,m.index)));last=m.index+m[0].length;
     /* a reading over a word (furigana) */
     if(m[5]!==undefined){at.append(h('ruby',null,m[6],h('rt',null,m[5])));continue}
+    /* a word struck through */
+    if(m[7]!==undefined){at.append(h('s',null,m[7]));continue}
     if(m[2]===undefined){
       if(!m[1]){if(at===out)out.append(at=h('u'))}
       else if(at!==out){underlined(at,terms);at=out}
@@ -98,9 +101,8 @@ function shortBlock(row,f,params,key,title){
   d.addEventListener('toggle',()=>{S.openShort[key]=d.open});
   return d;
 }
-/* a Currency Wars entry opens in its own section. The Viewer keeps the tab, but not one only Currency Wars has (Recipes,
-   Off-Field Eidolon/Light Cone) */
-function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);if(!['overview','abilities','text'].includes(S.tab))S.tab='overview';S.sel=e;S.def=null;S.skillLevel=null;S.stageCtx=ctx||null;S.wantStage=null;S.mode='viewer';render();afterRender(()=>{$('main').scrollTop=0})}
+/* a Currency Wars entry opens in its own section */
+function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);Object.assign(S,{sel:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));

@@ -22,8 +22,8 @@ button,select,input[type=search]{background:var(--panel);border:1px solid var(--
 .item:hover{background:var(--sunk)}
 .item.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
 .cap{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:12px 0 4px}
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:10px 0 12px}
-.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:10px 0 12px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;white-space:nowrap}
 .tabs button.on{border-bottom-color:var(--accent);color:var(--accent);font-weight:600}
 .split{display:grid;grid-template-columns:minmax(180px,280px) minmax(0,1fr);gap:16px;align-items:start}
 .mute{color:var(--mute)}.small{font-size:12px}
@@ -85,9 +85,9 @@ summary{cursor:pointer}
 .terms{cursor:pointer;border-radius:4px}.terms:hover{background:var(--sunk)}.popup{max-width:min(720px,92vw);max-height:85vh;overflow:auto;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:14px 16px}.popup::backdrop{background:#0008}.popup>.row{justify-content:space-between;margin-bottom:8px}.term{margin:10px 0}
 .tip,.src{cursor:help;text-decoration:underline dotted}
 .desc{white-space:pre-wrap;max-width:70ch}.desc mark{background:none;color:var(--num);font-weight:700}
-@media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.side{max-height:240px}}
+@media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.side{max-height:240px}.tabs{gap:0}.tabs button{padding-inline:8px}}
 /* narrow screens: words in tables stay whole, and a table that is then too wide scrolls sideways in its own box */
-@media (max-width:760px){#main table{display:block;overflow-x:auto;max-width:100%}#main :is(th,td),#main td .link:not(.mono){overflow-wrap:break-word}#main td.small{min-width:150px}.facts .nw{white-space:normal}}
+@media (max-width:760px){#main table{display:block;overflow-x:auto;max-width:100%}#main :is(th,td),#main td .link:not(.mono){overflow-wrap:break-word}#main td.small{min-width:150px}.facts .nw,#main p .nw{white-space:normal}}
 .versions{display:flex;gap:6px;margin-top:8px}.versions label{display:flex;gap:6px;align-items:center;min-width:0;max-width:100%;white-space:nowrap}.versions select{min-width:0;max-width:100%}.versions button.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:600}
 
 /* site additions: loading, images, home */
@@ -143,6 +143,12 @@ img:is([src*="whiteicon" i],[src*="ui/avatar/icon/" i]){background:#2b2f40;borde
 /* Advantage Layout: the item's text beside its picture; where a new part of a layout begins */
 .note>.head>div{flex:1 1 240px}
 tr.cwpart td{border-top:2px solid var(--mute)}
+/* a Voyage Companion's effects (ui/cwmore.js): below each, folded and indented, what it leads to (events of the Backstage Tea Break, …) */
+.palcat h4{margin:4px 0 10px;font-size:15px}.palgroup+.palgroup{margin-top:18px}.paleff{margin-top:8px}.paleff+.paleff{margin-top:14px}
+.palmore{margin:6px 0 4px 24px;padding-left:12px;border-left:2px solid var(--line)}.palmore>summary{color:var(--accent)}.palmore>div{margin:8px 0 0 16px}
+.tea+.tea{margin-top:8px}.tea ul{margin:2px 0;padding-left:18px}.tea .desc{display:inline}
+/* what is in effect at a rank (ui/cwseason.js): one text a line, wide enough to read on narrow screens */
+.effects{list-style:none;margin:0;padding:0;min-width:min(20rem,70vw)}.effects li+li{margin-top:2px}
 /* Voracity Corrosion (ui/corrosion.js): ① to ④ and its numbers in red; Divine Skull's name underlined in it */
 :root{--corrosion:#c4122f}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--corrosion:#ff6b7a}}:root[data-theme="dark"]{--corrosion:#ff6b7a}
 span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font-weight:700}
@@ -152,4 +158,13 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 /* Mechanics pages (ui/mechanics.js), and the search page's tables of base stats */
 .mechanics h3{margin:20px 0 6px}.leveltables{display:flex;flex-wrap:wrap;gap:8px 36px;align-items:flex-start}
 .fline{display:flex;align-items:baseline;gap:8px}.fline>.cap{flex:0 0 92px;margin:6px 0}.fline>.chips{flex:1;margin:4px 0}
+@media (max-width:760px){.fline{display:block}.fline>.cap{margin:6px 0 2px}.fline>.chips{margin:0 0 6px}}
 .stattable th.chips{display:table-cell}.stattable td.sorted{font-weight:700}.stattable td.formula{padding-right:18px}
+/* Items (ui/items.js): the table's texts are cut after three lines, the item's page has them in full */
+.itemtable th.chips{display:table-cell}.itemtable .itemtext{min-width:220px;max-width:60ch}.itemtable .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.itemtable th.itemcat{padding-top:14px;font-family:var(--head);font-size:14px}.itemtable td.formula{padding-right:18px}
+.itempage h3{margin:20px 0 6px}.lore h3{margin:24px 0 4px}.lore section:first-child h3{margin-top:6px}.lore h3+.small{margin-bottom:6px}
+.prose{line-height:1.6}.prose .at-right,.prose .at-center{display:block;text-align:right}.prose .at-center{text-align:center}.prose .red{color:var(--warn)}.prose .gold{color:var(--num)}
+.later{margin:14px 0 4px 24px;padding-left:12px;border-left:2px solid var(--line)}.later .cap{margin-top:0}.lore .mute+.prose{margin-top:8px}
+.sources{margin:4px 0;padding-left:18px}.sources .desc{display:inline}
+.gives{margin:4px 0;padding-left:18px}.gives .nw{white-space:normal}

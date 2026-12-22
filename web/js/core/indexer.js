@@ -1,4 +1,4 @@
-import {stableHash, stem, isObj} from './decode.js';
+import {stableHash, stem, isObj, xxh64} from './decode.js';
 import {S} from './state.js';
 import {OLD_TABLES, classify, versionOf} from './classify.js';
 import {exRank, buildEntities} from './entities.js';
@@ -15,6 +15,21 @@ function addParsed(path,d){
 function addTexts(map,path,d){
   const v=versionOf(path);if(v)for(const k in d)map[v+'|'+k]=d[k];
   return Object.assign(map,d);
+}
+/* Texts that name other texts, filled in once when a language's TextMaps are read. {TextID#key} stands for the text with that key,
+   mostly a place ("Cavern of Corrosion: {TextID#FloorName_20511001}"); {TEXTJOIN#n} for a wording the player chooses in the game (the
+   name of a weapon, of a pet), here its default: TextJoinConfig DefaultItem -> TextJoinItem; #{name:…,key} for the text with that key
+   and a number of the player's own in it. What is not in the data stays as it is.
+   Returns the texts with such a choice: hash -> TextJoinConfig IDs (core/items.js names the choices) */
+function fillIn(map){
+  const joined=new Map(),first=new Map((S.tables.textJoin||[]).map(r=>[String(r.TextJoinID),r.DefaultItem])),part=new Map((S.tables.textJoinItem||[]).map(r=>[r.TextJoinItemID,r.TextJoinText]));
+  for(const k in map){
+    const t=map[k];if(typeof t!=='string'||!t.includes('{TextID#')&&!t.includes('{TEXTJOIN#')&&!t.includes('#{'))continue;
+    map[k]=t.replace(/\{TextID#([^}]*)\}|#\{\w+:[^{}]*,([A-Za-z]\w*)\}/g,(m,key,own)=>map[xxh64(key??own)]??m).replace(/\{TEXTJOIN#(\d+)\}/g,(m,n)=>{
+      const p=part.get(first.get(n)),x=p&&map[String(p.Hash)];if(x===undefined)return m;
+      if(!joined.has(k))joined.set(k,[]);joined.get(k).push(Number(n));return x});
+  }
+  return joined;
 }
 /* a row of an older version's table, its texts being that version's where its TextMap is there */
 const withOldTexts=(o,v)=>Array.isArray(o)?o.map(x=>withOldTexts(x,v)):!isObj(o)?o:
@@ -57,6 +72,7 @@ function rebuild(){
     /* a table, or a file that is one row (skillPreset) */
     (S.tables[kind]=S.tables[kind]||[]).push(...(Array.isArray(d)?d:[d]).map(r=>Object.assign({},r,{__file:path})));
   }
+  if(S.textmap)S.joined=fillIn(S.textmap);
   for(const k of Object.values(OLD_TABLES))if(S.tables[k])S.tables[k]=S.tables[k].map(r=>withOldTexts(r,versionOf(r.__file)));
   /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
      the current file of the same name has it; anything only the old copy has is kept */
@@ -94,4 +110,4 @@ function rebuild(){
   buildEntities();
 }
 
-export {addParsed, addTexts, rebuild};
+export {addParsed, addTexts, fillIn, rebuild};

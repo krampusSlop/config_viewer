@@ -1,0 +1,197 @@
+/* The Items of the Viewer (core/items.js): a page for each, without tabs (#/items/ID), a table of all of them with filters on the
+   search page (#/search?show=items, also #/items), and their part of the sidebar and of the home page. The items are 5,600, more than all
+   other entries together, so they are only loaded when one of these is used. */
+import {S} from '../core/state.js';
+import {need, isLoaded, load, getBoot} from '../core/remote.js';
+import {richText} from '../core/text.js';
+import {gameName} from '../core/entities.js';
+import {stem} from '../core/decode.js';
+import {hasItems, itemCats, itemEnts, itemById, itemData} from '../core/items.js';
+import {h, $} from './dom.js';
+import {imgEl, imageFor} from './images.js';
+import {textBody, openEntity} from './text.js';
+import {tableData} from './format.js';
+import {prose} from './lore.js';
+import {NO_SEARCH_FILTER} from './search.js';
+import {PREVIEW, renderList} from './sidebar.js';
+import {render, rememberBox} from './app.js';
+import {afterRender} from './router.js';
+
+const num=n=>n.toLocaleString('en-US'),total=()=>itemCats().reduce((n,c)=>n+c.count,0);
+/* the table, with only these filters */
+function openItems(category,query=''){
+  Object.assign(S,{mode:'search',query,notFound:null,searchAll:{},stageCtx:null,wantStage:null,searchFilter:{...NO_SEARCH_FILTER,show:'items',category:category?[category]:[]}});
+  $('search').value=query;rememberBox();
+  render();afterRender(()=>{$('main').scrollTop=0});
+}
+/* the address of the table, for the path above a page's title */
+const itemsAddress=category=>'#/search?show=items'+(category?'&category='+category:'');
+/* a link to an item by its ID, where its name is known without the items: they are loaded when it is clicked */
+const itemLink=(id,label,icon)=>{
+  const kids=[imgEl(icon,'','thumb'),label||'Item '+id];
+  return hasItems()?h('button',{class:'link',title:'Item '+id,onclick:()=>{const e=itemById(id);if(e)openEntity(e)}},kids):h('span',{title:'Item '+id},kids);
+};
+/* an item of a reward (RewardData: core/cwseason.js questReader, core/items.js rewardReader): a link with how many; the stars, level and
+   Superimposition where they say something */
+const rewardItem=x=>h('span',{class:'nw'},itemLink(x.id,gameName(x.name),x.icon),h('span',{class:'mute'},[x.stars?' '+x.stars+'★':'',x.level>1?' Lv. '+x.level:'',x.rank>1?' S'+x.rank:'',' ×'+num(x.count)].join('')));
+
+/* ----- an item's page ----- */
+/* What "Use" does, by UseMethod (core/items.js). In words where the items' descriptions, the method's name or a table say it (each item with
+   TreasureMap has a page with a picture in ItemCureInfoData); a method without a line here, such as those of a single item, is shown by its name */
+const USES={FixedRewardGift:'Gives what is inside',PlayerSelectedReward:'Gives one thing of your choice',PlayerSelectedRewardPack:'Gives what is inside, part of it your choice',RandomRewardGift:'Gives something at random',
+  TeamSpecificFoodBenefit:'Acts on one ally of your choice',ExternalSystemFoodBenefit:'Acts without choosing an ally',Recipe:'Unlocks its recipe',FindChest:'Shows treasure on the map',TreasureMap:'Opens its picture',
+  PetSummonRecall:'Summons the pet or sends it back',ClientGoto:'Leads to another page of the game',TravelBrochurePasterUse:'In the Dreamtour Handbook',AutoConversionItem:'Unlocked as soon as you get it'};
+/* what using it gives (core/items.js giftReader) */
+function gift(g){
+  const line=r=>r.missing?h('span',{class:'missing'},'RewardData has no row '+r.id):r.items.map((x,i)=>[i?' + ':'',rewardItem(x)]);
+  /* two of a pack's lists have one reward twice */
+  const choice=l=>{const by=new Map();for(const r of l){const k=JSON.stringify(r.items||r.id);if(by.has(k))by.get(k).n++;else by.set(k,{r,n:1})}
+    return h('ul',{class:'gives'},[...by.values()].map(({r,n})=>h('li',null,line(r),n>1?h('span',{class:'mute small'},' (in the list '+(n===2?'twice':n+' times')+')'):null)))};
+  const part=[];
+  if(g.how==='all'){const l=g.rewards.flatMap(r=>r.missing?[r]:r.items.map(x=>({items:[x]})));part.push(l.length===1?h('p',null,line(l[0])):[h('p',null,'Everything here:'),choice(l)])}
+  else if(g.how==='one')part.push(h('p',null,'One of these, your choice:'),choice(g.rewards));
+  else if(g.how==='random')part.push(h('p',null,'Something at random: the data has only the number of its pool ('+g.pool.join(', ')+'), which is in no table.'));
+  else{
+    /* the same list several times in a row is one with several choices */
+    const lists=[],named=x=>gameName(x.name)||'List';for(const x of g.groups){const k=named(x)+JSON.stringify(x.rewards),l=lists[lists.length-1];if(l&&l.k===k)l.n++;else lists.push({...x,k,n:1})}
+    const often=lists.filter(x=>x.rewards.length>1&&x.n>1);
+    part.push(lists.map(x=>x.rewards.length>1?[h('p',null,h('b',null,named(x)),': '+(x.n>1?x.n+' times one of these':'one of these')+', your choice:'),choice(x.rewards)]:h('p',null,h('b',null,named(x)),': ',x.rewards.map(line))),
+      often.length?h('p',{class:'small mute'},'The data has this list '+often[0].n+' times. That each one is a choice of one thing is concluded from that; no field says so.'):null);
+  }
+  return [h('h3',null,'What it gives'),part];
+}
+function itemPage(en){
+  const {row:r,from,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),c=en.cat,tab=/^tab\d/.test(c.key);
+  const pic=[r.ItemFigureIconPath,r.ItemIconPath].find(imageFor);
+  const out=h('div',{class:'itempage'},h('div',{class:'head'},pic?imgEl(pic,en.label,'portrait'):null,h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},['Items',en.typeName,en.sub].filter(Boolean).join(' · ')))));
+  const facts=[],f=(k,v)=>facts.push(h('dt',null,k),h('dd',null,v)),raw=v=>h('span',{class:'mute small'},' '+v);
+  f('ID',en.id);
+  f('Rarity',[en.sub||'–',raw(r.Rarity)]);
+  const kind=[...new Set([r.ItemMainType,r.ItemSubType])].join(' / ');f('Type',[en.typeName,kind===en.typeName?null:raw(kind)]);
+  f('Category',[h('button',{class:'link',title:'All of them, in a table',onclick:()=>openItems(c.key)},c.label),tab?raw('tab of the inventory'+(r.isVisible?'':', which does not show this item')):shownIn?raw('in the inventory under '+itemCats().find(x=>x.key===shownIn)?.label):null]);
+  f('Max held',en.max===null?'–':[num(en.max),c.limit?raw('of each one; this tab of the inventory holds '+num(c.limit)+' in all'):null]);
+  if(tab&&r.isVisible||r.SellType)f('Salvage or destroy',salvage?['Salvaging gives ',salvage.map((l,i)=>[i?' or ':'',l.map((x,k)=>[k?' + ':'',rewardItem(x)])]),raw(r.SellType)]:r.SellType==='Destroy'?['Can be destroyed, which gives nothing',raw(r.SellType)]:r.SellType?raw(r.SellType):'Not possible');
+  if(r.UseMethod)f('Use',[USES[r.UseMethod],raw(r.UseMethod)]);
+  if(family)f('Other rarities',family.map((x,i)=>[i?', ':'',h('span',{class:'nw'},itemLink(x.id,gameName(x.name),x.icon),h('span',{class:'mute'},' '+x.stars+'★'))]));
+  /* the entry it stands for: a Light Cone and a character have the ID of their item, a relic piece belongs to a set */
+  const other=(group,id,label)=>{const e=id!==undefined&&S.ents.find(x=>x.group===group&&x.id===id);if(e)f(label,h('button',{class:'link',title:e.group+' '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))};
+  if(r.ItemMainType==='Equipment')other('Light Cones',en.id,'Light Cone');
+  if(r.ItemMainType==='AvatarCard')other('Characters',en.id,'Character');
+  /* CustomDataList: only the entries for "any piece of a relic set" have one, the set's ID (all 256 have its name too) */
+  other('Characters',avatar,'Eidolons of');other('Relics',set??(r.ItemSubType==='RelicSetShowOnly'?(r.CustomDataList||[])[0]:undefined),'Relic set');
+  out.append(h('dl',{class:'facts'},facts));
+  /* the texts: one that is only the name again (readables), or the same twice, says nothing new */
+  const own=k=>r[k]&&richText(r[k])!==undefined?richText(r[k]):undefined,desc=own('ItemDesc'),lore=own('ItemBGDesc');
+  if(desc!==undefined)out.append(h('div',{class:'cap'},desc===lore?'Description and lore':'Description'),textBody(r.ItemDesc));
+  if(lore!==undefined&&lore!==desc)out.append(h('div',{class:'cap'},'Lore'),prose(lore));
+  if(desc===undefined&&lore===undefined)out.append(h('p',{class:'mute'},'It has no description in the data.'));
+  if(choices)out.append(h('p',{class:'small mute'},'The player chooses a wording in these texts. Shown is the first; there '+(choices.length>1||choices[0].length>2?'are':'is')+': '+choices.map(l=>l.map(gameName).filter(Boolean).map(t=>'“'+t+'”').join(', ')).join('; ')+'.'));
+  if(gives)out.append(h('div',null,gift(gives)));
+  out.append(h('h3',null,'Where to get it'));
+  if(from)out.append(h('ul',{class:'sources'},from.map(x=>h('li',null,textBody(x.Desc)))));
+  else out.append(h('p',{class:'mute'},Object.hasOwn(getBoot().counts,'itemFrom')?'The data names no source for it (ItemComefrom).':'ItemComefrom is not in the data folder, so there are no sources.'));
+  if(sale)out.append(refills(sale));
+  const {__file,...row}=r;
+  const each=(l,name)=>(l||[]).map((x,i)=>[name+' row'+(l.length>1?' '+(i+1):''),x]);
+  out.append(tableData([[stem(__file||'')+' row',row],...each(from,'ItemComefrom'),...each(gives&&gives.raw,gives&&gives.how==='groups'?'ItemGiftPackData':'ItemUseData')]));
+  return out;
+}
+/* Trailblaze Power: what each refill of a day costs (StaminaSaleConfig: Times, Price as item -> number, ToStamina) */
+function refills(sale){
+  const price=r=>Object.entries(r.Price||{}).map(([id,n])=>[Number(id),n]),items=[...new Set(sale.flatMap(r=>price(r).map(([id])=>id)))],cost=(r,id)=>(price(r).find(([x])=>x===id)||[0,0])[1],sum=f=>sale.reduce((n,r)=>n+f(r),0);
+  const name=id=>{const e=itemById(id);return e?h('button',{class:'link',title:'Item '+id,onclick:()=>openEntity(e)},e.label):'Item '+id};
+  const row=(label,costs,power,cls)=>h('tr',{class:cls},h('td',null,label),costs.map(n=>h('td',{class:'formula'},num(n))),h('td',{class:'formula'},num(power)));
+  return h('div',null,h('h3',null,'Refills'),h('div',{class:'scroll'},h('table',null,h('tr',null,h('th',null,'Refill'),items.map(id=>h('th',null,name(id))),h('th',null,'Trailblaze Power')),
+    sale.map(r=>row(r.Times,items.map(id=>cost(r,id)),r.ToStamina)),row('All '+sale.length,items.map(id=>sum(r=>cost(r,id))),sum(r=>r.ToStamina),'cwpart'))),
+    h('p',{class:'small mute'},'From StaminaSaleConfig. It does not say that the prices start over each day; the game\'s message for the last one does: “Today\'s Trailblaze Power purchase limit reached!”'));
+}
+
+/* ----- the table (ui/search.js searchPage) ----- */
+const FIRST=100,MOST=2000;
+/* what it can be sorted by: address, label, the direction of the first click */
+const ITEM_SORT=[['name','Name','asc'],['rarity','Rarity','desc'],['max','Max held','desc'],['id','ID','asc']];
+/* how an item fits a search text (lower case): 0 its ID, 1 its name starts with it, 2 name or ID contain it, undefined not at all */
+const fit=(e,q)=>{if(String(e.id)===q)return 0;const l=e.label.toLowerCase();return l.startsWith(q)?1:l.includes(q)||String(e.id).includes(q)?2:undefined};
+/* the filter lines; line, btn and set come from ui/search.js filterBox. Types only of the chosen categories: all are 60 */
+function itemFilter(f,{line,btn,set},sortLine){
+  const flip=(k,v)=>({[k]:f[k].includes(v)?f[k].filter(x=>x!==v):[...f[k],v]}),inCats=itemEnts().filter(e=>f.category.includes(e.cat.key));
+  /* types with one name go together */
+  const types=new Map();for(const e of inCats){if(!types.has(e.typeName))types.set(e.typeName,new Set());types.get(e.typeName).add(e.type)}
+  const typeButton=([label,own])=>{const keys=[...own],on=keys.every(k=>f.type.includes(k));return btn(label,on,()=>{const type=[...f.type.filter(k=>!own.has(k)),...(on?[]:keys)];set({type,effect:left(type)})})};
+  /* food by its effect (core/items.js foodEffects), where the chosen categories and types have any: name -> its groups and how many. A type
+     that has none of the chosen effects drops them, or they would go on filtering without being seen */
+  const effectsOf=types=>{const by=new Map();for(const e of inCats)if(e.effect&&(!types.length||types.includes(e.type))){if(!by.has(e.effectName))by.set(e.effectName,{keys:new Set(),n:0});const x=by.get(e.effectName);x.keys.add(String(e.effect));x.n++}return by};
+  const left=types=>{const has=[...effectsOf(types).values()].flatMap(x=>[...x.keys]);return f.effect.filter(k=>has.includes(k))};
+  const effects=effectsOf(f.type),effectButton=([label,{keys:own,n}])=>{const keys=[...own],on=keys.every(k=>f.effect.includes(k));return btn([label,h('span',{class:'mute'},' '+num(n))],on,()=>set({effect:[...f.effect.filter(k=>!own.has(k)),...(on?[]:keys)]}))};
+  const stars=[...new Set(itemEnts().map(e=>e.stars))].filter(Boolean).sort((a,b)=>b-a);
+  return [line('Category',itemCats().map(c=>btn([c.label,h('span',{class:'mute'},' '+num(c.count))],f.category.includes(c.key),()=>set({...flip('category',c.key),type:[],effect:[]})))),
+    types.size>1?line('Type',[...types].map(typeButton)):null,
+    effects.size>1?line('Effect',[...effects].sort((a,b)=>Math.min(...a[1].keys)-Math.min(...b[1].keys)).map(effectButton)):null,
+    line('Rarity',stars.map(n=>btn(n+'★',f.rarity.includes(String(n)),()=>set(flip('rarity',String(n)))))),sortLine];
+}
+function itemTable(f,q,sortHead){
+  const low=q.toLowerCase(),texts=need('itemtexts'),said=e=>{const n=texts.at[e.n];return n?{text:texts.texts[Math.abs(n)-1],lore:n<0}:null};
+  /* searched in this order: ID, name, then type and text */
+  const found=new Set();if(q)texts.texts.forEach((t,i)=>{if(t.toLowerCase().includes(low))found.add(i+1)});
+  const rank=e=>q?fit(e,low)??(e.typeName.toLowerCase().includes(low)||found.has(Math.abs(texts.at[e.n]))?3:undefined):0;
+  const hit=(k,v)=>!f[k].length||f[k].includes(v),sign=f.dir==='asc'?1:-1;
+  const list=itemEnts().filter(e=>hit('category',e.cat.key)&&hit('type',e.type)&&hit('effect',String(e.effect))&&hit('rarity',String(e.stars))).map(e=>({e,rank:rank(e)})).filter(x=>x.rank!==undefined);
+  /* without a value (no name, no rarity) always last; equal ones stay in the order of the categories */
+  const words=new Intl.Collator(undefined,{numeric:true}),value={name:e=>e.unnamed?null:e.label,rarity:e=>e.stars||null,max:e=>e.max,id:e=>e.id}[f.sort];
+  const order=!value?(a,b)=>a.rank-b.rank:(a,b)=>{const x=value(a.e),y=value(b.e);return (x===null)-(y===null)||(x===null?0:sign*(typeof x==='string'?words.compare(x,y):x-y))};
+  list.sort((a,b)=>order(a,b)||a.e.n-b.e.n);
+  if(!list.length)return h('p',{class:'mute'},'No matches.');
+  /* headings while nothing is sorted: the categories, or with a text what it was found in */
+  const part=value?()=>null:q?x=>x.rank<3?'By name or ID':'By type or description':x=>x.e.cat.key;
+  const heading=x=>{const k=part(x),n=num(list.filter(y=>part(y)===k).length),c=x.e.cat;
+    return h('tr',null,h('th',{colspan:'6',class:'itemcat'},q?k:c.label,h('span',{class:'mute small'},' '+n+(!q&&c.limit?' · this tab of the inventory holds '+num(c.limit)+' in all':''))))};
+  const all=!!S.searchAll.items,shown=list.slice(0,all?MOST:FIRST);let last=null;
+  const body=shown.flatMap(x=>{
+    const {e}=x,k=part(x),t=said(e),head=k!==null&&k!==last?heading(x):null;last=k;
+    return [head,h('tr',{class:q&&x.rank===0?'idmatch':null},h('td',null,h('button',{class:'link',onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label)),h('td',{class:'nw'},e.sub||'–'),h('td',{class:'formula'},e.max===null?'–':num(e.max)),h('td',null,e.typeName),
+      h('td',{class:'itemtext'},t?h('div',{class:'clamp'+(t.lore?' mute':''),title:t.text.length>160?t.text:null},t.text):'–'),h('td',{class:'mono'},String(e.id)))];
+  });
+  return h('section',{class:'results itemtable'},h('h3',null,num(list.length)+(list.length===1?' item':' items')),
+    h('div',{class:'small mute'},'Max held (PileLimit): how many of one item an account can have. Grey text: the item has no description, so its lore is shown.'),
+    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,sortHead('name'),sortHead('rarity'),sortHead('max'),h('th',null,'Type'),h('th',null,'Description'),sortHead('id'))),h('tbody',null,body))),
+    list.length>shown.length?h('p',{class:'small'},all?h('span',{class:'mute'},'The first '+num(MOST)+' are shown; the filters or a search narrow the list.')
+      :h('button',{class:'link',onclick:()=>{S.searchAll.items=true;render()}},'Show '+(list.length>MOST?'the first '+num(MOST):'all '+num(list.length)))):null);
+}
+
+/* ----- sidebar ----- */
+const MATCHES=40;
+const listed=(e,type)=>h('button',{class:'item'+(S.mode==='viewer'&&e===S.sel?' on':''),title:e.typeName+' · ID '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label,h('span',{class:'mute small'},' '+[e.sub,type?e.typeName:null,e.unnamed?null:e.id].filter(Boolean).join(' ')));
+/* a category, folded; its items are loaded and listed when it is opened */
+function categoryList(c){
+  const box=h('div'),sec=h('details',{class:'grp cwgrp',open:!!S.itemOpen[c.key]},h('summary',{class:'cap'},c.label+' ('+num(c.count)+')'),box);
+  const fill=()=>{
+    if(!isLoaded('items')){box.replaceChildren(h('p',{class:'mute small'},'Loading…'));load('items').then(fill,()=>box.replaceChildren(h('p',{class:'mute small'},'The items could not be loaded.')));return}
+    const list=itemEnts().filter(e=>e.cat===c),all=!!S.expanded['Items:'+c.key];
+    box.replaceChildren(...list.slice(0,all?list.length:MATCHES).map(e=>listed(e)),...(list.length>MATCHES?[h('button',{class:'link small',onclick:()=>{S.expanded['Items:'+c.key]=!all;fill()}},all?'Show fewer':'Show all '+num(list.length))]:[]));
+  };
+  sec.addEventListener('toggle',()=>{S.itemOpen[c.key]=sec.open;if(sec.open&&!box.firstChild)fill()});
+  if(sec.open)fill();
+  return sec;
+}
+/* the group in the sidebar: the categories, or with a text the items it finds, the best first */
+function itemList(q){
+  if(!hasItems())return null;
+  const sec=(n,...kids)=>{const d=h('details',{class:'grp',open:!!q||!S.closed.Items},h('summary',{class:'cap'},'Items'+(n===null?'':' ('+num(n)+')')),kids);d.addEventListener('toggle',()=>{if(!q)S.closed.Items=!d.open});return d};
+  if(q){
+    if(!isLoaded('items')){load('items').then(renderList,()=>{});return sec(null,h('p',{class:'mute small'},'Searching…'))}
+    const found=itemEnts().map(e=>({e,rank:fit(e,q)})).filter(x=>x.rank!==undefined).sort((a,b)=>a.rank-b.rank||a.e.n-b.e.n);
+    return found.length?sec(found.length,found.slice(0,MATCHES).map(x=>listed(x.e,true)),found.length>MATCHES?h('button',{class:'link small',onclick:()=>openItems(null,$('search').value.trim())},'All '+num(found.length)+' in a table'):null):null;
+  }
+  const cats=itemCats(),open=!!S.expanded.Items;
+  return sec(total(),h('button',{class:'link small',title:'With filters for category, type and rarity',onclick:()=>openItems()},'All items in a table'),(open?cats:cats.slice(0,PREVIEW)).map(categoryList),
+    cats.length>PREVIEW?h('button',{class:'link small',onclick:()=>{S.expanded.Items=!open;if(S.mode==='home')render();else renderList()}},open?'Show fewer':'Show all '+cats.length+' categories'):null);
+}
+/* the card on the home page */
+function itemCard(){
+  if(!hasItems())return null;
+  return h('section',{class:'card'},h('h3',null,'Items'),h('div',{class:'mute small'},num(total())+' entries'),
+    h('div',null,itemCats().slice(0,6).map(c=>h('button',{class:'item',onclick:()=>openItems(c.key)},c.label,h('span',{class:'mute small'},' '+num(c.count))))),
+    h('button',{class:'link small',onclick:()=>openItems()},'All items in a table'));
+}
+
+export {openItems, itemsAddress, itemLink, rewardItem, itemPage, ITEM_SORT, itemFilter, itemTable, itemList, itemCard};

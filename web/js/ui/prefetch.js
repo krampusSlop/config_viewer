@@ -2,6 +2,9 @@
    still found by the renderer, just one step later. */
 import {S} from '../core/state.js';
 import {prefetch} from '../core/remote.js';
+import {PAGE, PAGES} from '../core/cwseason.js';
+import {hasItems} from '../core/items.js';
+import {hasLore, loreKey} from '../core/lore.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
@@ -11,7 +14,8 @@ const BY_GROUP={
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},
-  Mechanics:T('invasion invasionParam invasionBuff invasionSupport stageBuff breakDamage elationDamage'),
+  /* by page (core/mechanics.js) */
+  Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel')},
   'Skill pools':{overview:T('commonSkill'),abilities:T('commonSkill elationSkill'),text:T('commonSkill extraEffect elationSkill')},
   'Ability files':{overview:[],abilities:T('avatar avatarSkill'),text:[]},
   'Currency Wars equipment':{overview:T('cwEquip cwConsumable cwItem cwCategory cwTag cwCraft cwSeasonCraft cwProperty avatarProperty extraEffect cwConst cwPlot cwEquipRecRole cwRecEquip cwRole'),abilities:T('cwEquip cwItem'),recipes:T('cwEquip cwConsumable cwItem cwCraft cwSeasonCraft')},
@@ -24,16 +28,16 @@ const BY_GROUP={
   'Currency Wars Bonds':{overview:T('cwTrait cwTraitShow cwTraitLayer cwTraitBuff cwTraitBuffPlus cwTraitRemark cwSubTrait cwRole cwPlot cwProperty avatarProperty cwItem beConfig beData'),abilities:T('cwTrait cwSubTrait')},
   'Currency Wars Investment Strategies':{overview:T('cwAugment cwAugmentRemark cwTrait cwItem cwProperty avatarProperty'),abilities:T('cwAugment')},
   'Currency Wars Investment Environments':{overview:T('cwPortal cwPortalRemark cwSupplies cwNpc cwItem cwEquip cwConsumable cwRole cwTrait cwProperty avatarProperty')},
-  'Currency Wars Voyage Companions':{overview:T('cwPal cwPalEff cwPalBook cwItem cwProperty avatarProperty')},
+  'Currency Wars Voyage Companions':{overview:T('cwPal cwPalEff cwPalBook cwTeaEvent cwTeaOption cwTreasury cwTrial cwNpc cwItem cwProperty avatarProperty'),abilities:T('cwPal')},
   'Currency Wars Opponents':{overview:T('cwCamp cwCampSeason cwMonster monster')},
   'Currency Wars Affixes':{overview:T('cwAffix cwAffixOld cwAffixBuff cwItem cwProperty avatarProperty'),abilities:T('cwAffix cwAffixBuff')},
   'Currency Wars Items':{overview:T('cwForge cwResource cwCoin cwItem cwRole')},
   'Currency Wars Advantages':{overview:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem'),abilities:T('cwTalent cwSeasonTalent cwSeasonTalentOld')},
   'Currency Wars Store Items':{overview:T('cwGoods cwTrailGoods cwJadeGoods cwTrait cwItem cwCategory cwProperty avatarProperty cwRole'),abilities:T('cwGoods cwTrailGoods')},
 };
-/* the landing pages of Currency Wars' other indexes (ui/cwmore.js), and Expected Profit */
+/* the landing pages of Currency Wars' other indexes (ui/cwmore.js), and the pages of ui/cwseason.js */
 const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwTag cwCraft cwSeasonCraft cwProperty avatarProperty'),bond:T('cwTrait cwTraitShow cwRole'),strategy:T('cwAugment cwItem cwProperty avatarProperty'),environment:T('cwPortal cwSupplies cwNpc cwItem cwEquip cwConsumable cwRole'),
-  companion:T('cwPal'),opponent:T('cwCamp cwCampSeason cwMonster monster'),affix:T('cwAffix cwAffixOld cwItem cwProperty avatarProperty'),item:T('cwForge cwResource cwCoin'),goods:T('cwGoods cwTrailGoods cwJadeGoods cwItem cwCategory cwProperty avatarProperty'),advantage:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem cwConst'),profit:['cwprofit',...T('cwTorch')]};
+  companion:T('cwPal'),opponent:T('cwCamp cwCampSeason cwMonster monster'),affix:T('cwAffix cwAffixOld cwAffixBuff cwItem cwProperty avatarProperty'),item:T('cwForge cwResource cwCoin'),goods:T('cwGoods cwTrailGoods cwJadeGoods cwItem cwCategory cwProperty avatarProperty'),advantage:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem cwConst'),...Object.fromEntries(PAGES.map(p=>[p,['cwpage:'+PAGE[p].data,...(p==='profit'?T('cwTorch'):[])]]))};
 /* the special tables of characters, Bonds and a Voyage Companion (ui/cwtables.js), by cw.table */
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',
   chimeras:'cwChimera cwChimeraPool',evolutions:'cwTraitBonus cwEvolution',trials:'cwTrial cwGives',rewards:'cwGives cwSubTrait',assignments:'cwTrial cwGives cwPal cwPalEff'};
@@ -42,7 +46,8 @@ const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss
 const CHALLENGE=T('chGroup chMaze schedule chGroupExtra chMazeExtra chTierce');
 function prefetchFor(){
   const keys=['defs','names','enums'];
-  if(S.mode==='search')keys.push('search','skills');
+  /* the table of the items needs nothing else; a search in everything also finds items */
+  if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(show==='all'&&S.query&&hasItems()?['items']:[]))}
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['eow','aa'].includes(S.stageNav.section)?[]:CHALLENGE));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
@@ -52,7 +57,7 @@ function prefetchFor(){
   else if(S.mode==='cw'&&S.cwView==='chars')keys.push(...T('cwRole cwTrait cwRoleDisplay cwRoleTag'));
   else if(S.mode==='cw'&&CW_VIEW[S.cwView])keys.push(...CW_VIEW[S.cwView]);
   else if(S.mode==='viewer'&&S.sel){
-    const e=S.sel;keys.push(...(e.group==='Mechanics'?BY_GROUP.Mechanics:BY_GROUP[e.group][S.tab]||[]));
+    const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
   }
   prefetch(keys);

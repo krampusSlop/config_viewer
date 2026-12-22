@@ -27,7 +27,8 @@ function build(){
     p.on('exit',code=>{building=false;images=null;if(code)console.error('data build failed');else reload();if(again){again=false;build()}done()})});
 }
 let images=null;
-const imageList=()=>images||(images=JSON.stringify({files:imageManifest().files||{}}));
+/* the images that exist, by the address they are asked for at: the items' have a list of their own (imageManifest) */
+const imageList=url=>{if(!images){const m=imageManifest();images={'/data/images.json':JSON.stringify({files:m.files||{}}),'/data/itemimages.json':JSON.stringify({files:m.items||{}})}}return images[url]};
 /* a path inside root, or null */
 const inside=(root,rel)=>{const p=path.resolve(root,'.'+path.sep+rel);return p===root||p.startsWith(root+path.sep)?p:null};
 const gz=new Map();
@@ -43,7 +44,7 @@ const server=http.createServer((req,res)=>{
     if(!req.url.endsWith('?'+RUN)){res.end('data: reload\n\n');return}
     clients.add(res);req.on('close',()=>clients.delete(res));return;
   }
-  if(url==='/data/images.json'&&!DIST){res.writeHead(200,{'content-type':TYPES['.json'],'cache-control':'no-cache'}).end(imageList());return}
+  if(!DIST&&/^\/data\/(item)?images\.json$/.test(url)){res.writeHead(200,{'content-type':TYPES['.json'],'cache-control':'no-cache'}).end(imageList(url));return}
   if(url.endsWith('/'))url+='index.html';
   const file=DIST?inside(path.join(ROOT,'dist'),url):url.startsWith('/data/')?inside(config.outDir,url.slice(6)):url.startsWith('/images/')?inside(config.imageDir,url.slice(8)):inside(path.join(ROOT,'web'),url);
   const st=file&&fs.statSync(file,{throwIfNoEntry:false});

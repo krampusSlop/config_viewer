@@ -8,17 +8,21 @@ import {render} from './app.js';
 import {ctxFromLink} from './stages.js';
 import {ALL_SEASONS, cwById, plotById, roleById, kindById, hasVersions, cwSeason, latestSeason, inSeason} from '../core/cw.js';
 import {KIND, KINDS, KIND_ABILITIES, KIND_TEXT} from '../core/cwmore.js';
+import {PAGE, PAGES} from '../core/cwseason.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
-/* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
-   #/cw/characters, #/cw/bonds, …, #/cw/expected-profit */
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
-const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',profit:'expected-profit',...Object.fromEntries(KINDS.map(k=>[k,KIND[k].landing]))};
+import {hasItems, itemEnts} from '../core/items.js';
+import {tabOn} from './lore.js';
+/* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
+   #/cw/characters, #/cw/bonds, …, #/cw/standard-gambit, …, #/cw/expected-profit */
+const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].landing]),...PAGES.map(p=>[p,PAGE[p].path])])};
+/* the gambits' pages show the nodes of a rank: rank= when one was picked */
+const hasRank=view=>!!PAGE[view]&&PAGE[view].data==='gambit';
 const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v]));
 
-const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
+const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Items':'items','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
 const SECTION_KEYS=['eow','moc','pf','as','aa'];
-const TABS=['overview','abilities','text'];
 const enc=x=>encodeURIComponent(x).replace(/%2F/g,'/').replace(/%20/g,'+');
 const dec=x=>{try{return decodeURIComponent(x.replace(/\+/g,' '))}catch{return x}};
 
@@ -52,12 +56,13 @@ function urlOf(){
     if(e&&e.cw.kind==='bond'&&(e.cw.versions||[]).indexOf(S.cwVersion[e.key])>0&&tab==='overview')q.push('version='+S.cwVersion[e.key]);
     if(hasVersions(e)&&['abilities','text'].includes(tab)&&S.cwStar[e.key]&&S.cwStar[e.key]!==e.cw.stars[0]&&e.cw.stars.includes(S.cwStar[e.key]))q.push('star='+S.cwStar[e.key]);
     if(e&&tab==='abilities'&&S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}
+    if(!e&&hasRank(S.cwView)&&S.cwRank)q.push('rank='+S.cwRank);
     if(cwSeason()!==latestSeason())q.push('season='+cwSeason());
     return '#/cw'+(e?(equip?'/equipment/':e.cw.char?'/character/':e.cw.kind?'/'+KIND[e.cw.kind].path+'/':'/plot-armor/')+e.id:VIEW_PATH[S.cwView]?'/'+VIEW_PATH[S.cwView]:'')+(q.length?'?'+q.join('&'):'');
   }
   const q=[];
   const e=S.sel;if(!e)return '#/';
-  if(S.tab!=='overview'&&e.group!=='Mechanics')q.push('tab='+S.tab);
+  if(tabOn(e,S.tab)!=='overview')q.push('tab='+S.tab);
   if(S.variant[e.key]&&S.variant[e.key]!==e.id)q.push('variant='+S.variant[e.key]);
   if(S.nova[e.key]===false)q.push('version=normal');else if(S.nova[e.key]===true&&e.sub==='Trial')q.push('version=novaflare');
   if(S.tab==='abilities'&&S.def){
@@ -83,7 +88,7 @@ function readUrl(hash){
     const season=q.season===ALL_SEASONS?ALL_SEASONS:/^\d+$/.test(q.season||'')?+q.season:undefined;
     if(parts[1]==='search'&&parts.length===2){S.mode='cwsearch';S.query=q.q||'';S.cwFilter=readFilter(q);S.cwSeason=season;return true}
     const view=PATH_VIEW[parts[1]];
-    if(parts.length===1||view&&parts.length===2){S.mode='cw';S.sel=null;S.cwView=view||'home';S.cwSeason=season;return true}
+    if(parts.length===1||view&&parts.length===2){S.mode='cw';S.sel=null;S.cwView=view||'home';S.cwSeason=season;if(hasRank(view))S.cwRank=/^\d+$/.test(q.rank||'')?+q.rank:undefined;return true}
     const kind=KINDS.find(k=>KIND[k].path===parts[1]);
     /* IDs are numbers, but the resources among the Items have words (Exp, GlobalHP, …), the Trailblaze Store's items
        are trailblaze-101, … and the Seasonal Advantages s2-2011, … */
@@ -108,8 +113,10 @@ function readUrl(hash){
     return true;
   }
   const group=GROUP[parts[0]],id=parts.slice(1).join('/');if(!group)return false;
+  /* the items: without an ID their table on the search page; an entry is there once they are loaded */
+  if(group==='Items'){if(!hasItems())return false;if(!id)return readUrl('#/search?show=items');itemEnts()}
   const e=S.ents.find(x=>x.group===group&&(group==='Ability files'?x.file===id:String(x.id)===id));if(!e)return false;
-  S.mode='viewer';S.sel=e;S.tab=TABS.includes(q.tab)?q.tab:'overview';
+  S.mode='viewer';S.sel=e;S.tab=tabOn(e,q.tab);
   if(/^\d+$/.test(q.variant||''))S.variant[e.key]=+q.variant;else delete S.variant[e.key];
   if(q.version)S.nova[e.key]=q.version==='novaflare';else delete S.nova[e.key];
   if(q.def)S.wantDef={name:q.def,n:+q.n||1};
@@ -119,14 +126,16 @@ function readUrl(hash){
 }
 
 const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
-  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason()]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
+  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
 function applySnap(p){
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,searchFilter:copy(p.searchFilter||NO_SEARCH_FILTER),searchAll:{},cwSeason:p.cwSeason,
-    cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
+  if(/^Items:/.test(p.sel||'')&&hasItems())itemEnts();
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
+    searchFilter:copy({...NO_SEARCH_FILTER,...p.searchFilter}),searchAll:{},cwSeason:p.cwSeason,
+    cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
 /* the stage page an address names ("as/3022/1"); without one, the last stage page */
 function openStagePath(from){
@@ -179,12 +188,11 @@ const dropAfter=()=>{after.length=0};
 
 function go(st){
   restoring=true;dropAfter();
-  if(st&&st.snap){at=st.at;pendingScroll=st.scroll||0;applySnap(st.snap)}
-  else{
-    /* an ability file is found by its path, which is in the definitions index */
-    let found;try{found=readUrl(location.hash)}catch(e){if(!(e instanceof Pending))throw e;loadAll(e.keys).then(()=>go(st),err=>{console.error(err);render()});return}
-    pendingScroll=0;S.notFound=found?null:location.hash;
-  }
+  /* an ability file is found by its path, which is in the definitions index; an item comes with the items */
+  try{
+    if(st&&st.snap){at=st.at;pendingScroll=st.scroll||0;applySnap(st.snap)}
+    else{const found=readUrl(location.hash);pendingScroll=0;S.notFound=found?null:location.hash}
+  }catch(e){if(!(e instanceof Pending))throw e;loadAll(e.keys).then(()=>go(st),err=>{console.error(err);render()});return}
   /* the search box shows what a search page searched for */
   if(S.mode==='search'||S.mode==='cwsearch')$('search').value=S.query;
   render();

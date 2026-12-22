@@ -14,7 +14,8 @@ try{
   fs.cpSync(path.join(config.outDir,id),path.join(dist,'data',id),{recursive:true});
   fs.writeFileSync(path.join(dist,'data/current.json'),JSON.stringify({build:id}));
   const m=imageManifest();
-  for(const f of Object.values(m.files)){const to=path.join(dist,'images',f);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(config.imageDir,f),to)}
+  for(const f of [...Object.values(m.files),...Object.values(m.items)]){const to=path.join(dist,'images',f);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(config.imageDir,f),to)}
   fs.writeFileSync(path.join(dist,'data/images.json'),JSON.stringify({files:m.files}));
+  fs.writeFileSync(path.join(dist,'data/itemimages.json'),JSON.stringify({files:m.items}));
   console.log(`dist/ is ready: build ${id}, ${m.found} of ${m.wanted} images`);
 }finally{release()}

@@ -9,6 +9,7 @@ import {KIND} from '../core/cwmore.js';
 import {openCw} from './cw.js';
 import {GROUPS} from './sidebar.js';
 import {cwAddress} from './router.js';
+import {openItems, itemsAddress} from './items.js';
 import {cwSeason, seasonName} from '../core/cw.js';
 
 function goHome(){Object.assign(S,{mode:'home',notFound:null,stageCtx:null,wantStage:null});render()}
@@ -30,6 +31,7 @@ function crumbs(){
         e.cw.kind?crumb(KIND[e.cw.kind].title,cwAddress(e.cw.kind),()=>openCw(null,false,e.cw.kind),'All '+KIND[e.cw.kind].many+' of '+seasonName(cwSeason())):
         crumb('Equipment',cwAddress('equipment'),()=>openCw(null,false,'equipment'),'All equipment of '+seasonName(cwSeason()))]:
     S.mode==='search'?[home()]:
+    S.mode==='viewer'&&e&&e.group==='Items'?[home(),crumb('Items',itemsAddress(),()=>openItems(),'All items, in a table'),crumb(e.cat.label,itemsAddress(e.cat.key),()=>openItems(e.cat.key),'All of this category, in a table')]:
     S.mode==='viewer'&&e?[home(),crumb(e.group,'#/',()=>showViewerGroup(e.group),'The home page, with all of them in the sidebar')]:[];
   return list.length?h('nav',{class:'crumbs small add','aria-label':'Path to this page'},list.map((x,i)=>[i?h('span',{class:'mute','aria-hidden':'true'},' › '):null,x])):null;
 }

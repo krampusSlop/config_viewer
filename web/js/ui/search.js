@@ -15,22 +15,28 @@ import {stats} from '../core/queries.js';
 import {elementName, pathName, ELEMENT} from './format.js';
 import {$, stat3} from './dom.js';
 import {SLUG} from './router.js';
+import {hasItems, itemCats} from '../core/items.js';
+import {ITEM_SORT, itemFilter, itemTable} from './items.js';
 
 const FIRST=100,MOST=2000;
 const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',pool:'Skill pool',made:'Modifier made from a template'};
 /* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
    what to show (a group of entries, skills or ability definitions), and for characters and Light Cones type, rarity, Path, element
-   (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text -----*/
-const NO_SEARCH_FILTER={show:'all',type:[],rarity:[],path:[],element:[],sort:'',dir:'desc'};
+   (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
+   The items have a table and filters of their own (ui/items.js): category, type, effect (food), rarity, and what to sort by -----*/
+const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],rarity:[],path:[],element:[],sort:'',dir:'desc'};
 const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
 /* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
-const TYPES=['regular','event','trial'],LISTS=['type','rarity','path','element'],ONLY_CHARACTERS=['type','element'];
+const TYPES=['regular','event','trial'],LISTS=['category','type','effect','rarity','path','element'],ONLY_CHARACTERS=['type','element'];
 const narrowing=f=>LISTS.some(k=>f[k].length);
 const searchParams=x=>{const f=x||NO_SEARCH_FILTER;return [f.show!=='all'?'show='+f.show:null,...LISTS.map(k=>f[k].length?k+'='+f[k].join(','):null),f.sort?'sort='+f.sort:null,f.sort&&f.dir==='asc'?'dir=asc':null].filter(Boolean)};
 function readSearchFilter(q){
   const words=s=>[...new Set(String(s||'').split(',').filter(x=>/^\w+$/.test(x)))];
-  const show=[...Object.values(SLUG),'skills','definitions'].includes(q.show)?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
-  return !stat?{...NO_SEARCH_FILTER,show}:{show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+  const show=[...Object.values(SLUG),'skills','definitions'].includes(q.show)&&(q.show!=='items'||hasItems())?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
+  /* the types and effects are those of the chosen categories, so without one there is none to choose */
+  const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[];
+  if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:category.length?words(q.type):[],effect:category.length?words(q.effect):[],rarity:words(q.rarity),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+  return !stat?{...NO_SEARCH_FILTER,show}:{...NO_SEARCH_FILTER,show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
 }
 /* Enter in the search box, and the sidebar's link. On the search page the filters stay; from elsewhere it starts without them */
 function viewerSearch(){
@@ -53,8 +59,8 @@ function filterBox(f){
   const set=patch=>{S.searchFilter={...f,...patch};render()};
   const btn=(kids,on,onclick,title)=>h('button',{class:on?'on':'','aria-pressed':String(on),onclick,title},kids);
   const line=(label,kids)=>h('div',{class:'fline'},h('span',{class:'cap'},label),h('div',{class:'chips',role:'group','aria-label':label},kids));
-  const show=s=>set(s==='all'||STAT_GROUPS[s]?{show:s,...(s==='light-cones'?{type:[],element:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
-  const here=GROUPS.filter(g=>S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
+  const show=s=>set(f.show!=='items'&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
+  const here=GROUPS.filter(g=>g==='Items'?hasItems():S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
     line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),['skills','Skills'],['definitions','Ability definitions']].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
   if(f.show==='all'||STAT_GROUPS[f.show]){
     const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones';
@@ -62,14 +68,18 @@ function filterBox(f){
     out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★').reverse()),line('Path',chips('path',pathText)),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v)),
       line('Sort by base',STAT_KEYS.filter(k=>!(cones&&k==='spd')).map(k=>sortButton(f,k))));
   }
-  if(searchParams(f).length)out.append(h('button',{class:'link small',onclick:()=>set({...NO_SEARCH_FILTER})},'Clear filters'));
+  if(f.show==='items')out.append(...itemFilter(f,{line,btn,set},line('Sort by',ITEM_SORT.map(([k,label,first])=>sortButton(f,k,label,first)))).filter(Boolean));
+  /* the items stay on screen: "All" is one click away */
+  if(searchParams(f).length>(f.show==='items'?1:0))out.append(h('button',{class:'link small',onclick:()=>set({...NO_SEARCH_FILTER,show:f.show==='items'?'items':'all'})},'Clear filters'));
   return out;
 }
-/* highest first; again: lowest first; a third time: not sorted */
-function sortButton(f,k){
-  const on=f.sort===k,next=!on?{sort:k,dir:'desc'}:f.dir==='desc'?{sort:k,dir:'asc'}:{sort:'',dir:'desc'};
-  return h('button',{class:on?'on':'','aria-pressed':String(on),title:!on?'Highest first':f.dir==='desc'?'Now highest first; click for lowest first':'Now lowest first; click to stop sorting',onclick:()=>{S.searchFilter={...f,...next};render()}},k.toUpperCase()+(on?f.dir==='asc'?' ▲':' ▼':''));
+/* highest first (first: 'asc' for lowest first, as names and IDs are); again: the other way round; a third time: not sorted */
+function sortButton(f,k,label=k.toUpperCase(),first='desc'){
+  const on=f.sort===k,other=first==='desc'?'asc':'desc',say=k==='name'?{asc:'A to Z',desc:'Z to A'}:{asc:'lowest first',desc:'highest first'};
+  const next=!on?{sort:k,dir:first}:f.dir===first?{sort:k,dir:other}:{sort:'',dir:'desc'};
+  return h('button',{class:on?'on':'','aria-pressed':String(on),title:!on?say[first][0].toUpperCase()+say[first].slice(1):f.dir===first?'Now '+say[first]+'; click for '+say[other]:'Now '+say[other]+'; click to stop sorting',onclick:()=>{S.searchFilter={...f,...next};render()}},label+(on?f.dir==='asc'?' ▲':' ▼':''));
 }
+const ariaSort=(f,k)=>f.sort===k?f.dir==='asc'?'ascending':'descending':null;
 function statTable(group,f,keep){
   const cone=group==='Light Cones',keys=STAT_KEYS.filter(k=>!(cone&&k==='spd')),hit=(k,v)=>!f[k].length||f[k].includes(v);
   const list=statRows(group).filter(x=>hit('type',x.type)&&hit('rarity',x.rarity)&&hit('path',x.path)&&hit('element',x.element)&&keep(x.e)),sign=f.dir==='asc'?1:-1;
@@ -78,7 +88,7 @@ function statTable(group,f,keep){
   if(!list.length)return null;
   const levels=[...new Set(list.map(x=>x.level).filter(Boolean))];
   return h('section',{class:'results stattable'},h('h3',null,group+' ('+list.length+')'),h('div',{class:'small mute'},'Base stats at Lv. '+levels.join(', ')+', without anything added to them.'),
-    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Name','Rarity','Path',...(cone?[]:['Element'])].map(x=>h('th',null,x)),keys.map(k=>h('th',{class:'chips','aria-sort':f.sort===k?f.dir==='asc'?'ascending':'descending':null},sortButton(f,k))),h('th',null,'ID'))),
+    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Name','Rarity','Path',...(cone?[]:['Element'])].map(x=>h('th',null,x)),keys.map(k=>h('th',{class:'chips','aria-sort':ariaSort(f,k)},sortButton(f,k))),h('th',null,'ID'))),
       h('tbody',null,list.map(x=>h('tr',null,h('td',null,entry(x.e),x.e.sub?h('span',{class:'mute small'},' '+x.e.sub):null),h('td',null,x.rarity?x.rarity+'★':'–'),h('td',null,pathName(x.path)||'–'),cone?null:h('td',null,elementName(x.element)||'–'),
         keys.map(k=>h('td',{class:f.sort===k?'formula sorted':'formula'},x[k]===undefined?'–':stat3(x[k]))),h('td',{class:'mono'},String(x.e.id))))))));
 }
@@ -108,12 +118,18 @@ function openDefinition(d){
 const entry=e=>h('button',{class:'link',title:e.group+' '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label);
 
 function searchPage(){
-  const q=(S.query||'').trim(),low=q.toLowerCase(),f=S.searchFilter||NO_SEARCH_FILTER;
+  /* a visit's place can name the items when the data no longer has any */
+  const q=(S.query||'').trim(),low=q.toLowerCase(),was=S.searchFilter||NO_SEARCH_FILTER,f=was.show==='items'&&!hasItems()?NO_SEARCH_FILTER:was;
+  if(f.show==='items'){
+    const missing=['items','itemtexts'].filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
+    const head=k=>{const [,label,first]=ITEM_SORT.find(x=>x[0]===k);return h('th',{class:'chips','aria-sort':ariaSort(f,k)},sortButton(f,k,label,first))};
+    return h('div',{class:'searchpage'},h('h2',null,'Items',q?[': ',h('span',{class:'mono'},q)]:null),filterBox(f),h('p',{class:'mute'},'Type in the search box and press Enter to find items by name, ID, type or description.'),itemTable(f,q,head));
+  }
   const title=h('h2',null,'Search',q?[': ',h('span',{class:'mono'},q)]:null),box=filterBox(f);
   const hint=h('p',{class:'mute'},'Type in the search box and press Enter'+(['skills','definitions'].includes(f.show)?'.':', or choose a filter.')+' Names, IDs (also skill IDs), file names and ability definition names are searched.');
   const withStats=!!STAT_GROUPS[f.show]||narrowing(f)||!!f.sort;
   if(!q&&!withStats&&['all','skills','definitions'].includes(f.show))return h('div',{class:'searchpage'},title,box,hint);
-  const missing=(q?['search','skills','defs']:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
+  const missing=(q?['search','skills','defs',...(f.show==='all'&&hasItems()?['items']:[])]:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
   if(withStats){
     const words=q?need('search'):null,keep=e=>!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(words[e.no]||'')).toLowerCase().includes(low);
     /* Light Cones have no type, no element and no SPD */
@@ -153,7 +169,7 @@ function searchPage(){
     if(!all.length)return h('span',{class:'mute'},'none found');
     return [list.slice(0,6).map((e,i)=>[i?', ':'',h('button',{class:'link',title:'Opens its Skill text at this skill',onclick:()=>{const v=e.group==='Monsters'&&e.variants.find(r=>(r.SkillList||[]).includes(s[0]));if(v)S.variant[e.key]=v.MonsterID;openTrace(e,s[0])}},e.label)]),list.length>6?h('span',{class:'mute'},' and '+(list.length-6)+' more'):null,left?h('span',{class:'mute'},(list.length?' · ':'')+left+' hidden'):null]};
   const parts=[
-    section('ents','Entries',ents,['Name','Type','Subtitle','ID','Matched'],x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,entry(x.e)),h('td',null,x.e.group,x.e.hidden?h('span',{class:'mute small'},' (hidden)'):null),h('td',{class:'mute'},x.e.sub||''),h('td',{class:'mono'},String(x.e.id)),h('td',{class:'mute small'},x.why))),
+    section('ents','Entries',ents,['Name','Type','Subtitle','ID','Matched'],x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,entry(x.e)),h('td',null,x.e.group,x.e.typeName?h('span',{class:'mute small'},' '+x.e.typeName):null,x.e.hidden?h('span',{class:'mute small'},' (hidden)'):null),h('td',{class:'mute'},x.e.sub||''),h('td',{class:'mono'},String(x.e.id)),h('td',{class:'mute small'},x.why))),
     section('skills','Skills',skills,['Skill ID','Name','Trigger','Table','Used by'],s=>h('tr',{class:String(s[0])===q?'idmatch':null},h('td',{class:'mono'},String(s[0])),h('td',null,s[3]||h('span',{class:'mute'},'no name')),h('td',{class:'mono'},s[2]),h('td',{class:'mute small'},sk.files[s[1]]),h('td',null,owners(s)))),
     section('defs','Ability definitions',defs,['Name','Kind','File','Inside'],d=>h('tr',null,h('td',{class:'mono'},h('button',{class:'link',onclick:()=>openDefinition(d)},d.name)),h('td',null,KIND_NAME[d.kind]||d.kind),h('td',{class:'mono small'},d.file.split('/').pop().replace(/\.json$/i,'')),h('td',{class:'mono small'},d.parent||''))),
   ].filter(Boolean);

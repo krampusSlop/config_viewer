@@ -8,13 +8,16 @@ import {render} from './app.js';
 import {getBoot} from '../core/remote.js';
 import {cwEnts, equipEnts, plotEnts, roleEnts, kindEnts, cwSeason, seasonName, inSeason} from '../core/cw.js';
 import {KIND} from '../core/cwmore.js';
+import {PAGE, PAGES} from '../core/cwseason.js';
 import {characterOrder} from '../core/entities.js';
 import {openCw, capital, OTHER_KINDS} from './cw.js';
+import {itemCard} from './items.js';
 
 /* what the Viewer holds, one card per type */
 function homePage(){
   const b=getBoot();
   const card=g=>{
+    if(g==='Items')return itemCard();
     const all=S.ents.filter(e=>e.group===g&&!e.hidden);if(!all.length)return null;
     const some=all.filter(e=>(e.score||g==='Mechanics')&&!characterOrder(e)).slice(-6).reverse();
     return h('section',{class:'card'},h('h3',null,g),h('div',{class:'mute small'},all.length+' entries'),
@@ -32,9 +35,9 @@ function homePage(){
         roleEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'chars')},'Characters'):null,
         kindEnts('servant').some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'servant')},KIND.servant.title):null,
         equipEnts().length?h('button',{class:'item',onclick:()=>openCw(null,false,'equipment')},'Equipment'):null,plotEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'plot')},'Plot Armor'):null,
-        /* Bonds, Investment Strategies, … (core/cwmore.js) and Expected Profit */
+        /* Bonds, Investment Strategies, … (core/cwmore.js), and the gambits, Ascension Levels, the guides, Expected Profit (core/cwseason.js) */
         OTHER_KINDS.filter(k=>kindEnts(k).some(e=>inSeason(e,cwSeason()))).map(k=>h('button',{class:'item',onclick:()=>openCw(null,false,k)},KIND[k].title)),
-        h('button',{class:'item',onclick:()=>openCw(null,false,'profit')},'Expected Profit')):null),
+        PAGES.map(p=>h('button',{class:'item',title:PAGE[p].hint,onclick:()=>openCw(null,false,p)},PAGE[p].title))):null),
     h('p',{class:'mute small'},b.defCount.toLocaleString('en-US')+' definitions from '+b.fileCount.toLocaleString('en-US')+' files · data built '+b.built.slice(0,16).replace('T',' ')+' UTC'),
     b.skipped.length||b.failed.length?h('details',{class:'skipped small'},h('summary',null,'Source files not used ('+(b.skipped.length+b.failed.length)+')'),h('ul',null,[...b.failed,...b.skipped].map(x=>h('li',{class:'mono'},x)))):null);
 }

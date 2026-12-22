@@ -12,6 +12,8 @@ import {textBody, openEntity} from './text.js';
 import {byKey} from './monster.js';
 import {ENDGAME, abilityLink, mazesOf, tierceOf, nameOf} from './stages.js';
 import {openStagePath} from './router.js';
+import {sumRewards} from '../core/cwseason.js';
+import {rewardItem} from './items.js';
 
 /* a link to one of these pages; only its text when the page is not there */
 function mechanicLink(id,label){
@@ -118,8 +120,27 @@ function levelTable(kind,field,about,table){
     h('div',{class:'leveltables'},parts.map(p=>h('table',null,h('tr',null,h('th',null,'Level'),h('th',null,'Multiplier')),p.map(r=>h('tr',null,h('td',null,r.Level),h('td',{class:'formula'},fmt(Number(val(r[field]))))))))),
     source(table));
 }
+/* ----- Trailblaze Levels -----
+   PlayerLevelConfig: Level, PlayerExp, StaminaLimit, LevelRewardID (the build adds what it gives as Reward, core/items.js).
+   PlayerExp is the EXP collected since Level 1, not from one level to the next: from Level 69 to 70 it takes 79,710 (user, in game,
+   2026-12-22), the difference of the two rows. Convert, on the last row: Credits for each EXP past that level (core/items.js). Seen in
+   game at Level 70 (user, 2026-12-22): the Daily Training reward for 200 points, 380 EXP and no Credits in the data (DailyActiveConfig,
+   RewardData 103162), gave 3,800 Credits */
+function trailblazeLevels(){
+  const all=[...rows('playerLevel')].sort((a,b)=>a.Level-b.Level),n=x=>x===undefined?'–':x.toLocaleString('en-US'),cell=(x,cls)=>h('td',{class:'formula'+(cls||'')},n(x));
+  const step=i=>i&&all[i].PlayerExp!==undefined?all[i].PlayerExp-(all[i-1].PlayerExp||0):undefined;
+  const gives=r=>h('td',null,r&&r.items&&r.items.length?r.items.map((x,i)=>[i?' · ':'',rewardItem(x)]):r&&r.missing?h('span',{class:'mute'},'not in RewardData'):'–');
+  const last=all[all.length-1];
+  return h('div',null,h('p',{class:'desc'},'What each Trailblaze Level needs and gives: the Trailblaze EXP from the level before it and since Level 1, how much Trailblaze Power comes back by itself at most, and the reward for reaching it.'),
+    scroll(h('tr',null,['Level','EXP for this level','EXP in total','Trailblaze Power','Reward'].map(x=>h('th',{class:'nw'},x))),
+      all.map((r,i)=>h('tr',null,h('td',null,r.Level),cell(step(i)),cell(r.PlayerExp),cell(r.StaminaLimit),gives(r.Reward))),
+      h('tr',{class:'cwpart'},h('td',null,h('b',null,'All')),h('td',null,'–'),cell(last.PlayerExp),h('td',null,'–'),gives(sumRewards(all.map(r=>r.Reward))))),
+    h('p',null,'EXP past Level '+last.Level+' becomes Credits'+(last.Convert?': '+n(last.Convert)+' for each EXP.':'.')),
+    h('p',{class:'small mute'},'The data has one number per level (PlayerExp): the EXP since Level 1, confirmed in game with Level 69 to 70.'+(last.Convert?' The rate is PlayerExp_Scoin_ConvertRate'+(last.Convert===10?', confirmed in game as well: at Level 70 the Daily Training reward for 200 points, 380 EXP in the data, gives 3,800 Credits.':'.'):'')),
+    source('PlayerLevelConfig','RewardData',...last.Convert?['ConstValueCommon']:[]));
+}
 const PAGE={
-  'voracity-corrosion':corrosionPage,
+  'voracity-corrosion':corrosionPage,'trailblaze-level':trailblazeLevels,
   'break-level-multiplier':()=>levelTable('breakDamage','BreakBaseDamage','The multiplier for each level of the attacker, which is used in Break and Super Break damage calculation.','AvatarBreakDamage'),
   'elation-level-multiplier':()=>levelTable('elationDamage','ElationBasicLevelDamage','The multiplier for each level of the attacker, which is used in Elation damage calculation.','ElationBasicLevelDamage')};
 const mechanicsPage=en=>h('div',{class:'mechanics'},PAGE[en.id]());

@@ -97,35 +97,49 @@ function plotSeasons(){
 }
 /* Plot Armor's battle abilities. GridFight_SpotLight_01.json holds StageAbility_GridFight_SpotLight_<ID> for 30 of the
    31 GridFightSpotLightMazebuff IDs (the buff's InBattleBindingKey; 131000031 has none anywhere in the game data). No
-   table ties them to Plot Armor: the Plot Armor's level config (JsonPath), which is not in the game data, would. So an
-   ability is linked only where the data allows it, in this order (user, 2026-12-11: link them, note the missing files):
-   1. status: StatusConfig names the in-battle status of one of its modifiers (MStageAbility_GridFight_SpotLight_<ID>_…)
-      exactly as a Plot Armor (23, "Reaper" …);
-   2. text: one of its statuses is named in quotes in exactly one Plot Armor's description (Poison Expert: "Deconstruct");
-   3. params: its buff's ParamList equals the EffectParamList of exactly one Plot Armor not linked yet (Soul Striker
-      [0.5], Joint Follow-Up ATK [0.15, 1, 2]).
-   Plot Armor ID -> [{buff, name, more (its sub-abilities: …_FireBall), by, status, modifier, params}]. Build only: the
-   browser gets the result in the entries (cw.abilities), so it never loads StatusConfig. */
+   table ties them to Plot Armor: the Plot Armor's level config (JsonPath) would, and no version of the game data has one. So
+   an ability is linked by what the data shows of it, the surest first (user, 2026-12-22: find out what the Plot Armors do, and
+   say how; the first links were by name and values only):
+   1. icon: StatusConfig gives the in-battle status of one of its modifiers (MStageAbility_GridFight_SpotLight_<ID>…) the
+      Plot Armor's own icon (StatusIconPath = GridFightSpotLight Icon, …/MainCharacterBuff/<Plot Armor ID>.png): 24 of them;
+   2. name: that status has the Plot Armor's name;
+   3. params: its buff's ParamList equals the EffectParamList of exactly one Plot Armor not linked yet (Soul Striker [0.5],
+      Joint Follow-Up ATK [0.15, 1, 2]);
+   4. part: its values are among those of exactly one Plot Armor not linked yet (Rushing Partygoer, 50);
+   5. order: the two stage buffs before it and the two after it belong to Plot Armors with ascending IDs, and exactly one
+      Plot Armor between them is not linked yet (Drysea Walker 110302, between 110301 and 110303; its ability blocks Energy
+      Regeneration, as its text says);
+   6. read: READ_PLOT, read by hand, the only fixed IDs here: what the ability does is in one Plot Armor's text only.
+   A check of the result: all 14 Plot Armors without a level config get an ability, none is left without anything.
+   Plot Armor ID -> [{buff, name, more (its sub-abilities: …_FireBall), by, also (what else agrees), status, statusName, modifier,
+   near, params}]. Build only: the browser gets the result in the entries (cw.abilities), so it never loads StatusConfig. A buff
+   that stays open, but whose status has a Plot Armor's icon that is not in the table, keeps that in its row (__left) */
+const READ_PLOT={131000029:[100110,'it multiplies the character’s DMG by 2 (ModifyDamageData), and only this Plot Armor’s description says so']}; /* Arrogant Giant: "deals 200% of the original DMG" */
 function plotAbilities(){
-  const out=new Map(),plots=rows('cwPlot'),buffs=rows('cwPlotBuff');if(!plots.length||!buffs.length||!S.index)return out;
-  const names=new Set(S.index.abilities.map(d=>d.name)),all=[...names];
-  const statuses=rows('status').filter(r=>/^MStageAbility_GridFight_SpotLight_\d+_/.test(r.ModifierName||''));
-  const nums=r=>JSON.stringify((r||[]).map(x=>Number(val(x))));
-  const quoted=(t,n)=>new RegExp('["“”«»「」『』]'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'["“”«»「」『』.,!?]').test(t);
-  const link=(r,b,by,st)=>{const list=out.get(r.ID)||[];list.push({buff:b.ID,name:b.InBattleBindingKey,more:all.filter(n=>n.startsWith(b.InBattleBindingKey+'_')).sort(),by,
-    status:st?st.StatusID:undefined,modifier:st?st.ModifierName:undefined,params:(b.ParamList||[]).map(x=>val(x))});out.set(r.ID,list)};
-  const open=buffs.filter(b=>b.InBattleBindingKey&&names.has(b.InBattleBindingKey)),done=new Set();
+  const out=new Map(),plots=rows('cwPlot'),buffs=rows('cwPlotBuff').slice().sort((a,b)=>a.ID-b.ID);if(!plots.length||!buffs.length||!S.index)return out;
+  const names=new Set(S.index.abilities.map(d=>d.name)),all=[...names],found=new Map(),nums=l=>(l||[]).map(x=>Number(val(x))),equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const statuses=rows('status').filter(r=>/^M?StageAbility_GridFight_SpotLight_\d/.test(r.ModifierName||'')),byIcon=new Map(plots.filter(r=>r.Icon).map(r=>[r.Icon,r]));
+  /* the statuses of a buff's ability: its name, not one that only starts with the same digits */
+  const own=b=>statuses.filter(x=>{const n=x.ModifierName.replace(/^M/,'');return n.startsWith(b.InBattleBindingKey)&&!/^\d/.test(n.slice(b.InBattleBindingKey.length))});
+  const sameName=(r,st)=>!!plain(r.Name)&&plain(r.Name)===plain(st.StatusName),only=l=>l.length===1?l[0]:undefined;
+  const open=buffs.filter(b=>b.InBattleBindingKey&&names.has(b.InBattleBindingKey)),left=()=>open.filter(b=>!found.has(b.ID)),free=()=>{const used=new Set([...found.values()].map(f=>f.row));return plots.filter(r=>!used.has(r))};
   for(const b of open){
-    const own=statuses.filter(x=>x.ModifierName.startsWith('M'+b.InBattleBindingKey+'_'));
-    const byName=own.map(st=>[st,plots.filter(r=>plain(r.Name)&&plain(r.Name)===plain(st.StatusName))]).find(([,l])=>l.length===1);
-    if(byName){link(byName[1][0],b,'status',byName[0]);done.add(b.ID);continue}
-    const inText=own.map(st=>[st,plain(st.StatusName)?plots.filter(r=>quoted(plain(r.Desc)||'',plain(st.StatusName))):[]]).find(([,l])=>l.length===1);
-    if(inText){link(inText[1][0],b,'text',inText[0]);done.add(b.ID)}
+    const l=own(b),icon=l.find(st=>byIcon.has(st.StatusIconPath)),named=l.map(st=>[st,only(plots.filter(r=>sameName(r,st)))]).find(([,r])=>r);
+    if(icon)found.set(b.ID,{row:byIcon.get(icon.StatusIconPath),by:'icon',st:icon});else if(named)found.set(b.ID,{row:named[1],by:'name',st:named[0]});
+    else{const st=l.find(x=>/\/MainCharacterBuff\//.test(x.StatusIconPath||''));if(st)b.__left={icon:(/(\d+)\.\w+$/.exec(st.StatusIconPath)||[])[1],status:st.StatusID,name:st.StatusName}}
   }
-  for(const b of open){
-    if(done.has(b.ID)||!(b.ParamList||[]).length)continue;
-    const same=plots.filter(r=>!out.has(r.ID)&&nums(r.EffectParamList)===nums(b.ParamList));
-    if(same.length===1)link(same[0],b,'params');
+  const rule=(by,pick)=>{for(const b of left()){if(b.__left)continue;const r=pick(b);if(r)found.set(b.ID,{by,...(r.row?r:{row:r})})}};
+  const has=b=>(b.ParamList||[]).length>0;
+  rule('params',b=>has(b)&&only(free().filter(r=>equal(nums(r.EffectParamList),nums(b.ParamList)))));
+  rule('part',b=>has(b)&&only(free().filter(r=>{const l=nums(r.EffectParamList);return nums(b.ParamList).every(n=>l.includes(n))})));
+  rule('order',b=>{const n=[-2,-1,1,2].map(d=>(found.get(b.ID+d)||{row:{}}).row.ID);if(n.some((x,i)=>x===undefined||i&&x<=n[i-1]))return null;const row=only(free().filter(r=>r.ID>n[1]&&r.ID<n[2]));return row&&{row,near:[n[1],n[2]]}});
+  rule('read',b=>free().find(r=>r.ID===(READ_PLOT[b.ID]||[])[0]));
+  for(const [id,f] of [...found].sort((a,b)=>a[0]-b[0])){
+    const b=buffs.find(x=>x.ID===id),l=nums(f.row.EffectParamList),mine=nums(b.ParamList),also=[];
+    if(f.by==='icon'&&own(b).some(st=>sameName(f.row,st)))also.push('name');
+    if(mine.length&&f.by!=='params'&&equal(l,mine))also.push('params');
+    const list=out.get(f.row.ID)||[];list.push({buff:id,name:b.InBattleBindingKey,more:all.filter(n=>n.startsWith(b.InBattleBindingKey+'_')).sort(),by:f.by,also:also.length?also:undefined,
+      status:f.st?f.st.StatusID:undefined,statusName:f.st?f.st.StatusName:undefined,modifier:f.st?f.st.ModifierName:undefined,near:f.near,params:mine});out.set(f.row.ID,list);
   }
   return out;
 }
@@ -142,11 +156,17 @@ function plotEntities(){
 }
 /* why the Abilities tab shows these abilities, and what is missing (queries.js abilityGroups) */
 function plotAbilityBasis(en){
-  const list=en.cw.abilities||[],config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':'its level config';
-  const why=a=>a.name+' (stage buff GridFightSpotLightMazebuff '+a.buff+', ParamList ['+a.params.join(', ')+']): '+(a.by==='status'?'StatusConfig names the in-battle status of its modifier '+a.modifier+' (status '+a.status+') as this Plot Armor.'
-    :a.by==='text'?'StatusConfig names the in-battle status of its modifier '+a.modifier+' (status '+a.status+') after an effect this Plot Armor’s description names.'
-    :'its stage buff’s ParamList equals this Plot Armor’s EffectParamList, and no other Plot Armor’s.');
-  return list.map(why).join(' ')+' Inferred: no table ties the ability to the Plot Armor. That link is in '+config+', which is not in the game data (nor is any level config of Plot Armor); #ADF_1, #ADF_2, … are the buff’s parameters; other inputs are set in battle or by that config and show as names.';
+  const list=en.cw.abilities||[],config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':null;
+  const status=a=>'the in-battle status of its modifier '+a.modifier+' (StatusConfig '+a.status+(plain(a.statusName)?', “'+plain(a.statusName)+'”':'')+')';
+  const why=a=>({icon:()=>status(a)+' has this Plot Armor’s icon',name:()=>status(a)+' has this Plot Armor’s name',
+    params:()=>'its values are exactly this Plot Armor’s parameters, and those of no other whose ability is not known otherwise',
+    part:()=>'its values are among this Plot Armor’s parameters, and among those of no other whose ability is not known otherwise',
+    order:()=>'the stage buffs follow the IDs of their Plot Armors here, and between those of the buffs before and after it ('+(a.near||[]).join(' and ')+') this is the only one without an ability',
+    read:()=>'read by hand: '+(READ_PLOT[a.buff]||[])[1]}[a.by]||(()=>'linked'))()
+    +(a.also||[]).map(k=>k==='name'?'; the status also has its name':'; the values are its parameters too').join('');
+  return list.map(a=>a.name+' (stage buff GridFightSpotLightMazebuff '+a.buff+(a.params.length?', ParamList ['+a.params.join(', ')+']':', no parameters')+') is this Plot Armor’s: '+why(a)+'.').join(' ')
+    +' Inferred, as no table ties the two together. '+(config?'The ability is the part that has to be worked out in battle; the rest is in its level config '+config+', which is not in the game data.':'This Plot Armor has no level config, so all of it is here.')
+    +' role_id is the character that has the Plot Armor: the ability looks for the ally with that ID. #ADF_1, #ADF_2, … are the buff’s parameters; other inputs are set in battle and show as names.';
 }
 /* ----- characters (GridFightRoleBasicInfo) -----
    A Currency Wars character's ID is the character ID in Season 1 (1001…; a few versions add a digit: 11011, 12041),

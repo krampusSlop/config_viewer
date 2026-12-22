@@ -1,7 +1,7 @@
 /* Currency Wars: Bonds, Investment Strategies, Investment Environments, Voyage Companions, Opponents and Affixes (user,
    2026-12-12: add these categories), Items (the same day: what the game's index leaves out, such as the Basic Weapon
-   Box), and Expected Profit (the season's quests). Runs in the build (buildEntities) and in
-   the browser, like core/cw.js. Tables, by exact file name (classify.js CW_TABLES):
+   Box). Runs in the build (buildEntities) and in the browser, like core/cw.js. The pages that are not lists of entries
+   (Expected Profit, the gambits, …) are in core/cwseason.js. Tables, by exact file name (classify.js CW_TABLES):
    Bonds: GridFightTraitBasicInfo (cwTrait), GridFightSeasonTraitShow (cwTraitShow: the Bond Index, per season, in its
      order), GridFightTraitLayer (cwTraitLayer: the levels), GridFightTraitMazebuff (cwTraitBuff: each level's text and
      its stage ability), GridFightTraitMazebuffPlus (cwTraitBuffPlus: more values of a level), GridFightTraitRemark
@@ -23,10 +23,7 @@
      (cwCoin, a one-row table made here, as the browser never gets ItemConfig).
    Store Items: GridFightSpecialGoods (cwGoods), GridFightTrailblazeGoods (cwTrailGoods), GridFightJadeUniqueTrait
      (cwJadeGoods), and their stage buffs GridFightEhanceMazebuff (cwGoodsBuff) and GridFightTraitMazebuffS2
-     (cwTraitBuffS2).
-   Expected Profit: GridFightSeasonModule (cwSeasonModule) -> ActivityQuestRewardConfig -> ActivityQuestRewardTab ->
-     ActivityQuestRewardData -> QuestData -> FinishWay, RewardData -> ItemConfig. Read by the build only, which writes
-     the result (profitData) as one file, cwprofit. */
+     (cwTraitBuffS2). */
 import {S} from './state.js';
 import {rows, text, keyText} from './text.js';
 import {stem, val} from './decode.js';
@@ -67,7 +64,7 @@ const KIND={
 };
 const KINDS=Object.keys(KIND);
 /* the kinds whose pages have an Abilities tab, and a Skill text tab */
-const KIND_ABILITIES=new Set(['servant','bond','strategy','affix','goods','advantage']),KIND_TEXT=new Set(['servant']);
+const KIND_ABILITIES=new Set(['servant','bond','strategy','companion','affix','goods','advantage']),KIND_TEXT=new Set(['servant']);
 const KIND_TABS=KINDS.flatMap(k=>KIND[k].tabs);
 const kindOfGroup=g=>KINDS.find(k=>KIND[k].group===g);
 /* the first row of each ID */
@@ -300,11 +297,36 @@ function imageSeasons(r){const s=new Set();for(const v of Object.values(r))if(ty
 /* assignments (a special table, like the Bonds'): the GridFightPrayQuest rows of type PetPal, numbered after a companion's
    effects (10800101: the first of effect 108001). All 32 are Ashwolf's */
 const palQuest=id=>Math.floor(id/100);
+/* What a Voyage Companion's effects do in battle (user, 2026-12-22: find out what they do, and how it is known). An effect runs the
+   level config its row names (GridFightPetPalEff JsonPath, petpal/GridFightPetPalEff<ID>.json; a Tea Break option likewise), and no
+   version of the game data has one. But the level config gets the effect's parameters, and two effects and one Tea Break option
+   have the ID of a stage buff among them, whose ability is then theirs. As with the Investment Strategies the ID is a 32-bit
+   float; of the ten-digit IDs it is that float divided by 128: 105005 (Belobog Robot) has 28047696, and × 128 that is the float of
+   3590105005 and of no other stage buff. Where several IDs have the same float, PAL_READ tells which one, read from what their
+   abilities do; one that is not among them is not used.
+   Voyage Companion ID -> [{name, more, buffs, effect, option: [event, option], ref, among, why, params}]. Build only */
+const PAL_READ={111002:[3570352303,'the only one that weakens Nodes, being the ability of the equipment Cracking Chip (“multiple Nodes will enter a Weakened state”)'],
+  '11100301|1':[3580352506,'the only one that turns enemies into Trotters, being the ability of the equipment Trotter Virus']};
+function companionAbilities(){
+  const out=new Map();if(!S.index)return out;
+  const names=new Set(S.index.abilities.map(d=>d.name)),all=[...names],effs=new Map(rows('cwPalEff').map(r=>[r.ID,r])),options=rows('cwTeaOption');
+  const buffs=firstRows(rows('abilityParams').filter(r=>/^GridFight/.test(stem(r.__file||'')))),ofFloat=n=>Number.isInteger(n)&&n>=2**24?buffs.filter(b=>Math.fround(b.ID)===n||Math.fround(b.ID)===n*128):[];
+  for(const r of firstRows(rows('cwPal'))){
+    const list=[],take=(params,key,more)=>{for(const p of params||[]){
+      const n=Number(val(p)),fit=ofFloat(n),read=PAL_READ[key],b=fit.length>1?read&&fit.find(x=>x.ID===read[0]):fit[0],name=b&&b.InBattleBindingKey;if(!name||!names.has(name))continue;
+      list.push({name,more:all.filter(x=>x!==name&&x.includes(name)).sort(),buffs:[b.ID],table:stem(b.__file),...more,ref:n,among:fit.map(x=>x.ID),why:fit.length>1?read[1]:undefined,params:(b.ParamList||[]).map(x=>Number(val(x)))})}};
+    for(const id of r.EffIDList||[]){const x=effs.get(id);if(!x)continue;
+      take(x.EffectParamList,id,{effect:id});
+      for(const o of options.filter(o=>(x.EffectParamList||[]).some(p=>Number(val(p))===o.EventID)))take(o.EffectParamList,o.EventID+'|'+o.OptionID,{effect:id,option:[o.EventID,o.OptionID]})}
+    if(list.length)out.set(r.ID,list);
+  }
+  return out;
+}
 function companionEntities(){
   const list=rows('cwPal');if(!list.length)return [];
-  const quests=new Set(rows('cwTrial').filter(x=>x.PrayType==='PetPal').map(x=>palQuest(x.ID)));
+  const quests=new Set(rows('cwTrial').filter(x=>x.PrayType==='PetPal').map(x=>palQuest(x.ID))),abilities=companionAbilities();
   return firstRows(list).map(r=>({group:KIND.companion.group,id:r.ID,label:plain(r.Name)||'Voyage Companion '+r.ID,sub:'',row:r,
-    cw:{kind:'companion',tab:r.Desc||(r.EffIDList||[]).length?'pal':'palother',seasons:imageSeasons(r),order:r.Sort,table:(r.EffIDList||[]).some(id=>quests.has(id))?'assignments':undefined},icon:r.SmallIcon||r.Icon||undefined,search:''}));
+    cw:{kind:'companion',tab:r.Desc||(r.EffIDList||[]).length?'pal':'palother',seasons:imageSeasons(r),order:r.Sort,table:(r.EffIDList||[]).some(id=>quests.has(id))?'assignments':undefined,abilities:abilities.get(r.ID)},icon:r.SmallIcon||r.Icon||undefined,search:''}));
 }
 /* ----- Opponents (GridFightCamp) -----
    20 in Season 2's Opponent Index (user): the season's 28 (GridFightCampSeason) with IfRandomEnabled, which is inferred
@@ -350,34 +372,70 @@ function opponentEnemies(en,season){
    2026-12-12: "pull the 4.6 affixes"): 55, of which 14 are in the current table no more, and 4 had other values. That file
    is optional (user: "make sure this doesn't fall apart if old files are not included"): without it Season 1 has the
    current ones that did not come with 4.7, with today's values.
-   Its stage buff (GridFightAffixMazebuff, whose InBattleBindingKey is the ability): no table names it. RuleParamList
-   looks like it, but gives another Affix's buff for 24 of them (2005 Carried By Inertia: that of 2004), so it is not
-   used (corrected 2026-12-12). AFFIX_BUFF was worked out from the parameters, which are the buff's ParamList, and where
-   several buffs have the same ones by reading the abilities: MonsterTag_2010 cuts the DMG of on-field allies (Frontend
-   Shutdown), 2001 that of off-field ones, the seven Curbed ones each look for their element. 47 of the 62 have an in-battle
-   status of the Affix's own name (StatusConfig), and none that of another Affix. 3004 and 3005 have two each (one
-   countdown 20 longer, one 30 shorter); which pair is whose is assumed. 1006 to 1009: the buffs with Season 1's values.
-   An Affix without one does nothing in battle (the Store, squad HP); one that is not listed here (a new one) gets the
-   buff with its parameters if there is just one */
-const AFFIX_BUFF={1001:35301001,1002:35301002,1003:35301003,1004:35301004,1005:35301005,1006:35301006,1007:35301007,1008:35301008,1009:35301009,
-  2002:35302002,2003:35302003,2004:35302004,2005:35302005,2006:35302006,3001:35302010,3002:35302001,3003:35303003,3004:[35303004,35303005],
-  3005:[35303007,35303008],3006:35302007,3007:35302009,3008:35302008,4001:35303002,4002:35303012,4003:35303013,4005:35303015,4006:35303016,
-  4007:35303017,4008:35303018,4009:35303019,4010:35303011,4011:35303001,4012:35303006,4013:35303030,4015:35303027,4016:35303028,
-  4017:35303029,40140:35303020,40141:35303021,40142:35303022,40143:35303023,40144:35303024,40145:35303025,40146:35303026,4021:35303031,
-  4022:35303032,4023:35303033,4024:35303034,4025:35303035,4026:35303036,4027:35303037,4028:35303038,4029:35303039,4030:35303040,
-  4031:35303041,4032:35303042,4033:35303043,4034:35303044,4035:35303045,4036:35303046,4037:35303047,4041:35303049},NO_AFFIX_BUFF=new Set([4018,4019,4020,4039,4040]);
+   Its stage buff (GridFightAffixMazebuff, whose InBattleBindingKey is the ability): no table names it. RuleParamList looks like it,
+   but is a number of an early version (right for 1001 to 1005 and 4041 only). What adds the buff is the Affix's level config
+   (JsonPath), which no version of the game data has: other level configs get the ID of the buff they add as a parameter (53
+   Investment Strategies, the Store Items, two Voyage Companions' effects), an Affix's gets none, so it must be written in the file.
+   Until 2026-12-22 the buffs were a hand-made list (user: "you did not tell me how you got to those conclusions … same for
+   whatever applies affixes' stage buffs"); affixBuffs finds the same ones by rules, for all 67 Affixes of both seasons:
+   1. name: the in-battle status (StatusConfig) of one of the ability's modifiers has the Affix's name (48). Where two abilities do, the
+      one whose buff has the Affix's values, today's or those of version 4.6;
+   2. part: the status's name is part of the Affix's (1006 to 1009, "Corrosion: …", use the abilities of 1002 to 1005, but have buffs
+      of their own), and the buff is not another Affix's;
+   3. values: the buff's ParamList is the Affix's EffectParamList, and only one buff is left that has it;
+   4. parts: buffs that follow each other have its values one after the other (3004 and 3005 have two each, one countdown 20
+      longer, one 30 shorter: which pair is whose is by their order, so assumed);
+   5. order: several buffs have its values, and one of them is between the buffs of the Affixes before and after it.
+   Only buffs whose ability is in the files count: 15 name one that is not. An Affix that no rule finds one for does nothing in
+   battle (4018, 4019, 4020, 4039, 4040: the Store, squad HP).
+   -> Affix ID -> {buffs, by, status, statusName, modifier, icon (the status has the Affix's icon, too), values: whose values the buff has
+   ('now', 'then' those of 4.6, else none), order: which of two alike it is goes by the order} */
+function affixBuffs(versions){
+  const out=new Map(),taken=new Set();if(!S.index)return out;
+  const names=new Set(S.index.abilities.map(d=>d.name)),buffs=firstRows(rows('cwAffixBuff')).filter(b=>names.has(b.InBattleBindingKey)).sort((a,b)=>a.ID-b.ID);
+  const nums=l=>(l||[]).map(x=>Number(val(x))),same=(a,b)=>a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<1e-6),ids=[...versions.keys()].sort((a,b)=>a-b);
+  const valuesOf=new Map(ids.map(id=>[id,versions.get(id).map(r=>nums(r.EffectParamList))])),has=(id,b)=>valuesOf.get(id).some(v=>same(v,nums(b.ParamList))),name=id=>plain(versions.get(id)[0].AffixName);
+  /* MGridFight_MonsterTag_1002_…, MStageAbility_GridFight_MonsterTag_…_…: a modifier of the ability StageAbility_GridFight_MonsterTag_1002 */
+  const statuses=rows('status').filter(r=>/GridFight/.test(r.ModifierName||'')).map(r=>[r.ModifierName.replace(/^M?(StageAbility_)?/,''),r]);
+  const statusesOf=new Map(buffs.map(b=>{const k=b.InBattleBindingKey.replace(/^StageAbility_/,'')+'_';return [b,statuses.filter(([n])=>n.startsWith(k)).map(([,r])=>r)]}));
+  const link=(id,list,by,st,order)=>{
+    const now=nums(versions.get(id)[0].EffectParamList),all=list.flatMap(b=>nums(b.ParamList));list.forEach(b=>taken.add(b));
+    out.set(id,{buffs:list,by,status:st&&st.StatusID,statusName:st&&st.StatusName,modifier:st&&st.ModifierName,icon:st&&st.StatusIconPath&&st.StatusIconPath===versions.get(id)[0].IconPath||undefined,values:same(now,all)?'now':valuesOf.get(id).some(v=>same(v,all))?'then':undefined,order});
+  };
+  const open=()=>ids.filter(id=>!out.has(id)),free=()=>buffs.filter(b=>!taken.has(b)),one=l=>l.length===1?l[0]:undefined;
+  const byStatus=(by,fits,pool)=>{for(const id of open()){const n=name(id);if(!n)continue;
+    const l=pool().map(b=>[b,statusesOf.get(b).find(s=>{const x=plain(s.StatusName);return x&&fits(n,x)})]).filter(([,s])=>s),x=one(l.filter(([b])=>has(id,b)))||one(l);if(x)link(id,[x[0]],by,x[1])}};
+  byStatus('name',(n,x)=>n===x,()=>buffs);
+  byStatus('part',(n,x)=>x.length>3&&n.endsWith(x),free);
+  const single=open().map(id=>[id,(valuesOf.get(id).some(v=>v.length)&&one(free().filter(b=>has(id,b))))||null]).filter(([,b])=>b);
+  for(const [id,b] of single)if(!taken.has(b)&&single.filter(([,x])=>x===b).length===1)link(id,[b],'values');
+  /* the runs of buffs that make up an Affix's values, among all that are left before this step: more than one if two Affixes have the same */
+  const rest0=free();
+  for(const id of open()){
+    const v=valuesOf.get(id)[0],l=rest0;if(v.length<2)continue;
+    const runs=l.map((_,i)=>{const run=[];let rest=v;for(let j=i;j<l.length&&rest.length;j++){const p=nums(l[j].ParamList);if(!p.length||!same(p,rest.slice(0,p.length)))return null;rest=rest.slice(p.length);run.push(l[j])}return !rest.length&&run.length>1?run:null}).filter(Boolean);
+    const mine=runs.find(r=>r.every(b=>!taken.has(b)));if(mine)link(id,mine,'parts',undefined,runs.length>1||undefined);
+  }
+  for(const id of open()){
+    const known=ids.filter(x=>out.has(x)),low=known.filter(x=>x<id).pop(),high=known.find(x=>x>id);if(low===undefined||high===undefined||!valuesOf.get(id).some(v=>v.length))continue;
+    const from=Math.max(...out.get(low).buffs.map(b=>b.ID)),to=Math.min(...out.get(high).buffs.map(b=>b.ID)),b=one(free().filter(b=>has(id,b)&&b.ID>from&&b.ID<to));if(b)link(id,[b],'order');
+  }
+  return out;
+}
 const SEASON2_AFFIXES=new Set([4029,4030,4031,4032,4033,4034,4035,4036,4037,4039,4040,4041]);
 function affixEntities(){
   const list=rows('cwAffix'),old=rows('cwAffixOld');if(!list.length)return [];
-  const buffs=new Map(rows('cwAffixBuff').map(r=>[r.ID,r])),nums=l=>(l||[]).map(x=>Number(val(x))).join();
-  const buffsOf=r=>{
-    if(AFFIX_BUFF[r.ID])return [].concat(AFFIX_BUFF[r.ID]).map(id=>buffs.get(id)).filter(Boolean);
-    const same=NO_AFFIX_BUFF.has(r.ID)||!(r.EffectParamList||[]).length?[]:rows('cwAffixBuff').filter(b=>nums(b.ParamList)===nums(r.EffectParamList));return same.length===1?same:[];
-  };
+  const versions=new Map();for(const r of [...list,...old]){if(!versions.has(r.ID))versions.set(r.ID,[]);versions.get(r.ID).push(r)}
+  const buffs=affixBuffs(versions),linkOf=id=>{const f=buffs.get(id);if(!f)return undefined;const {buffs:_,...why}=f;return why};
   const now=new Set(list.map(r=>r.ID)),then=new Set(old.map(r=>r.ID));
   return firstRows([...list,...old]).map(r=>({group:KIND.affix.group,id:r.ID,label:plain(r.AffixName)||'Affix '+r.ID,sub:'',row:r,
-    cw:{kind:'affix',tab:'affix',seasons:old.length?[...(then.has(r.ID)?[1]:[]),...(now.has(r.ID)?[2]:[])]:SEASON2_AFFIXES.has(r.ID)?[2]:[],abilities:stageAbilities(buffsOf(r))},
+    cw:{kind:'affix',tab:'affix',seasons:old.length?[...(then.has(r.ID)?[1]:[]),...(now.has(r.ID)?[2]:[])]:SEASON2_AFFIXES.has(r.ID)?[2]:[],abilities:stageAbilities((buffs.get(r.ID)||{buffs:[]}).buffs),link:linkOf(r.ID)},
     icon:r.IconPath||undefined,search:r.JsonPath?stem(r.JsonPath):''}));
+}
+/* the stage buffs that are no Affix's: [those with an ability in the files, those without]. has: is there such an ability */
+function affixBuffsLeft(ents,has){
+  const used=new Set(ents.flatMap(e=>(e.cw.abilities||[]).flatMap(a=>a.buffs||[]))),left=firstRows(rows('cwAffixBuff')).filter(b=>!used.has(b.ID)).sort((a,b)=>a.ID-b.ID);
+  return [left.filter(b=>has(b.InBattleBindingKey)),left.filter(b=>!has(b.InBattleBindingKey))];
 }
 /* an Affix's row in a season: its values can differ */
 const affixRow=(en,season)=>season===1&&rows('cwAffixOld').find(r=>r.ID===en.id)||en.row;
@@ -546,66 +604,22 @@ function kindAbilityBasis(en){
   const why=k==='bond'&&!own.length?versions.trim():k==='bond'&&own.some(a=>a.byName)?'Linked by name: the stage buffs of its levels (GridFightTraitMazebuff) name no ability (InBattleBindingKey is empty), but '+own[0].name+' is named after its ID, as the abilities of the Bonds whose buffs name one are.'+versions
     :k==='bond'?'Each Bond level (GridFightTraitLayer) names a stage buff (MazebuffID, GridFightTraitMazebuff) whose InBattleBindingKey is the stage ability.'+versions
     :k==='advantage'?'Stage buff '+own.flatMap(a=>a.buffs).join(', ')+' (GridFightTalentMazebuff; its InBattleBindingKey is the ability). The buffs are numbered after Season 1’s Advantages; no table ties them to Season 2’s, but the ability does what the description says, with its values.'
-    :k==='affix'?'Stage buff '+own.flatMap(a=>a.buffs).join(', ')+' (GridFightAffixMazebuff; its InBattleBindingKey is the ability). No table ties it to the Affix: it has the Affix’s parameters, and its ability does what the description says. RuleParamList often names another Affix’s buff.':'';
-  return why+(missing.length?' Not in the data folder: '+missing.join(', ')+'.':'')+(en.row&&en.row.JsonPath?' Its level config, '+stem(en.row.JsonPath)+'.json, is not in the game data.':'');
+    :k==='affix'&&own.length?affixBasis(en,own):k==='companion'?own.map(companionBasis).join(' '):'';
+  return why+(missing.length?' Not in the data folder: '+missing.join(', ')+'.':'')+(k!=='affix'&&en.row&&en.row.JsonPath?' Its level config, '+stem(en.row.JsonPath)+'.json, is not in the game data.':'');
 }
+/* how an Affix's stage buff was found (affixBuffs), and what adds it to the battle */
+function affixBasis(en,own){
+  const w=en.cw.link||{},buffs=own.flatMap(a=>a.buffs),one=buffs.length===1,config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':null;
+  const status='the in-battle status of its ability’s modifier '+w.modifier+' (StatusConfig '+w.status+(plain(w.statusName)?', “'+plain(w.statusName)+'”':'')+')';
+  const values=w.values==='now'?'its ParamList has the Affix’s values':w.values==='then'?'its ParamList has the values the Affix had in version 4.6':'its ParamList has other values than the Affix';
+  const why={name:()=>status+' has the Affix’s name'+(w.icon?' and icon':'')+', and '+values,part:()=>status+' has a name that is part of the Affix’s'+(w.icon?', and its icon':'')+'; '+values,
+    values:()=>values+', and no other buff that is left does',parts:()=>'their ParamLists, one after the other, are the Affix’s values'+(w.order?'. Another Affix has the same values and two buffs like these: which are whose is by their order, so assumed':''),
+    order:()=>values+', and of the buffs that do it is the one between those of the Affixes before and after this one'}[w.by];
+  return 'Stage buff'+(one?' ':'s ')+buffs.join(', ')+' (GridFightAffixMazebuff; '+(one?'its InBattleBindingKey is the ability':'their InBattleBindingKeys are the abilities')+'). No table names '+(one?'it':'them')+' for the Affix: found because '+(why?why():values)+'.'
+    +' What adds '+(one?'it':'them')+' to the battle is the Affix’s level config'+(config?', '+config:'')+', which is not in the game data. Other level configs get the ID of the buff they add as a parameter (Investment Strategies, Store Items); an Affix’s gets none, so the ID must be written in the file itself.';
+}
+/* how a stage buff was found for an effect of a Voyage Companion (companionAbilities) */
+const companionBasis=a=>a.name+': '+(a.option?'option '+a.option[1]+' of the Tea Break event '+a.option[0]+' (effect '+a.effect+')':'effect '+a.effect)+' has '+a.ref+' among its parameters. That is the ID of a stage buff as a 32-bit float'+(Math.fround(a.buffs[0])===a.ref?'':', divided by 128')+': '
+  +(a.among.length>1?'one of '+a.among.join(', ')+', and of these '+a.buffs[0]+' is '+a.why:a.buffs[0]+', the only one it fits')+' ('+a.table+(a.params.length?', ParamList ['+a.params.join(', ')+']':'')+'; its InBattleBindingKey is the ability).';
 
-/* ----- Expected Profit (the season's quests) -----
-   GridFightSeasonModule: per season (and sub-season) an ActivityQuestConfigID -> ActivityQuestRewardConfig
-   (QuestTabGroupList) -> ActivityQuestRewardTab ("Expected Profit": QuestTabList) -> ActivityQuestRewardData (a tab:
-   QuestTabName, QuestList) -> QuestData (QuestTitle; #1, #2, #3 and #4 are FinishWay ParamInt1, ParamInt2, ParamInt3
-   and Progress; UnlockType / UnlockParamList; RewardID; FinishWayID) -> FinishWay (the completion condition: FinishType
-   and parameters) and RewardData (Hcoin: Stellar Jade, ItemConfig 1; ItemID_n / Count_n). Build only (QuestData,
-   FinishWay, RewardData and ItemConfig are large): the result is written as cwprofit. */
-const FINISH_FIELDS=['FinishType','ParamType','ParamInt1','ParamInt2','ParamInt3','ParamStr1','ParamIntList','ParamItemList','Progress','IsBackTrack'];
-/* where the game's data shows how a quest counts (user, 2026-12-12: link it, without explaining the numbers). The checks
-   are in the game's code (no FinishType is named anywhere but in FinishWay), but two kinds lead further:
-   BattleChallenge (Season 1's Punchline and Gem Energy): BattleAchievement names the ability that sets the achievement;
-   …SavedValue (Evanescia's DMG Amplification, Phainon's Torchflame): a value of the run by name (ParamStr1, the enum
-   GridFightCustomType), raised by ModifyGridFightCustomProperty tasks. Names of definitions; ownerOf: whose they are */
-function finishSources(f,writers,ownerOf){
-  let names=[];
-  if(f.FinishType==='BattleChallenge')names=(f.ParamIntList||[]).map(id=>(rows('battleAchievement').find(r=>r.BattleAchievementID===id)||{}).AbilityName);
-  else if(/SavedValue$/.test(f.FinishType||'')&&f.ParamStr1){const n=[...(S.enums.get('GridFightCustomType')||new Map())].find(([,k])=>k===f.ParamStr1);if(n)names=[...writers().get(n[0])||[]]}
-  const l=names.filter(n=>n&&S.defs.has(n)).map(name=>({name,...(ownerOf?ownerOf(name):{})}));
-  return l.length?l:undefined;
-}
-/* run value (GridFightCustomType number) -> the definitions with a task that changes it */
-function valueWriters(){
-  const out=new Map();
-  const visit=(o,add)=>{if(Array.isArray(o)){o.forEach(x=>visit(x,add));return}if(!o||typeof o!=='object')return;if(/\.ModifyGridFightCustomProperty$/.test(o.$type||'')&&o.CustomType)add(o.CustomType.Value??0);
-    /* an ability's modifiers are definitions of their own */
-    for(const k in o)if(k!=='Modifiers')visit(o[k],add)};
-  for(const d of S.index.all)visit(d.body,n=>{if(!out.has(n))out.set(n,new Set());out.get(n).add(d.name)});
-  return out;
-}
-function profitData(ownerOf){
-  const mods=rows('cwSeasonModule');if(!mods.length||!rows('quest').length)return null;
-  const cfg=new Map(rows('questRewardConfig').map(r=>[r.ActivityRewardID,r])),groups=new Map(rows('questTabGroup').map(r=>[r.QuestTabGroupID,r]));
-  const tabs=new Map(rows('questTab').map(r=>[r.QuestTabID,r])),quests=new Map(rows('quest').map(r=>[r.QuestID,r]));
-  const finish=new Map(rows('finishWay').map(r=>[r.ID,r])),rewards=new Map(rows('reward').map(r=>[r.RewardID,r])),items=new Map(rows('item').map(r=>[r.ID,r]));
-  const pick=(r,fields)=>{if(!r)return undefined;const o={};for(const f of fields)if(r[f]!==undefined&&r[f]!==''&&!(Array.isArray(r[f])&&!r[f].length))o[f]=r[f];return o};
-  const item=(id,count,r,i)=>({id,count,name:(items.get(id)||{}).ItemName,icon:(items.get(id)||{}).ItemIconPath,level:r&&r['Level_'+i]||undefined,rank:r&&r['Rank_'+i]||undefined});
-  const reward=id=>{const r=rewards.get(id);if(!r)return {id,missing:true};const out=[];if(r.Hcoin)out.push(item(1,r.Hcoin));for(let i=1;i<=6;i++)if(r['ItemID_'+i])out.push(item(r['ItemID_'+i],r['Count_'+i],r,i));return {id,items:out}};
-  let found=null;const writers=()=>found||(found=valueWriters());
-  const quest=id=>{const q=quests.get(id);if(!q)return {id,missing:true};const f=pick(finish.get(q.FinishWayID),FINISH_FIELDS),by=f&&finishSources(f,writers,ownerOf);
-    return {id,title:q.QuestTitle,type:q.QuestType,unlock:q.UnlockType?{type:q.UnlockType,params:q.UnlockParamList||[]}:undefined,finishId:q.FinishWayID,finish:f,by,reward:q.RewardID?reward(q.RewardID):undefined}};
-  const seasons=[],unlockers=new Map();
-  for(const season of [...new Set(mods.map(m=>m.SeasonID))].sort((a,b)=>a-b)){
-    const ids=[...new Set(mods.filter(m=>m.SeasonID===season).map(m=>m.ActivityQuestConfigID).filter(Boolean))];
-    for(const cid of ids){
-      const c=cfg.get(cid);if(!c)continue;
-      for(const gid of c.QuestTabGroupList||[]){
-        const g=groups.get(gid);if(!g)continue;
-        const list=(g.QuestTabList||[]).map(tid=>{const t=tabs.get(tid);if(!t)return {id:tid,missing:true,quests:[]};
-          const qs=(t.QuestList||[]).map(quest);
-          for(const q of qs)if(q.unlock&&q.unlock.type==='FinishQuest')for(const u of q.unlock.params)if(!unlockers.has(u))unlockers.set(u,quest(u));
-          return {id:tid,name:t.QuestTabName,quests:qs}});
-        seasons.push({season,config:cid,module:c.ActivityModule,group:gid,name:g.QuestTabGroupName,tabs:list});
-      }
-    }
-  }
-  return {seasons,unlockers:Object.fromEntries(unlockers)};
-}
-
-export {advantageTotals, STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, profitData};
+export {affixBuffsLeft, advantageTotals, STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, WRENCH};

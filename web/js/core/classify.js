@@ -9,8 +9,17 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff',
   /* Aha's support against it: the buff for each progress of the event (ui/mechanics.js) */
   ActivityVoracityInvasionBuf:'invasionSupport',
-  /* level multipliers (ui/mechanics.js) */
-  AvatarBreakDamage:'breakDamage',ElationBasicLevelDamage:'elationDamage'};
+  /* level multipliers and Trailblaze Levels (ui/mechanics.js) */
+  AvatarBreakDamage:'breakDamage',ElationBasicLevelDamage:'elationDamage',PlayerLevelConfig:'playerLevel'};
+/* what belongs to the items (core/items.js); the item tables themselves are found by their layout, below. RelicConfig: the set of
+   each relic piece */
+const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemComefrom:'itemFrom',RelicConfig:'relicItem',StaminaSaleConfig:'staminaSale',TextJoinConfig:'textJoin',TextJoinItem:'textJoinItem',
+  /* what using an item gives */
+  ItemUseData:'itemUse',ItemGiftPackData:'giftPack',
+  /* the recipes of the Omni-Synthesizer and the tags it sorts them by: names for the kinds of food */
+  ItemComposeConfig:'compose',ItemComposeTag:'composeTag'};
+/* the stories of characters (core/lore.js); of MainMission only names of missions are used */
+const LORE_TABLES={StoryAtlas:'story',StoryAtlasTextmap:'storyName',AtlasUnlockData:'storyUnlock',AtlasUnlockTextmap:'storyUnlockText',MultiplePathAvatarAtlas:'pathAtlas',MultiplePathAvatarConfig:'pathAvatar',MainMission:'mission'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
    shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',
@@ -66,10 +75,17 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
      AvatarRankConfig, whose shape and, for 42 characters, IDs it shares) and the Light Cone; Eidolons' DMG Amplification; special energy on-field */
   GridFightRoleTagInfo:'cwRoleTag',GridFightBackRoleRank:'cwBackRank',GridFightBackRoleExRank:'cwBackExRank',GridFightBackEquipment:'cwBackCone',
   GridFightRankSkillModify:'cwRankSkill',GridFightRankAttachment:'cwRankBonus',GridFightFrontSpecialSP:'cwFrontSP',
-  /* Expected Profit, the season's quests: read by the build only, which writes the result (cwprofit). The quest, reward
-     and item tables are the game's (every mode's quests, all items) */
+  /* the section's pages that are not lists of entries: the gambits, Ascension Levels, the guides, Expected Profit
+     (core/cwseason.js): read by the build only, which writes what each page shows (cwpage/…). The quest and reward tables are the
+     game's (every mode's quests); the names of what they give come from the items (core/items.js) */
   GridFightSeasonModule:'cwSeasonModule',ActivityQuestRewardConfig:'questRewardConfig',ActivityQuestRewardTab:'questTabGroup',ActivityQuestRewardData:'questTab',
-  QuestData:'quest',FinishWay:'finishWay',RewardData:'reward',ItemConfig:'item',BattleAchievement:'battleAchievement'};
+  QuestData:'quest',FinishWay:'finishWay',RewardData:'reward',BattleAchievement:'battleAchievement',
+  OfferingTypeConfig:'offeringType',OfferingLevelConfig:'offeringLevel',GridFightGuideQuest:'cwGuide',GridFightSeasonGuideQuest:'cwSeasonGuide',
+  GridFightStageRoute:'cwRoute',GridFightNodeTemplate:'cwNode',GridFightNodeTypeShow:'cwNodeType',GridFightNodePlugInShow:'cwNodePlugIn',GridFightPenaltyRule:'cwPenalty',GridFightBonusRule:'cwBonusRule',
+  GridFightBinaryNodeRule:'cwBranchRule',GridFightBinaryDiffAddRule:'cwBranchAdd',GridFightOrbDisplay:'cwOrbShow',GridFightAugmentMonster:'cwAugmentAdd',GridFightBonfireHeal:'cwTeaHeal',
+  GridFightSeasonExpScore:'cwExpScore',CycleScoreReward:'cycleReward',GridFightScoreReward:'cwScoreReward',ConstValueCommon:'constValue',GridFightVictoryBonus:'cwStreak',GridFightSettleRank:'cwRating',GridFightTutorialStage:'cwTutorial',
+  /* the Backstage Tea Break's events with their options, and Pearliefin's treasury: what effects of Voyage Companions lead to */
+  GridFightBonfireEvent:'cwTeaEvent',GridFightBonfireEventOption:'cwTeaOption',GridFightTreasuryInfo:'cwTreasury'};
 /* A folder at the top of the data folder named after a game version ("4.6") holds files of that version, for what the
    current one no longer has (user, 2026-12-12: "any files that are not from current version put them in a separate folder
    … with the version name"). Its tables are kept apart from the current ones of the same name, and only these are read;
@@ -119,6 +135,10 @@ function classify(name,d){
     /* stage and endgame tables: several share a shape, so they are matched by exact file name */
     if(Object.hasOwn(STAGE_TABLES,table))return STAGE_TABLES[table];
     if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
+    if(Object.hasOwn(ITEM_TABLES,table))return ITEM_TABLES[table];
+    if(Object.hasOwn(LORE_TABLES,table))return LORE_TABLES[table];
+    /* every item table: ItemConfig, ItemConfigRelic, ItemConfigBook, ItemPlayerCard, … */
+    if(has('ID','ItemMainType','ItemSubType'))return 'item';
     /* the game's names of character stats (Break Effect, …) */
     if(table==='AvatarPropertyConfig')return 'avatarProperty';
     /* characters' in-battle statuses (names and texts of their modifiers). By shape they would join MonsterStatusConfig;
@@ -166,4 +186,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, OLD_TABLES, versionOf, classify};
+export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, OLD_TABLES, versionOf, classify};

@@ -12,6 +12,7 @@ import {imgEl} from './images.js';
 import {tableData} from './format.js';
 import {openCw, constInt, description, plainText, from, showGroup, filterBy} from './cw.js';
 import {facts, flag, kindOrder, kindTable, levelConfig} from './cwmore.js';
+import {itemLink} from './items.js';
 import {render} from './app.js';
 
 /* the Advantages of one layout, the permanent one or a season's, in ID order; by table ID; and the least each costs with what
@@ -54,13 +55,13 @@ const advantageCells=e=>[h('td',{class:'small'},description(e.row.EffectDesc,e.r
 /* the item itself. It is not among the section's Items: those are a run's (user) */
 function itemBox(r,...more){
   const {Seasons,...row}=r;
-  return h('section',{class:'note'},h('div',{class:'head'},imgEl(r.ItemFigureIconPath||r.ItemIconPath,itemName(r),'portrait'),h('div',null,h('h3',null,itemName(r)),r.ItemDesc?h('div',null,plainText(r.ItemDesc)):null,h('div',{class:'small mute'},more))),
+  return h('section',{class:'note'},h('div',{class:'head'},imgEl(r.ItemFigureIconPath||r.ItemIconPath,itemName(r),'portrait'),h('div',null,h('h3',null,itemLink(r.ID,itemName(r))),r.ItemDesc?h('div',null,plainText(r.ItemDesc)):null,h('div',{class:'small mute'},more))),
     h('details',{class:'small'},h('summary',null,'The item'),r.ItemBGDesc?description(r.ItemBGDesc,[]):null,tableData([['ItemConfig row',row]])));
 }
 function advantageHome(){
   const K=KIND.advantage,season=cwSeason(),seasons=season===ALL_SEASONS?cwSeasons().slice().reverse():[season],perm=layoutOf('permanent');
   if(!kindEnts('advantage').length)return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},'The data folder lacks the Advantage Layout’s tables (GridFightTalent, GridFightSeasonTalent).'));
-  const items=[...new Set(seasons.map(costItem))].filter(r=>r.ID),others=rows('cwTalentItem').filter(r=>!items.includes(r)&&itemName(r)!==itemName(items[0])),ratio=constInt('GridFight_OCTalentPointRatio');
+  const items=[...new Set(seasons.map(costItem))].filter(r=>r.ID),others=items.length?rows('cwTalentItem').filter(r=>!items.includes(r)&&itemName(r)!==itemName(items[0])):[],ratio=constInt('GridFight_OCTalentPointRatio');
   const part=(tab,name,l,s,note)=>l.list.length?[h('h3',{class:'plothead'},name+' ('+l.list.length+')',' ',h('button',{class:'link small',onclick:()=>showGroup(tab)},'in the sidebar')),
     h('p',{class:'small mute'},note,' All together: ',price(l.list.reduce((n,e)=>n+(e.row.Cost||0),0),s,true),'.'),kindTable('advantage',l.list)]:null;
   const seasonal=s=>part('seasonal',K.tabs[1][1]+', '+seasonName(s),layoutOf('seasonal',s),s,'Can be deployed once every Permanent Advantage is, and starts anew each season.')

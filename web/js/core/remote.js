@@ -38,9 +38,21 @@ const LOADERS={
      skill ID -> its rows (every level) */
   cwskills:()=>getJson('cwskill/index'),
   async cwskill(n){const [g,t]=await Promise.all([getJson('cwskill/'+n),getJson(`text/${lang}/cwskill/${n}`)]);addText(t);const m=new Map();for(const r of unpack(g)){if(!m.has(r.SkillID))m.set(r.SkillID,[]);m.get(r.SkillID).push(r)}return m},
-  /* Currency Wars' Expected Profit quests, made by the build (core/cwmore.js profitData) */
-  async cwprofit(){const [x,t]=await Promise.all([getJson('cwprofit'),getJson(`text/${lang}/cwprofit`)]);addText(t);return x},
+  /* what a Currency Wars page that is not a list of entries shows (Expected Profit, the gambits, …), made by the build
+     (core/cwseason.js); null without its tables */
+  async cwpage(name){const [x,t]=await Promise.all([getJson('cwpage/'+name),getJson(`text/${lang}/cwpage/${name}`)]);addText(t);return x},
   async def(n){const [x,t]=await Promise.all([getJson('def/'+n),getJson(`text/${lang}/def/${n}`)]);addText(t);return x},
+  /* the items (core/items.js): the index, whose entries join the others when it arrives, with their pictures (a list of its own, as it is
+     as long as all the others'); a text for each, for the table; and their rows in pieces, with what belongs to each */
+  async items(){
+    const [x,t,images]=await Promise.all([getJson('items'),getJson(`text/${lang}/items`),fetch(root+'itemimages.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{files:{}}).catch(()=>({files:{}}))]);
+    Object.assign(S.imageFiles,images.files||{});
+    const list=makeItems(x,t);S.ents.push(...list);return list;
+  },
+  itemtexts:()=>getJson(`text/${lang}/itemtexts`),
+  async item(n){const [x,t]=await Promise.all([getJson('item/'+n),getJson(`text/${lang}/item/${n}`)]);addText(t);return {rows:unpack(x.rows),more:x.more}},
+  /* the stories and lore of a few entries (core/lore.js) */
+  async lore(n){const [x,t]=await Promise.all([getJson('lore/'+n),getJson(`text/${lang}/lore/${n}`)]);addText(t);return x},
   config:n=>getJson('config/'+n),
   async names(){return new Map(Object.entries(await getJson('names')).map(([k,v])=>[Number(k),v]))},
   async enums(){return new Map((await getJson('enums')).map(([n,e])=>[n,new Map(e)]))},
@@ -158,6 +170,17 @@ function makeEntity(x,i,files){
   return e;
 }
 
+/* the items' entries, from the index (core/items.js itemIndex) and the names in the chosen language; n: which item it is there;
+   no: after all other entries */
+function makeItems(x,t){
+  const first=S.ents.length;
+  return x.id.map((id,i)=>{const stars=Number(x.stars[i]);
+    return {group:'Items',key:'Items:'+id,id,n:i,label:t.names[i]||'Item '+id,unnamed:!t.names[i],sub:stars?stars+'★':'',cat:S.itemCats[x.cat[i]],type:x.types[x.type[i]],typeName:t.types[x.type[i]],
+      /* food: the number and the name of its effect */
+      effect:x.effects[x.effect[i]-1],effectName:t.effects[x.effect[i]-1],
+      stars,max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
+}
+
 /* ----- scans of the whole data set, done by the build ----- */
 /* S.idx is the cache the scanning functions look in first; these entries are the finished results */
 function scanCache(){
@@ -182,7 +205,9 @@ async function start(dataRoot){
   S.remote=true;S.textmap={};S.imageFiles=images.files||{};
   /* a label, or [label, subtitle] where the subtitle is game text too (Currency Wars types) */
   const named=(x,l)=>typeof l==='string'?{...x,label:l}:Array.isArray(l)?{...x,label:l[0],sub:l[1]}:x;
-  S.ents=b.entities.map((x,i)=>makeEntity(labels?named(x,labels[i]):x,i));
+  S.ents=b.entities.map((x,i)=>makeEntity(labels?named(x,labels.entries[i]):x,i));
+  /* the items' categories with their numbers; the items themselves come when a page needs them (LOADERS.items) */
+  S.itemCats=b.items?b.items.cats.map(([key,count,limit],i)=>({key,count,limit,label:labels?labels.itemCats[i]:key})):null;
   S.configs=new Map(b.configs.map(([name,path],n)=>[name,{path,get d(){return need('config:'+n)}}]));
   S.configNo=new Map(b.configs.map(([name],n)=>[name,n]));
   for(const k of ['defs','pools','abilityFiles','oldFiles','sharedFiles','lc','relics','back','index','instances'])Object.defineProperty(S,k,{configurable:true,get:()=>need('defs')[k]});
