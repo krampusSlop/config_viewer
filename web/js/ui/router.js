@@ -13,6 +13,7 @@ import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 import {hasItems, itemEnts} from '../core/items.js';
 import {tabOn} from './lore.js';
+import {fitList} from './deflist.js';
 /* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
    #/cw/characters, #/cw/bonds, …, #/cw/standard-gambit, …, #/cw/expected-profit */
 const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].landing]),...PAGES.map(p=>[p,PAGE[p].path])])};
@@ -185,7 +186,7 @@ function urlSafe(){try{return urlOf()}catch{return location.hash||'#/'}}
 /* after a finished render: choices the render made itself (e.g. the first ability) belong to the same place */
 function settlePlace(){
   place=placeKey();history.replaceState(state(pendingScroll??$('main').scrollTop),'',urlSafe());
-  if(restoring){restoring=false;if(pendingScroll!==null)$('main').scrollTop=pendingScroll}
+  if(restoring){restoring=false;if(pendingScroll!==null){fitList(pendingScroll);$('main').scrollTop=pendingScroll}}
   pendingScroll=null;buttons();
 }
 const after=[];

@@ -9,7 +9,7 @@ import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {words, termsFor, aliasKey} from '../core/terms.js';
 import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
 import {byKey, monsterText, nextActionLine} from './monster.js';
-import {ref, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
+import {ref, showDef, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
 import {openCw, openCwView} from './cw.js';
@@ -141,11 +141,10 @@ function abilityOfSkill(en,row){
   /* camera abilities are visual only, so another one comes first where there is one */
   const names=g?g.names.filter(n=>S.defs.has(n)):[],name=names.find(n=>!/Camera/i.test(n))||names[0];return name?S.defs.get(name)[0]:null;
 }
-function openAbility(d){S.tab='abilities';S.def=d;render();afterRender(()=>{const x=document.querySelector('#main .item.on');if(x)x.scrollIntoView({block:'center'})})}
 /* a skill's name, linking to its section on the Abilities tab where it has one */
 function skillHeading(en,row,label){
   const d=abilityOfSkill(en,row);
-  return d?h('button',{class:'link',title:'Opens '+d.name+' on the Abilities tab',onclick:()=>openAbility(d)},label):label;
+  return d?h('button',{class:'link',title:'Opens '+d.name+' on the Abilities tab',onclick:()=>showDef(d)},label):label;
 }
 /* one block per skill, at the selected level or the entity's default */
 function skillArticles(en,sr){

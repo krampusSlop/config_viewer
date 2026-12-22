@@ -8,6 +8,7 @@ import {isCw} from './core/cw.js';
 import {renderList} from './ui/sidebar.js';
 import {viewerSearch} from './ui/search.js';
 import {startRouter, goBack, goForward} from './ui/router.js';
+import {watchList} from './ui/deflist.js';
 
 const status=(...x)=>$('status').replaceChildren(...x);
 onBusy.add(n=>{document.body.classList.toggle('busy',n>0)});
@@ -19,6 +20,7 @@ $('search').addEventListener('focus',()=>{load('search').catch(()=>{})},{once:tr
 /* Enter: every match, with IDs, on the search page */
 /* in Currency Wars, its own search page, with filters (also with an empty box) */
 $('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(isCwMode())advancedSearch();else viewerSearch()});
+watchList();
 $('back').addEventListener('click',goBack);
 $('forward').addEventListener('click',goForward);
 $('home').addEventListener('click',e=>{e.preventDefault();goHome()});

@@ -97,6 +97,8 @@ function itemIndex(list,books){
   const cats=[...new Set(list.map(x=>x.cat))],types=[...new Set(list.map(x=>typeKey(x.row)))],limit=new Map(tabs().map(t=>['tab'+t.ID,t.DisplayCapacityLimit])),effects=foodEffects(list).map(([g])=>g),worldOf=b=>b?.world?.BookSeriesWorld,worlds=[...new Set(books.map(worldOf).filter(Boolean))].sort((a,b)=>a-b);
   return {piece:PIECE,cats:cats.map(key=>[key,list.filter(x=>x.cat===key).length,limit.get(key)||0]),types,id:list.map(x=>x.row.ID),cat:list.map(x=>cats.indexOf(x.cat)),type:list.map(x=>types.indexOf(typeKey(x.row))),
     stars:list.map(x=>STARS[x.row.Rarity]||0).join(''),max:list.map(x=>x.row.PileLimit??null),icon:list.map(x=>x.row.ItemIconPath||''),
+    /* whether the inventory shows it, 1 or 0; empty where the data does not say it of any */
+    visible:list.some(x=>x.row.isVisible)?list.map(x=>x.row.isVisible?1:0).join(''):'',
     /* of a food the number of its effect in effects, from 1 */
     effects,effect:list.map(({row:r})=>r.ItemSubType==='Food'?effects.indexOf(r.ItemGroup)+1:0),
     /* 1: it has a text to read. Of one that has, the number of its world in worlds, from 1, and whether the game's bookshelf lists its series: 1 yes, 2 no, 0 not known */

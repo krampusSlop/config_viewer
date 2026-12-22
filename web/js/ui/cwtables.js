@@ -11,8 +11,8 @@ import {h, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData} from './format.js';
 import {openCw, openAbility, defLink, description, descriptionText, plainText, chip, roleLink, from, plural, stat, showGroup} from './cw.js';
+import {showDef} from './ability.js';
 import {kindLink, shownItem, levelConfig, facts, itemsNamed, kindOrder} from './cwmore.js';
-import {render} from './app.js';
 
 /* ----- Store Items ----- */
 const UNIT={gold:'Gold Coins',hp:'Squad HP',power:'Trailblaze Power'};
@@ -53,7 +53,7 @@ function goodsOverview(en){
   if(r.FatherGoodID)f('Upgrade of',h('span',null,other('trailblaze-'+r.FatherGoodID),from('FatherGoodID')));
   if(tab==='trail'&&en.cw.upper)f('Its upgrade',other(en.cw.upper));
   const items=itemsNamed(x);f('Equipment and items named',items.length?h('span',null,items.map((id,i)=>[i?', ':'',chip(id)])):undefined);
-  f('Battle ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},en.cw.abilities[0].name):undefined);
+  f('Battle ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>showDef(null)},en.cw.abilities[0].name):undefined);
   f('Level config (JsonPath)',levelConfig(r));
   f('Parameters (EffectParamList)',(r.EffectParamList||[]).length?h('span',{class:'mono'},list(r.EffectParamList)):undefined);
   f('Seasons',h('span',null,en.cw.seasons.join(', ')||'none known',from('the Bond’s; the table gives none')));

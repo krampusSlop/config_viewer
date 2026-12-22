@@ -1,5 +1,6 @@
 import {$, h, fmt, list, round2} from './dom.js';
 import {afterRender} from './router.js';
+import {startInView} from './deflist.js';
 import {decode, evaluate, stem, isObj, short, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {mapAll} from '../core/remote.js';
@@ -77,8 +78,10 @@ const poolSkillName=id=>{const r=rows('commonSkill').find(x=>x.SkillID===id);ret
 const poolSkills=pool=>(pool.SkillList||[]).map(s=>({id:s.SkillID,name:s.Config&&s.Config.Name,title:poolSkillName(s.SkillID),cfg:s.Config||{},abilities:[...new Set([s.Config&&s.Config.EntryAbility,s.Config&&s.Config.PrepareAbility,...((s.SkillAbility||{}).AbilityList||[])].filter(Boolean))]}));
 /* pools named in definitions from these files */
 const grantedPools=files=>S.pools.filter(p=>[...(S.back.get(p.name)||new Map()).values()].some(d=>d.kind!=='pool'&&files.has(d.file)));
+/* opens a definition on the Abilities tab (null: the page's own first one); its start is then in view */
+function showDef(d){S.def=d;S.tab='abilities';render();afterRender(startInView)}
 function openDef(name,from){const list=S.defs.get(name)||[];if(!list.length)return;
-  if(list[0].kind==='pool'){const en=S.ents.find(x=>x.group==='Skill pools'&&x.id===name);if(en){openEntity(en);return}}const d=list.find(x=>from&&x.file===from.file&&x.parent===from.name)||list.find(x=>from&&x.file===from.file)||list[0];S.def=d;S.tab='abilities';render();afterRender(()=>{const v=$('defview');if(v)v.scrollIntoView({block:'nearest'})})}
+  if(list[0].kind==='pool'){const en=S.ents.find(x=>x.group==='Skill pools'&&x.id===name);if(en){openEntity(en);return}}const d=list.find(x=>from&&x.file===from.file&&x.parent===from.name)||list.find(x=>from&&x.file===from.file)||list[0];showDef(d)}
 function ref(name,def,must){
   const list=S.defs.get(name);
   if(list&&def&&name===def.name&&list.length===1)return h('span',{title:'This is the definition you are viewing'},name);
@@ -360,17 +363,19 @@ function referenceBox(def,skill){
   return box;
 }
 
-function defView(def,pm,skill,custom){
+/* hint: how to read the formulas */
+function defView(def,pm,skill,custom,hint){
   const out=h('section',{id:'defview'});
   out.append(h('h3',null,def.name),h('div',{class:'small mute'},def.kind+' in '+stem(def.file)+(def.parent?', declared under '+def.parent:'')));
+  if(hint)out.append(hint);
   if(S.oldFiles.has(def.file))out.append(h('div',{class:'note small'},'This copy is in the older data format; its inputs are not filled in.'));
   const refs=referenceBox(def,skill);if(refs)out.append(refs);
   const status=statusBox(def,pm);if(status)out.append(status);
   const same=S.defs.get(def.name)||[];
-  if(same.length>1)out.append(h('div',{class:'note'},'This name has '+same.length+' definitions: ',same.map((d,i)=>h('button',{class:'link',style:'margin-right:10px',onclick:()=>{S.def=d;render()}},(d===def?'▸ ':'')+(i+1)+'. '+stem(d.file)+(d.parent?' / '+d.parent:'')))));
+  if(same.length>1)out.append(h('div',{class:'note'},'This name has '+same.length+' definitions: ',same.map((d,i)=>h('button',{class:'link',style:'margin-right:10px',onclick:()=>showDef(d)},(d===def?'▸ ':'')+(i+1)+'. '+stem(d.file)+(d.parent?' / '+d.parent:'')))));
   const back=[...(S.back.get(def.name)||new Map()).values()];
   if(back.length){
-    const links=back.map((d,i)=>[i?', ':'',h('button',{class:'link',onclick:()=>{S.def=d;render()}},d.name)]);
+    const links=back.map((d,i)=>[i?', ':'',h('button',{class:'link',onclick:()=>showDef(d)},d.name)]);
     /* common modifiers are mentioned hundreds of times, so long lists start folded */
     out.append(back.length>20?h('details',{class:'small'},h('summary',{class:'k'},'Mentioned by '+back.length+' definitions'),h('div',null,links)):h('div',{class:'small'},h('span',{class:'k'},'Mentioned by: '),links));
   }
@@ -446,7 +451,7 @@ function configBox(en,g){
 }
 
 function abilitiesTab(en){
-  const g=abilityGroups(en),nav=h('div');
+  const g=abilityGroups(en),nav=h('div',{class:'deflist'});
   const namesOf=x=>[...x.groups.flatMap(y=>y.names),...x.mods.map(d=>d.name),...x.templates.map(d=>d.name)];
   /* Voracity Corrosion: the stage's, or Divine Skull's own (ui/corrosion.js) */
   const corrosion=corrosionOf(en,en.row,S.stageCtx),extra=corrosion?corrosionNames(corrosion):[];
@@ -462,9 +467,11 @@ function abilitiesTab(en){
   /* values come from whichever entity the shown definition belongs to */
   const link=S.def&&!own.has(S.def.name)&&others.find(x=>x.names.has(S.def.name)),owner=link?link.en:en;
   const skill=S.def?skillOf(owner,S.def):null,pm=corrosionInputs(corrosion,S.def,paramMap(owner,S.def));
-  const entry=(name,d)=>h('button',{class:'item'+(S.def&&(d?S.def===d:S.def.name===name)?' on':''),onclick:()=>{if(d){S.def=d;render()}else openDef(name)},disabled:!d&&!S.defs.has(name)},name,!d&&!S.defs.has(name)?h('span',{class:'badge'},'not defined'):null);
+  const entry=(name,d)=>h('button',{class:'item'+(S.def&&(d?S.def===d:S.def.name===name)?' on':''),onclick:()=>{if(d)showDef(d);else openDef(name)},disabled:!d&&!S.defs.has(name)},name,!d&&!S.defs.has(name)?h('span',{class:'badge'},'not defined'):null);
   for(const [kind,title,items] of [['mods','Modifiers',g.mods],['templates','Task templates',g.templates]])if(items.length){
-    const box=h('details',{class:'navbox',id:'nav-'+kind,open:!!S.navOpen[kind]||items.includes(S.def)},h('summary',{class:'cap'},title+' ('+items.length+')'),h('div',null,[...items].sort((a,b)=>a.name.localeCompare(b.name)).map(d=>entry(d.name,d))));
+    /* one that is open on screen (a link led to an entry in it) stays open on the same page, so the list keeps its place */
+    const now=$('nav-'+kind),stays=!!now&&now.open&&now.dataset.of===en.key;
+    const box=h('details',{class:'navbox',id:'nav-'+kind,'data-of':en.key,open:!!S.navOpen[kind]||stays||items.includes(S.def)},h('summary',{class:'cap'},title+' ('+items.length+')'),h('div',null,[...items].sort((a,b)=>a.name.localeCompare(b.name)).map(d=>entry(d.name,d))));
     box.querySelector('summary').addEventListener('click',()=>{S.navOpen[kind]=!box.open});
     nav.append(box);
   }
@@ -474,19 +481,20 @@ function abilitiesTab(en){
   if(corrosion)nav.append(h('div',{class:'add'},h('div',{class:'cap'},titleOf(corrosion)),extra.map(n=>entry(n))));
   addGroups(en,g.groups);
   for(const x of others){nav.append(h('div',{class:'linked'},x.relation+' abilities: ',entityLink(x.en)));addGroups(x.en,x.groups)}
-  const controls=h('div',{class:'row'},h('label',null,h('input',{type:'checkbox',id:'fx',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),/* a skill that follows another character's Eidolon has no skill level: its Eidolon selector instead */
+  const controls=h('div',{class:'row defset'},h('label',null,h('input',{type:'checkbox',id:'fx',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),/* a skill that follows another character's Eidolon has no skill level: its Eidolon selector instead */
     skill&&skill.row&&seriesRows(skill.row.SkillID).length?eidolonPicker(skill.row.SkillID):levelPicker(owner,levelsOf(skillRows(skill?skill.en:owner))));
   const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,configBox(en,g),controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
   const adf=[...pm.values()].some(x=>/^#ADF_/.test(x.label)&&x.title),beParams=[...pm.values()].some(x=>/^#BattleEvent\[/.test(x.label)),ownNames=[...pm.values()].some(x=>!x.title);
-  /* class add: only names from other configs, which the single-file viewer does not show */
-  if(ownNames||adf||pm.size&&!(en.cw&&!en.cw.char))out.append(h('div',{class:'small mute'+(ownNames?'':' add')},en.cw&&!en.cw.char&&!en.cw.kind&&!en.cw.plot?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':
-    ['In formulas, hover an underlined number to see its source: '+(adf?'#ADF_2 is the second parameter of the table row that starts the ability (ParamList[1], counting from 0; values like 0.4/0.6 are those of different rows, such as levels), ':'')+(beParams?'#BattleEvent[2] means parameter index 2 of the Battle Event’s ParamList in BattleEventConfig (its Overview lists them as Event parameters), and ':'')+'SkillP01[2] means parameter index 2 of SkillP01 (counting from 0)',h('span',{class:'add'},', followed by the input’s name in the files where that is known (#SkillP01_P3_…, counting from 1)'),'. A name in place of a number has no known value.']));
+  /* class add: only names from other configs, which the single-file viewer does not show. It is in the definition, not above the
+     list: only some definitions have it, and the list would move with it */
+  const hint=!(ownNames||adf||pm.size&&!(en.cw&&!en.cw.char))?null:h('div',{class:'small mute'+(ownNames?'':' add')},en.cw&&!en.cw.char&&!en.cw.kind&&!en.cw.plot?'In formulas, hover an underlined number to see its source: #ADF_2 is this equipment’s ParamList[1] (counting from 0; see Overview for the list). A name in place of a number has no known value.':
+    ['In formulas, hover an underlined number to see its source: '+(adf?'#ADF_2 is the second parameter of the table row that starts the ability (ParamList[1], counting from 0; values like 0.4/0.6 are those of different rows, such as levels), ':'')+(beParams?'#BattleEvent[2] means parameter index 2 of the Battle Event’s ParamList in BattleEventConfig (its Overview lists them as Event parameters), and ':'')+'SkillP01[2] means parameter index 2 of SkillP01 (counting from 0)',h('span',{class:'add'},', followed by the input’s name in the files where that is known (#SkillP01_P3_…, counting from 1)'),'. A name in place of a number has no known value.']);
   if(en.group==='Monsters'&&skillRows(en).some(x=>x.overriddenAt))out.append(h('div',{class:'small mute'},OVERRIDE_NOTE));
   if(skillRows(en).length&&!['Light Cones','Monsters'].includes(en.group))out.append(en.cwv&&en.cwv.v==='Back'?h('div',{class:'small mute'},roleLevelNote(en)):h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),en.cwv?roleLevelNote(en):LEVEL_NOTE));
-  const view=S.def?h('div',null,mine.has(S.def.name)?null:h('div',{class:'small mute'},'Followed a link outside this entity’s lists.'),corrosion&&S.def.name===corrosion.modifier?corrosionValues(corrosion):null,defView(S.def,pm,skill,mine.has(S.def.name)?customInputs(owner):null)):h('div',{class:'note'},'No definitions to show: the data folder has no ability definitions for this entity.');
+  const view=S.def?h('div',null,mine.has(S.def.name)?null:h('div',{class:'small mute'},'Followed a link outside this entity’s lists.'),corrosion&&S.def.name===corrosion.modifier?corrosionValues(corrosion):null,defView(S.def,pm,skill,mine.has(S.def.name)?customInputs(owner):null,hint)):h('div',null,hint,h('div',{class:'note'},'No definitions to show: the data folder has no ability definitions for this entity.'));
   out.append(h('div',{class:'split'},nav,view));return out;
 }
 
-export {customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab};
+export {customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab};

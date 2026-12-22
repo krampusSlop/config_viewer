@@ -12,7 +12,7 @@ import {h, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData, monsterLink, elementName} from './format.js';
 import {openEntity} from './text.js';
-import {abilitiesTab} from './ability.js';
+import {abilitiesTab, showDef} from './ability.js';
 import {render} from './app.js';
 import {ADVANTAGE_HEAD, advantageCells, advantageHome, advantageOverview} from './cwadvantages.js';
 import {itemLink} from './items.js';
@@ -199,7 +199,7 @@ function bondOverview(en,season){
   f('Plot Armor',plots.length?h('span',null,links(plots.map(p=>p.id),plotChip),from('TraitID of GridFightSpotLight')):undefined);
   const bes=r.BEIDList||[],beEnt=id=>S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
   f('Battle Events',bes.length?h('span',null,bes.map((id,i)=>{const b=beEnt(id);return [i?', ':'',b?h('button',{class:'link',title:'Its page in the Viewer',onclick:()=>openEntity(b)},b.label+' ('+id+')'):String(id)]}),from('BEIDList')):undefined);
-  f('Stage ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},en.cw.abilities.map(a=>a.name).join(', ')):undefined);
+  f('Stage ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>showDef(null)},en.cw.abilities.map(a=>a.name).join(', ')):undefined);
   /* its store, and the tables of its characters (ui/cwtables.js) */
   const stores=Object.keys(STORE_BOND).filter(t=>STORE_BOND[t]===en.id),withTable=members.filter(e=>e.cw.main&&e.cw.table&&r.TraitType==='Unique');
   f('Store',stores.length?h('span',null,stores.map((t,i)=>[i?', ':'',h('button',{class:'link',title:'Its group in the sidebar',onclick:()=>showGroup(t)},tabName('goods',t))]),' · ',h('button',{class:'link',onclick:()=>openCw(null,false,'goods')},'Store Items page')):undefined);
@@ -388,7 +388,7 @@ function affixOverview(en,season){
   f('ID',String(en.id));
   f('Affix Index','All Affixes');
   f('Version',version?h('span',null,version,from('the last of Season 1: GridFightAffixConfig of that version'+(en.cw.seasons.includes(2)?'':'; not in the data since 4.7, which brought Season 2'))):undefined);
-  f('Stage buffs',buffs.length?h('span',null,buffs.map((b,i)=>[i?h('br'):null,h('span',{class:'mono'},String(b.ID)),b.missing?h('span',{class:'missing'},' not in GridFightAffixMazebuff'):h('span',null,' → ',h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},b.InBattleBindingKey||'no ability'),(b.ParamList||[]).length?h('span',{class:'mute small'},' ParamList '+list(b.ParamList)):null)]),from('GridFightAffixMazebuff; no table names it: how it was found is on the Abilities tab')):h('span',{class:'mute'},'none: it does nothing in battle'));
+  f('Stage buffs',buffs.length?h('span',null,buffs.map((b,i)=>[i?h('br'):null,h('span',{class:'mono'},String(b.ID)),b.missing?h('span',{class:'missing'},' not in GridFightAffixMazebuff'):h('span',null,' → ',h('button',{class:'link mono',onclick:()=>showDef(null)},b.InBattleBindingKey||'no ability'),(b.ParamList||[]).length?h('span',{class:'mute small'},' ParamList '+list(b.ParamList)):null)]),from('GridFightAffixMazebuff; no table names it: how it was found is on the Abilities tab')):h('span',{class:'mute'},'none: it does nothing in battle'));
   f('Added to the battle by',buffs.length?h('span',null,levelConfig(r)||'nothing in the game data',h('div',{class:'small mute'},'An Affix’s level config gets no ID of a stage buff as a parameter, as those of Investment Strategies do; so it must be written in the file itself.')):undefined);
   /* 1006 to 1009: new values in 4.7, but the buffs still have the old ones */
   const had=buffs.flatMap(b=>b.ParamList||[]);

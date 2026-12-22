@@ -123,9 +123,11 @@ const fit=(e,q)=>{if(String(e.id)===q)return 0;const l=e.label.toLowerCase();ret
 const PARTLY=[['effect','Effect',e=>e.effectName,Number],['world','World',e=>e.worldName,Number],['bookshelf','Bookshelf',e=>e.bookshelf==='yes'?'Yes':'No',v=>v==='yes'?0:1,true]];
 /* whether a filter lets a value through; one without a choice lets everything through */
 const passes=(f,k,v)=>!f[k].length||f[k].includes(String(v));
-/* the filter lines; line, btn and set come from ui/search.js filterBox. Types only of the chosen categories: all are 60 */
+/* the filter lines; line, btn and set come from ui/search.js filterBox. Types only of the chosen categories: all are 60. A number on a button
+   counts the items that the other filters let through, but for the categories', which have all of theirs */
 function itemFilter(f,{line,btn,set},sortLine){
-  const flip=(k,v)=>({[k]:f[k].includes(v)?f[k].filter(x=>x!==v):[...f[k],v]}),inCats=itemEnts().filter(e=>f.category.includes(e.cat.key));
+  const flip=(k,v)=>({[k]:f[k].includes(v)?f[k].filter(x=>x!==v):[...f[k],v]}),ents=itemEnts(),inCats=ents.filter(e=>f.category.includes(e.cat.key));
+  const others=(k,e)=>[...PARTLY.map(p=>p[0]),'visible'].every(o=>o===k||passes(f,o,e[o]))&&passes(f,'rarity',e.stars);
   /* types with one name go together */
   const types=new Map();for(const e of inCats){if(!types.has(e.typeName))types.set(e.typeName,new Set());types.get(e.typeName).add(e.type)}
   const typeButton=([label,own])=>{const keys=[...own],on=keys.every(k=>f.type.includes(k));return btn(label,on,()=>{const type=[...f.type.filter(k=>!own.has(k)),...(on?[]:keys)];set({type,...left(type)})})};
@@ -134,7 +136,7 @@ function itemFilter(f,{line,btn,set},sortLine){
     const by=new Map();
     for(const e of inCats)if(e[k]&&(!types.length||types.includes(e.type))){
       if(!by.has(name(e)))by.set(name(e),{keys:new Set(),n:0});
-      const x=by.get(name(e));x.keys.add(String(e[k]));if(PARTLY.every(([o])=>o===k||passes(f,o,e[o])))x.n++;
+      const x=by.get(name(e));x.keys.add(String(e[k]));if(others(k,e))x.n++;
     }
     return by;
   };
@@ -145,11 +147,18 @@ function itemFilter(f,{line,btn,set},sortLine){
     return line(label,[...values].sort((a,b)=>first(a)-first(b)).map(([name,{keys:own,n}])=>{const keys=[...own],on=keys.every(v=>f[k].includes(v));
       return btn([name,h('span',{class:'mute'},' '+num(n))],on,()=>set({[k]:[...(single?[]:f[k].filter(v=>!own.has(v))),...(on?[]:keys)]}))}));
   };
-  const stars=[...new Set(itemEnts().map(e=>e.stars))].filter(Boolean).sort((a,b)=>b-a);
+  const stars=[...new Set(ents.map(e=>e.stars))].filter(Boolean).sort((a,b)=>b-a);
+  /* whether the inventory shows them (isVisible): of all items, so it is always there and stays when a category is chosen */
+  const visibleLine=()=>{
+    if(!ents.some(e=>e.visible))return null;
+    const from=(f.category.length?inCats:ents).filter(e=>passes(f,'type',e.type)&&others('visible',e));
+    return line('Visibility',[['yes','Visible'],['no','Hidden']].map(([v,label])=>{const on=f.visible.includes(v);
+      return btn([label,h('span',{class:'mute'},' '+num(from.filter(e=>e.visible===v).length))],on,()=>set({visible:on?[]:[v]}))}));
+  };
   return [line('Category',itemCats().map(c=>btn([c.label,h('span',{class:'mute'},' '+num(c.count))],f.category.includes(c.key),()=>set({...flip('category',c.key),type:[],effect:[],world:[],bookshelf:[]})))),
     types.size>1?line('Type',[...types].map(typeButton)):null,
     ...PARTLY.map(partLine),
-    line('Rarity',stars.map(n=>btn(n+'★',f.rarity.includes(String(n)),()=>set(flip('rarity',String(n)))))),sortLine];
+    line('Rarity',stars.map(n=>btn(n+'★',f.rarity.includes(String(n)),()=>set(flip('rarity',String(n)))))),visibleLine(),sortLine];
 }
 function itemTable(f,q,sortHead){
   const low=q.toLowerCase(),texts=need('itemtexts'),said=e=>{const n=texts.at[e.n];return n?{text:texts.texts[Math.abs(n)-1],lore:n<0}:null};
@@ -157,7 +166,7 @@ function itemTable(f,q,sortHead){
   const found=new Set();if(q)texts.texts.forEach((t,i)=>{if(t.toLowerCase().includes(low))found.add(i+1)});
   const rank=e=>q?fit(e,low)??(e.typeName.toLowerCase().includes(low)||found.has(Math.abs(texts.at[e.n]))?3:undefined):0;
   const sign=f.dir==='asc'?1:-1;
-  const list=itemEnts().filter(e=>passes(f,'category',e.cat.key)&&passes(f,'type',e.type)&&PARTLY.every(([k])=>passes(f,k,e[k]))&&passes(f,'rarity',e.stars)).map(e=>({e,rank:rank(e)})).filter(x=>x.rank!==undefined);
+  const list=itemEnts().filter(e=>passes(f,'category',e.cat.key)&&passes(f,'type',e.type)&&PARTLY.every(([k])=>passes(f,k,e[k]))&&passes(f,'rarity',e.stars)&&passes(f,'visible',e.visible)).map(e=>({e,rank:rank(e)})).filter(x=>x.rank!==undefined);
   /* without a value (no name, no rarity) always last; equal ones stay in the order of the categories */
   const words=new Intl.Collator(undefined,{numeric:true}),value={name:e=>e.unnamed?null:e.label,rarity:e=>e.stars||null,max:e=>e.max,id:e=>e.id}[f.sort];
   const order=!value?(a,b)=>a.rank-b.rank:(a,b)=>{const x=value(a.e),y=value(b.e);return (x===null)-(y===null)||(x===null?0:sign*(typeof x==='string'?words.compare(x,y):x-y))};
@@ -175,6 +184,7 @@ function itemTable(f,q,sortHead){
   });
   return h('section',{class:'results itemtable'},h('h3',null,num(list.length)+(list.length===1?' item':' items')),
     h('div',{class:'small mute'},'Max held (PileLimit): how many of one item an account can have. Grey text: the item has no description, so its lore is shown.'+
+      (itemEnts().some(e=>e.visible)?' Visibility (isVisible): whether the inventory shows the item. Items that have no tab there, such as Readables, have the field too.':'')+
       (f.category.length&&list.some(x=>x.e.bookshelf)?' Bookshelf (IsShowInBookshelf): whether the game\'s bookshelf lists the series. Where it does not, the World can be wrong.':'')),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,sortHead('name'),sortHead('rarity'),sortHead('max'),h('th',null,'Type'),h('th',null,'Description'),sortHead('id'))),h('tbody',null,body))),
     list.length>shown.length?h('p',{class:'small'},all?h('span',{class:'mute'},'The first '+num(MOST)+' are shown; the filters or a search narrow the list.')
@@ -206,7 +216,7 @@ function itemList(q){
     return found.length?sec(found.length,found.slice(0,MATCHES).map(x=>listed(x.e,true)),found.length>MATCHES?h('button',{class:'link small',onclick:()=>openItems(null,$('search').value.trim())},'All '+num(found.length)+' in a table'):null):null;
   }
   const cats=itemCats(),open=!!S.expanded.Items;
-  return sec(total(),h('button',{class:'link small',title:'With filters for category, type and rarity',onclick:()=>openItems()},'All items in a table'),(open?cats:cats.slice(0,PREVIEW)).map(categoryList),
+  return sec(total(),h('button',{class:'link small',title:'With filters for category, type, rarity and visibility',onclick:()=>openItems()},'All items in a table'),(open?cats:cats.slice(0,PREVIEW)).map(categoryList),
     cats.length>PREVIEW?h('button',{class:'link small',onclick:()=>{S.expanded.Items=!open;if(S.mode==='home')render();else renderList()}},open?'Show fewer':'Show all '+cats.length+' categories'):null);
 }
 /* the card on the home page */

@@ -11,7 +11,7 @@ import {h, $, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData} from './format.js';
 import {gameText, termsOf, openEntity, withTerms, paramLine, skillHeading, linkedBlock} from './text.js';
-import {abilitiesTab, levelPicker} from './ability.js';
+import {abilitiesTab, levelPicker, showDef} from './ability.js';
 import {withIcon} from './images.js';
 import {render, rememberBox} from './app.js';
 import {afterRender} from './router.js';
@@ -463,7 +463,7 @@ function roleOffField(en){
   const c=S.ents.find(x=>x.group==='Characters'&&x.id===en.cw.avatar),ids=en.row.BackendRankList||[],ranks=ids.map(id=>rows('cwBackRank').find(x=>x.RankID===id)).filter(Boolean),ex=rows('cwBackExRank').filter(x=>x.RoleID===en.id);
   const cones=rows('cwBackCone').filter(x=>x.RoleID===en.id).sort((a,b)=>a.Level-b.Level);
   const stats=(who,l)=>(l||[]).length?h('div',{class:'small'},h('span',{class:'k'},who+': '),l.map((p,i)=>[i?' · ':'',stat(p)])):null;
-  const ability=n=>{const d=(need('defs').defs.get(n)||[])[0];return d?h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>{if(en.cw.versions.length>1)S.cwVersion[en.key]='Back';S.tab='abilities';S.def=d;render()}},n):h('span',{class:'mono'},n)};
+  const ability=n=>{const d=(need('defs').defs.get(n)||[])[0];return d?h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>{if(en.cw.versions.length>1)S.cwVersion[en.key]='Back';showDef(d)}},n):h('span',{class:'mono'},n)};
   /* GridFightRankSkillModify: values of the character's Off-Field skills an Eidolon changes, counted from 1 like the #N of
      a skill's text (Tingyun's Eidolon 4: value 3, the DMG boost, + 0.2); one line per change, for the skill at every star */
   const OP={Add:'+',Mul:'×',Set:'='};
@@ -765,7 +765,7 @@ function overviewTab(en,season){
     }else f('EquipType',r.EquipType);
     f('Wear rule (DressRule)',r.DressRule?h('span',{class:'mono'},r.DressRule+((r.DressRuleParamList||[]).length?' '+list(r.DressRuleParamList):'')):undefined);
     f('Function (EquipFunc)',r.EquipFunc?h('span',{class:'mono'},r.EquipFunc+((r.EquipFuncParamList||[]).length?' '+list(r.EquipFuncParamList):'')):undefined);
-    f('Ability',r.AbilityName?h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>{S.tab='abilities';S.def=null;render()}},r.AbilityName):h('span',{class:'mute'},'none'));
+    f('Ability',r.AbilityName?h('button',{class:'link mono',title:'Open it on the Abilities tab',onclick:()=>showDef(null)},r.AbilityName):h('span',{class:'mute'},'none'));
     f('Level config (JsonPath)',r.JsonPath?h('span',null,h('span',{class:'mono'},stem(r.JsonPath)+'.json'),h('span',{class:'mute small'},' (not in the data folder)')):undefined);
   }else{
     f('Rule (ConsumableRule)',r.ConsumableRule?h('span',{class:'mono'},r.ConsumableRule):undefined);

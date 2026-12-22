@@ -7,6 +7,7 @@ import {renderList} from './sidebar.js';
 import {imgEl} from './images.js';
 import {overview} from './overview.js';
 import {abilitiesTab} from './ability.js';
+import {fitList, keepList} from './deflist.js';
 import {textTab} from './text.js';
 import {renderStageList, stagesPage, stageBanner, versionFrom, otherVariant} from './stages.js';
 import {trackPlace, settlePlace, setRendering, resolveDef, resolveStage} from './router.js';
@@ -43,7 +44,8 @@ function syncSearchBox(){
 const rememberBox=()=>{boxText[sectionOf(S.mode)]=$('search').value};
 let shown=null;
 function render(){
-  const mine=++turn;
+  /* whether a definition was asked for (a link, an address); otherwise the Abilities tab shows its first one */
+  const mine=++turn,asked=!!(S.def||S.wantDef);
   trackPlace();setRendering(true);
   document.querySelectorAll('dialog.popup').forEach(d=>d.close());
   prefetchFor();
@@ -65,14 +67,14 @@ function render(){
   };
   const show=page=>{
     document.body.classList.remove('waiting');
-    const m=$('main'),y=m.scrollTop,p=pageOf();m.replaceChildren(...page);m.scrollTop=p===shown?y:0;shown=p;
+    const m=$('main'),p=pageOf(),y=p===shown?m.scrollTop:0,placeList=keepList(page,p===shown,asked);m.replaceChildren(...page);fitList(y);m.scrollTop=y;shown=p;
     $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';$('modeCW').className=isCwMode()?'on':'';
     /* what each section's button does from here (main.js) */
     $('modeViewer').title=S.mode==='viewer'||S.mode==='search'?'To the home page':'To where you were in the Viewer';$('modeCW').title=isCwMode()?'To the Currency Wars landing page':'To where you were in Currency Wars';
     document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.searchFilter&&S.searchFilter.show==='items'?'Items'+(S.query?': '+S.query:'')+' · ':S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':(VIEW_TITLE[S.cwView]?VIEW_TITLE[S.cwView]+' · ':''))+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':'')+'HSR Config Viewer';
     /* where each section was last, for its button in the top bar */
     if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def,view:S.cwView};
-    settlePlace();setRendering(false);
+    settlePlace();setRendering(false);placeList();
   };
   $('search').hidden=S.mode==='stages';syncSearchBox();
   if(S.mode==='stages')renderStageList();else if(isCwMode())renderCwList();else renderList();

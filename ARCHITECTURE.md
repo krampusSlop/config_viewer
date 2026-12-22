@@ -7,13 +7,17 @@
 - `web/js/core/`: the model, no page drawing needed. Runs in Node (build) and in the browser.
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
-  Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser.
+  Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
+  loads those files, and through them nearly every `ui` module, in Node: a module may use what only a browser has (`document`,
+  `matchMedia`, …) inside its functions, never while it loads, or the data build fails. A change in `ui` alone starts no build, so
+  run `node tools/build-data.mjs --force` after adding a module.
 - `web/js/ui/`: the pages. `app` draws, `router` handles addresses and history, `prefetch` holds speed hints,
   `images` resolves game image paths, `crumbs` draws the path above a page's title, the rest is the prototype's view code
   split by topic. Currency Wars: `cw` (characters, equipment, Plot Armor, search), `cwservants` (the characters' servants),
   `cwmore` (the other categories), `cwseason` (the pages that are not lists of entries: the gambits, Ascension Levels, the
   guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
+  The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
@@ -80,7 +84,7 @@ endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sh
 `#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
 `#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
 tab of the game's inventory, or a key in `core/items.js`; `type`, `effect` (food: its ItemGroup, `effect=2000,2003`), `world` (readables: the number in BookSeriesWorld, `world=2,5`) and
-`bookshelf` (readables: `yes` or `no`) count only with a category; `sort` is `name`, `rarity`, `max` or `id`.
+`bookshelf` (readables: `yes` or `no`) count only with a category; `visible` is `yes` or `no` (the inventory shows the item or not); `sort` is `name`, `rarity`, `max` or `id`.
 A monster opened from a stage adds `stage=STAGEID&wave=N[&group=I]&from=pf-2010`: the stage values are rebuilt from the stage
 data (`ctxFromLink`), `group` picks the monster group in a wave with several (own elite ratio), `from` is the stage page for
 "Back to stage", with the version where there is one (`from=pf-2027-20274-4.6v2`; without it the values are the current ones, as links from
@@ -113,6 +117,19 @@ skills by ID or name (from `skills`), ability definitions by name. Entries the l
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
 stays in the address bar. Another entity or stage page starts at the
 top; tabs, definitions and settings on the same page keep the scroll (`pageOf` in `app.js`).
+
+## The list on the Abilities tab
+A click on a modifier or an ability must move neither the scrollbars of the list nor the page (user, 2026-12-22). `ui/deflist.js`:
+- The list stays beside the definition while the page scrolls and has a scrollbar of its own (`.deflist`, sticky). `fitList` makes it
+  end where the page's box ends. In windows up to 760 px wide it is above the definition and scrolls with the page.
+- `render()` replaces the whole page, so `keepList` notes before that how far the list, its Modifiers and Task templates boxes and the
+  boxes of the config file are scrolled, and puts them back. The entry that was opened keeps its place on screen; one that was
+  not in sight (opened by a link or an address) is brought to the middle of the list.
+- Everything that opens a definition calls `showDef(def)` in `ui/ability.js` (`null`: the page's own first one). The page then scrolls only
+  if the definition's heading is out of view (`startInView`).
+- Nothing above the list may depend on the definition shown, or the list moves with every click: the hint on reading formulas is
+  therefore below the definition's heading. The marked entry is drawn heavier with a stroke, as bold letters are wider and wrap
+  names differently.
 
 ## Visitors' storage
 The site may be hosted publicly, so it must not fill visitors' caches. It fetches only what the pages they open need, stores
@@ -344,6 +361,9 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
     `…_ItemNum` in ConstValueCommon (`salvageReader`, for every rarity that has such a constant).
   - `isVisible`: whether the inventory shows the item. Stellar Jade and Credits prove it: the tab "Upgrade Materials" lists their type, they do not have
     `isVisible`, and the game does not show them there. 41 items of a tab's types are hidden this way, four Virtual ones are shown (under Valuables).
+    The table's filter Visibility (user, 2026-12-22) goes by this field alone: 4,553 items have it, 1,086 do not. It is for all items, also those of categories without
+    a tab, where nothing is known to depend on it, so unlike the filters of `PARTLY` it is always there and stays when a category is chosen. Index: `visible`,
+    empty if no item has the field, and then there is no such filter.
   - `UseMethod`: what "Use" does, one kind of action each (`USES` in `ui/items.js`, by hand; a method that is not in it, such as those of a single item, is shown by its name).
   - `ItemGroup`: what belongs together: the rarities of one material (each is synthesized from the one below, `ItemComposeConfig`), food by effect,
     1001 for events, modes and decorations. The page links the other rarities where the items of a group differ in rarity (`familyReader`).
@@ -393,7 +413,7 @@ The texts of the 1,140 items of that category, books, letters and notices, on th
   161 share (`aboutReader` in `core/items.js`). In 11 languages that finds the same 48 series, in Indonesian and Russian 47 of them. Decided once, by the main language.
 - **Filters** of the table of all items (user, 2026-12-22), shown when the chosen categories and types have readables: World, and Bookshelf, Yes for those whose series has
   `IsShowInBookshelf` (917) and No for the rest (223). The index `items` has both for each (`world`, `bookshelf`). They work like the food's effect (`PARTLY` in `ui/items.js`, one line per
-  such filter); of Bookshelf only one can be chosen. The number on a button counts what the other filters of `PARTLY` let through. Without the series there are neither, without the worlds no World.
+  such filter); of Bookshelf only one can be chosen. The number on a button counts what the other filters let through, Rarity and Visibility too, but not a search text. Without the series there are neither, without the worlds no World.
 - **Versions:** 28 of the texts have parts that differ by what the player did in the game (`{TEXTJOIN#n}`). The text has the default, or where that is empty (names in "Record of the
   Departed") the first that is not; a box below it lists all. What decides is in no table.
 - **Without a page:** four texts have no item (190418, 190419, 190513, 190623).

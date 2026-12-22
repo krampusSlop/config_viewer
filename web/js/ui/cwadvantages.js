@@ -11,9 +11,9 @@ import {h, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData} from './format.js';
 import {openCw, constInt, description, plainText, from, showGroup, filterBy} from './cw.js';
+import {showDef} from './ability.js';
 import {facts, flag, kindOrder, kindTable, levelConfig} from './cwmore.js';
 import {itemLink} from './items.js';
-import {render} from './app.js';
 
 /* the Advantages of one layout, the permanent one or a season's, in ID order; by table ID; and the least each costs with what
    it needs */
@@ -82,7 +82,7 @@ function advantageOverview(en,season){
   f('Total',h('span',null,total(en,true),from('the least it costs with everything it needs'+(own?', after the Permanent Advantages':''))));
   f('Needs',needs(en));
   f('Opens',opens(en));
-  f('Battle ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>{S.tab='abilities';S.def=null;render()}},en.cw.abilities.map(a=>a.name).join(', ')):undefined);
+  f('Battle ability',(en.cw.abilities||[]).length?h('button',{class:'link mono',onclick:()=>showDef(null)},en.cw.abilities.map(a=>a.name).join(', ')):undefined);
   f('IsOCEffective',flag(r.IsOCEffective));
   f('Level config (JsonPath)',levelConfig(r));
   f('Parameters (EffectParamList)',(r.EffectParamList||[]).length?h('span',{class:'mono'},list(r.EffectParamList)):undefined);

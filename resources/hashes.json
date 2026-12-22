@@ -368,6 +368,9 @@
  "-2120448504": [
   "FDV_GP_Passager_P"
  ],
+ "-2120435809": [
+  "Skill02_IsContinuous"
+ ],
  "-2120297322": [
   "ABL_Level7_AddDamage"
  ],
@@ -760,6 +763,9 @@
  ],
  "-2087063973": [
   "#Skill02_P3_HPPercentage"
+ ],
+ "-2087012884": [
+  "#Skill01_P3_ExtraRecordRatio"
  ],
  "-2086699375": [
   "#SkillRank_Rank02_P1_SPAmount"
@@ -1198,6 +1204,9 @@
  ],
  "-2051134099": [
   "Skill03_P4_DOTPercentage"
+ ],
+ "-2051066296": [
+  "#Skill02_P3_HealRatio"
  ],
  "-2050121664": [
   "#PassiveSkillInitiate_P1_Ratio"
@@ -1979,6 +1988,9 @@
  "-1986637086": [
   "StageAbility_617931_BreakDamageRatio"
  ],
+ "-1986597159": [
+  "Flag_LoopTime_Debuff_Multi"
+ ],
  "-1986345025": [
   "LV_TutorialOver"
  ],
@@ -2690,6 +2702,9 @@
  "-1931613774": [
   "ChallengePeakBattle_0019_ADF_2"
  ],
+ "-1931443986": [
+  "_BPChange_Real_676710"
+ ],
  "-1930592240": [
   "AngleSum"
  ],
@@ -3229,6 +3244,9 @@
  ],
  "-1886692124": [
   "MDF_AvatarSpeed"
+ ],
+ "-1885997435": [
+  "#PassiveSkill02_P1_BlackBuff_BreakDamage"
  ],
  "-1885619960": [
   "#Skill08_P2_DamageAddedRatio"
@@ -4883,6 +4901,9 @@
  "-1757721071": [
   "Bridge02_YinfuVisibility"
  ],
+ "-1757601841": [
+  "#Skill03_P6_DestroyEnergy"
+ ],
  "-1757422091": [
   "#PassiveSkill05_P1_DelayRatio"
  ],
@@ -6185,6 +6206,9 @@
  "-1649649121": [
   "DV_FantasticStory_BaseAbility_2160_EnterFever_P1_DotTriggerRatio"
  ],
+ "-1649595214": [
+  "BPSkillForFree"
+ ],
  "-1649577552": [
   "_addCritChanceScore"
  ],
@@ -6995,6 +7019,9 @@
  "-1585872954": [
   "#PassiveSkill03_P6_DelayRatio"
  ],
+ "-1585830432": [
+  "Gilgamesh_00_Rank06_TeamMaxSP"
+ ],
  "-1585805301": [
   "MDF_Rank06_DamageValue"
  ],
@@ -7240,6 +7267,9 @@
  ],
  "-1567871368": [
   "#PassiveSkill03_P6_FatigueRatio"
+ ],
+ "-1567616347": [
+  "#Skill05_P6_SignLifeTime"
  ],
  "-1567448902": [
   "_SummonMaxHP"
@@ -8666,6 +8696,9 @@
  "-1451999807": [
   "#SkillP01_P6_DamageTakenDuration"
  ],
+ "-1451329990": [
+  "#Skill03_P4_ExtendCount"
+ ],
  "-1451320465": [
   "#Skill03_P5_MaxSP"
  ],
@@ -9674,6 +9707,9 @@
  "-1372752247": [
   "#Skill03_P1_Shield_Ratio"
  ],
+ "-1372507068": [
+  "#PassiveSkill02_P11_RecastSpeed"
+ ],
  "-1372473460": [
   "#Skill03_P1_MaxCharge"
  ],
@@ -9778,6 +9814,9 @@
  ],
  "-1364942148": [
   "#Skill05_P2_ResistanceDelta"
+ ],
+ "-1364884541": [
+  "MDF_Lineup"
  ],
  "-1364777858": [
   "StageAbility_617510_MaxValueRatio"
@@ -10277,6 +10316,9 @@
  "-1326676008": [
   "AB_MaxLayer_Debuff"
  ],
+ "-1326043384": [
+  "#Skill03_P2_AttckTimes"
+ ],
  "-1325750010": [
   "#Skill07_P1_ActionDelayRatio"
  ],
@@ -10435,6 +10477,9 @@
  ],
  "-1314708009": [
   "#Skill05_P4_DelayRatio"
+ ],
+ "-1314307238": [
+  "GridFight_MDF_MaxHPMulRatio"
  ],
  "-1314105502": [
   "_breakDamageAddedRatio"
@@ -11486,6 +11531,9 @@
  "-1225347417": [
   "#Activity_ModifiedSkill_P5"
  ],
+ "-1225099030": [
+  "Avatar_Rank04_SPAdded"
+ ],
  "-1224277424": [
   "#Skill11_P2_SPRatio"
  ],
@@ -11732,6 +11780,9 @@
  "-1200369059": [
   "#SkillRelic_306_2_P3_DamageAddedRatio"
  ],
+ "-1199982671": [
+  "#Skill01_P4_Bleed_LifeTime"
+ ],
  "-1199168635": [
   "_MaxHPTotal"
  ],
@@ -11863,6 +11914,9 @@
  ],
  "-1188898714": [
   "ABL_BaseDamagePerMagic"
+ ],
+ "-1188792711": [
+  "#Activity_Stage_P5_BESpeedRatio"
  ],
  "-1188766859": [
   "TempHPRatio_620601"
@@ -12142,6 +12196,9 @@
  ],
  "-1166503693": [
   "#Skill03_P7_ElationTimeSPValue"
+ ],
+ "-1166314553": [
+  "#Skill02_P4_SafeNum"
  ],
  "-1165777977": [
   "Flag_RevengeTrigger"
@@ -13048,6 +13105,9 @@
  ],
  "-1088807304": [
   "Klara_ExtraSvarogCounterAdditionalDamagePercentage"
+ ],
+ "-1088446642": [
+  "#SkillP01_P2_DecLayer"
  ],
  "-1088015562": [
   "ABL_Level7_ExtraLoseHPRatio"
@@ -14168,6 +14228,9 @@
  "-1007038817": [
   "#Skill03_P1_ActionDelay"
  ],
+ "-1007018535": [
+  "#CL_ADF_EndFrame"
+ ],
  "-1006978301": [
   "#SkillPC01_P4_ExtraDamage_01"
  ],
@@ -14467,6 +14530,9 @@
  ],
  "-980272755": [
   "Scoring_AttackCount_40096"
+ ],
+ "-979666875": [
+  "#Skill02_P3_Bleed_LifeTime"
  ],
  "-979447558": [
   "Train_MaxSP"
@@ -15263,6 +15329,9 @@
  "-913589714": [
   "Overflowheal"
  ],
+ "-913498414": [
+  "#CL_ADF_StartFrame"
+ ],
  "-913428013": [
   "Group.TrailblazeContinuance.340MainStory"
  ],
@@ -15286,6 +15355,9 @@
  ],
  "-910177632": [
   "TalkSentence_102160332"
+ ],
+ "-910129475": [
+  "#Skill01_P4_ComboChance"
  ],
  "-909886289": [
   "CurrentBlackBloodValue"
@@ -15697,6 +15769,9 @@
  ],
  "-875512511": [
   "MDF_OnStageMember"
+ ],
+ "-875033376": [
+  "MDF_AstralExpressCount"
  ],
  "-874869984": [
   "#SkillRank_Rank04_P1_IgnoreDefence"
@@ -16246,6 +16321,9 @@
  ],
  "-831871865": [
   "MDF_AllDamageTypeAddedRatio"
+ ],
+ "-831678384": [
+  "#SkillPC01_P4_ThresholdLayer"
  ],
  "-831658252": [
   "#SkillPC01_P4_UltraBP"
@@ -17269,6 +17347,9 @@
  ],
  "-747806850": [
   "MDF_LastGamblingResult"
+ ],
+ "-747641013": [
+  "#SkillTree_PointB2_P1_RhythmLayer"
  ],
  "-746819091": [
   "_BuffSequence_05"
@@ -19208,6 +19289,9 @@
  "-589824740": [
   "#SkillP01_P5_Bonus_DamageAddedRatio"
  ],
+ "-589605300": [
+  "#PassiveSkill03_P1_WhiteBuff_AttackAdded"
+ ],
  "-588558954": [
   "#SkillRank_Rank06_P2_TrueDamage"
  ],
@@ -20420,6 +20504,9 @@
  "-490741416": [
   "#Skill02_P6_DamageReduceRatio"
  ],
+ "-490520120": [
+  "#SkillRelic_133_4_P3_FunNeed"
+ ],
  "-490325056": [
   "MDF_MissileLeadFirst"
  ],
@@ -20614,6 +20701,9 @@
  ],
  "-473096235": [
   "#Skill06_P3_SpeedAddedRatio"
+ ],
+ "-473064466": [
+  "MDF_ScepterActiveTimeOld"
  ],
  "-472893221": [
   "MDF_CriticalIncrease"
@@ -21716,6 +21806,9 @@
  "-376981462": [
   "_LightRailEquipLayerPerCrash"
  ],
+ "-376394734": [
+  "#SkillP02_P1_Aura_AllDamageTypeResistance"
+ ],
  "-376390547": [
   "AvatarMaxHP"
  ],
@@ -22775,6 +22868,9 @@
  "-292968983": [
   "#SkillCY09_P3_LoopCount"
  ],
+ "-292954180": [
+  "#SkillP03_P2_Bonus_MaxHPRatioDecrease"
+ ],
  "-292930268": [
   "MDF_InComboTurn"
  ],
@@ -23495,6 +23591,9 @@
  "-232600339": [
   "#SkillEquip_P4_Lifetime"
  ],
+ "-232027085": [
+  "Gilgamesh_00_Rank06_TempMaxSP"
+ ],
  "-231967306": [
   "W3_Figure_00"
  ],
@@ -23701,6 +23800,9 @@
  ],
  "-217651199": [
   "AB_EffectIncrease_All"
+ ],
+ "-217265484": [
+  "#SkillRank_Rank02_P1_DangPinLayer"
  ],
  "-217226351": [
   "Skill03_BPRecover"
@@ -24392,6 +24494,9 @@
  "-169774317": [
   "DV_BE_BaseSpeed"
  ],
+ "-169679101": [
+  "#SkillP01_P2_Lv2Req"
+ ],
  "-169675107": [
   "Skill_Count"
  ],
@@ -24523,6 +24628,9 @@
  ],
  "-160153517": [
   "#Skill05_P8_ElationPoint"
+ ],
+ "-159970144": [
+  "#SkillMaze_P2_MoveSpeedRatio"
  ],
  "-159821098": [
   "#Skill04_P2_PropertyValue"
@@ -28445,6 +28553,9 @@
  "156045493": [
   "MDF_Applied"
  ],
+ "156397980": [
+  "GridFight_MDF_Result_HPReduceMulRatio"
+ ],
  "156648360": [
   "Normal_Flag"
  ],
@@ -29162,6 +29273,9 @@
  "207023232": [
   "#Skill03_P2_ElationDamagePercentage"
  ],
+ "208066820": [
+  "#SkillP01_P1_Reserved"
+ ],
  "208271888": [
   "#Skill05_P1_DamageUp"
  ],
@@ -29750,6 +29864,9 @@
  "248615232": [
   "MDF_DamageAdd"
  ],
+ "248650723": [
+  "#Skill01_P5_ComboLimit"
+ ],
  "248925950": [
   "MDF_SheepStatusLifeTime"
  ],
@@ -29800,6 +29917,9 @@
  ],
  "251605925": [
   "Skill03_P3_DelayRatio"
+ ],
+ "252125899": [
+  "GridFight_MDF_MaxHP"
  ],
  "252562092": [
   "_HitValue_Total"
@@ -30319,6 +30439,9 @@
  ],
  "296763022": [
   "#SkillEX03_P1_WeakResistance"
+ ],
+ "296926490": [
+  "#Skill02_P6_Bleed_HPRatio"
  ],
  "297140035": [
   "#SkillEquip_P3_DotDamageAddLifeTime"
@@ -31450,6 +31573,9 @@
  ],
  "384228017": [
   "RtBattle.Grid.Light.LongRange"
+ ],
+ "384425708": [
+  "#Skill02_P5_DirtyHPLifeTime"
  ],
  "385279972": [
   "Summon_Flag"
@@ -32806,6 +32932,9 @@
  ],
  "510073753": [
   "FirstTalkListEnd"
+ ],
+ "510179656": [
+  "Skill01_P1_CleanNum"
  ],
  "510312170": [
   "MDF_StarExtraDamageRatio"
@@ -36074,6 +36203,9 @@
  "769785498": [
   "Loc_IsShuffle"
  ],
+ "770243422": [
+  "#SkillMaze_P5_EliteDamagePercentage"
+ ],
  "770272547": [
   "MDF_DamageFinal"
  ],
@@ -36220,6 +36352,9 @@
  ],
  "780998525": [
   "_WaveCount"
+ ],
+ "781196227": [
+  "#SkillP01_P1_Aura_SpeedUpValue"
  ],
  "781448328": [
   "Ice_Flag"
@@ -36643,6 +36778,9 @@
  ],
  "812579544": [
   "#Skill02_P1_BEDamageRatio"
+ ],
+ "813004347": [
+  "Flag_MaxLayer_Debuff_Multi"
  ],
  "813592440": [
   "DV_AtkUpRatio_Set"
@@ -38962,6 +39100,9 @@
  ],
  "995602520": [
   "MDF_PowerBonus"
+ ],
+ "996632717": [
+  "#Skill02_P4_StanceCost"
  ],
  "996730074": [
   "TokenDMGReduceRatio"
@@ -41945,6 +42086,9 @@
  "1237178243": [
   "VulnerableBuff_LifeTime"
  ],
+ "1237430862": [
+  "GridFight_DeadLock_HP_CurrentRatio"
+ ],
  "1237989673": [
   "#SkillRank_Rank06_P1_MaxLayer"
  ],
@@ -42377,6 +42521,9 @@
  "1266763619": [
   "ADF_612124_2"
  ],
+ "1267018858": [
+  "#Skill01_P7_Bleed_HPRatio"
+ ],
  "1267093694": [
   "#Skill01_P2_DotChance"
  ],
@@ -42667,6 +42814,9 @@
  ],
  "1292688521": [
   "AttackPointPreview_10018"
+ ],
+ "1292718232": [
+  "#Skill01_P5_EliteDirtyHPRatio"
  ],
  "1292839615": [
   "_MaxFeverPoint_Local"
@@ -44135,6 +44285,9 @@
  "1415410797": [
   "MissionTalkHasPlayed"
  ],
+ "1415525141": [
+  "#SkillP01_P2_Reserved"
+ ],
  "1415600211": [
   "MDF_Rank04AddedRatio"
  ],
@@ -45307,6 +45460,9 @@
  ],
  "1503148752": [
   "MDF_Elation_DamageTakenRatio"
+ ],
+ "1503439339": [
+  "#SkillP01_P4_Lv2DamagePercent"
  ],
  "1503535938": [
   "#Activity_ModifiedSkill_P4"
@@ -46958,6 +47114,9 @@
  "1630158856": [
   "ADF_612226_2"
  ],
+ "1630199016": [
+  "#Activity_Stage_P6_BESpeedRatio"
+ ],
  "1630223984": [
   "#SkillP01_P1_DamageStanceValue_Dinosaur"
  ],
@@ -47203,6 +47362,9 @@
  ],
  "1648123580": [
   "MDF_CriticalChangeAdd"
+ ],
+ "1648192790": [
+  "#Skill02_P6_Debuff_TriggerRatio"
  ],
  "1648580489": [
   "CurrentPoint"
@@ -47663,6 +47825,9 @@
  "1680980205": [
   "_Skill01PlusSplitDamage_LV4"
  ],
+ "1681150302": [
+  "#CL_ADF_Count"
+ ],
  "1682100194": [
   "BEAttackNum_Curr"
  ],
@@ -47704,6 +47869,9 @@
  ],
  "1686540953": [
   "ADF_Count_634080"
+ ],
+ "1686548163": [
+  "#SkillP01_P3_Lv3Req"
  ],
  "1686834286": [
   "#PassiveSkill01_P3_Delay"
@@ -48487,6 +48655,9 @@
  ],
  "1750757588": [
   "#SkillRank_Rank04_P2_DamageUpLimit"
+ ],
+ "1750787687": [
+  "#Skill01_P5_StanceCost"
  ],
  "1750907465": [
   "MDF_CurrentSPCost"
@@ -49294,6 +49465,9 @@
  ],
  "1819385770": [
   "Used_Flag"
+ ],
+ "1819398699": [
+  "#SkillP01_P5_Lv3DamagePercent"
  ],
  "1819471213": [
   "#SkillRank_Rank04_P3_AttackCount"
@@ -50486,6 +50660,9 @@
  "1920145367": [
   "_T_Value"
  ],
+ "1921297728": [
+  "#Skill02_P6_RognarokAdd"
+ ],
  "1921351525": [
   "IsRemoving"
  ],
@@ -50756,6 +50933,9 @@
  "1939748252": [
   "#SkillTree_PointB2_P1_DelayUp"
  ],
+ "1940307426": [
+  "MDF_Cocolia_IF_BOSS_DMGThreshold"
+ ],
  "1940743804": [
   "ABL_Level5_ExtraDamageRatio"
  ],
@@ -50830,6 +51010,9 @@
  ],
  "1946444390": [
   "#SkillMaze_P2_EP"
+ ],
+ "1946642703": [
+  "MDF_ScepterActiveTimeNew"
  ],
  "1946720508": [
   "_SummonerBraveLayer"
@@ -51389,6 +51572,9 @@
  "1993085977": [
   "_BPChange_Raw_676760"
  ],
+ "1993085980": [
+  "_BPChange_Raw_676710"
+ ],
  "1993086007": [
   "_BPChange_Raw_671730"
  ],
@@ -51562,6 +51748,9 @@
  ],
  "2003549226": [
   "MDF_MaxHPUpRatio"
+ ],
+ "2003858863": [
+  "#Activity_ModifiedSkill_P1_InitialHPRatio"
  ],
  "2003985956": [
   "#SkillPC01_P8_DamageTaken"
@@ -51803,6 +51992,9 @@
  "2027719581": [
   "_BuffUltra_AttackDelta"
  ],
+ "2027902957": [
+  "GridFight_MDF_Result_HPReduce"
+ ],
  "2028001376": [
   "MainDOT_TriggerRatio"
  ],
@@ -51829,6 +52021,9 @@
  ],
  "2030344296": [
   "#SkillP01_P6_AddAttackTimes"
+ ],
+ "2030531791": [
+  "Skill21_MCount"
  ],
  "2030773995": [
   "_ForceEnergyBarChange"
@@ -51883,6 +52078,9 @@
  ],
  "2034216679": [
   "MDF_MinAllIncrease"
+ ],
+ "2034339983": [
+  "#Skill01_P7_DefendDownRatio"
  ],
  "2034933016": [
   "#Skill03_P2_ThunderDamage"
@@ -52183,6 +52381,9 @@
  ],
  "2054739382": [
   "ABL_TotalHPDamageRatio"
+ ],
+ "2054892880": [
+  "#PassiveSkill01_P4_ThirstBlood_ModifyActionDelay"
  ],
  "2054951994": [
   "MDF_HealPercentage"

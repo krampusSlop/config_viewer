@@ -182,7 +182,7 @@ function makeItems(x,t){
       effect:x.effects[x.effect[i]-1],effectName:t.effects[x.effect[i]-1],
       /* a readable: which of all texts it has, the number and the name of its world, and whether the game's bookshelf lists its series */
       book:x.book[i]==='1'?books++:undefined,world:x.worlds[x.world[i]-1],worldName:t.worlds[x.world[i]-1],bookshelf:[undefined,'yes','no'][x.bookshelf[i]],
-      stars,max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
+      stars,visible:['no','yes'][x.visible[i]],max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
 }
 
 /* ----- scans of the whole data set, done by the build ----- */

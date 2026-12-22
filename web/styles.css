@@ -4,7 +4,8 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11131b;--panel:#191c27;--sunk:#222635;--fg:#e6e8f2;--mute:#9aa0b8;--line:#30354a;--accent:#a9a5ff;--accent-bg:#2b2a52;--num:#f0b86a;--warn:#f08cad;--stage:#4fd1c0;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#11131b;--panel:#191c27;--sunk:#222635;--fg:#e6e8f2;--mute:#9aa0b8;--line:#30354a;--accent:#a9a5ff;--accent-bg:#2b2a52;--num:#f0b86a;--warn:#f08cad;--stage:#4fd1c0;color-scheme:dark}
 html,body{height:100%}
-body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);display:flex;flex-direction:column;box-sizing:border-box;padding-inline:16px;padding-block:12px;gap:12px}
+/* no margin (browsers give 8px): with the full height, the window itself would scroll by it */
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);display:flex;flex-direction:column;box-sizing:border-box;margin:0;padding:20px 24px 12px;gap:12px}
 *{box-sizing:border-box}
 h1,h2,h3{font-family:var(--head);margin:0;line-height:1.25;text-wrap:balance}
 h1{font-size:18px}h2{font-size:22px}h3{font-size:15px}
@@ -25,7 +26,14 @@ button,select,input[type=search]{background:var(--panel);border:1px solid var(--
 .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:10px 0 12px}
 .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;white-space:nowrap}
 .tabs button.on{border-bottom-color:var(--accent);color:var(--accent);font-weight:600}
-.split{display:grid;grid-template-columns:minmax(180px,280px) minmax(0,1fr);gap:16px;align-items:start}
+.split{display:grid;grid-template-columns:minmax(180px,296px) minmax(0,1fr);gap:16px;align-items:start;margin-top:12px}
+/* the list beside a definition stays in view, with a scrollbar of its own (ui/deflist.js sets its height and --under, the height of a bar
+   above it). The marked entry is no wider than the others, so no name takes another line when it is marked */
+.deflist{position:sticky;top:var(--under,0px);overflow:auto;scrollbar-gutter:stable;padding-inline:3px;margin-inline:-3px}
+.deflist .item.on{font-weight:inherit;-webkit-text-stroke:.35px}
+.split>:last-child{scroll-margin-top:calc(12px + var(--under,0px))}
+/* the same height with and without a skill level or Eidolon to choose */
+.defset{min-height:34px}.defset .versions{margin-top:0}
 .mute{color:var(--mute)}.small{font-size:12px}
 .note{background:var(--sunk);border-radius:6px;padding:8px 10px;margin:8px 0}
 .facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;margin:10px 0}
@@ -85,7 +93,7 @@ summary{cursor:pointer}
 .terms{cursor:pointer;border-radius:4px}.terms:hover{background:var(--sunk)}.popup{max-width:min(720px,92vw);max-height:85vh;overflow:auto;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:14px 16px}.popup::backdrop{background:#0008}.popup>.row{justify-content:space-between;margin-bottom:8px}.term{margin:10px 0}
 .tip,.src{cursor:help;text-decoration:underline dotted}
 .desc{white-space:pre-wrap;max-width:70ch}.desc mark{background:none;color:var(--num);font-weight:700}
-@media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.side{max-height:240px}.tabs{gap:0}.tabs button{padding-inline:8px}}
+@media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.deflist{position:static;overflow:visible}.side{max-height:240px}.tabs{gap:0}.tabs button{padding-inline:8px}}
 /* narrow screens: words in tables stay whole, and a table that is then too wide scrolls sideways in its own box */
 @media (max-width:760px){#main table{display:block;overflow-x:auto;max-width:100%}#main :is(th,td),#main td .link:not(.mono){overflow-wrap:break-word}#main td.small{min-width:150px}.facts .nw,#main p .nw{white-space:normal}}
 .inset{margin:4px 0 8px 14px;padding-left:12px;border-left:2px solid var(--line)}/* in a table where colour marks a value of then (ui/endgame.js) */td.was{color:var(--num);font-weight:600}td.was .none,.inset .desc mark{color:inherit}
