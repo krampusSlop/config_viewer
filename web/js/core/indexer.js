@@ -2,6 +2,7 @@ import {stableHash, stem, isObj, xxh64} from './decode.js';
 import {S} from './state.js';
 import {OLD_TABLES, classify, versionOf} from './classify.js';
 import {exRank, buildEntities} from './entities.js';
+import {wordings} from './text.js';
 
 function addParsed(path,d){
   const kind=classify(path,d);
@@ -18,15 +19,16 @@ function addTexts(map,path,d){
 }
 /* Texts that name other texts, filled in once when a language's TextMaps are read. {TextID#key} stands for the text with that key,
    mostly a place ("Cavern of Corrosion: {TextID#FloorName_20511001}"); {TEXTJOIN#n} for a wording the player chooses in the game (the
-   name of a weapon, of a pet), here its default: TextJoinConfig DefaultItem -> TextJoinItem; #{name:…,key} for the text with that key
+   name of a weapon, of a pet), here its default (text.js wordings): TextJoinConfig -> TextJoinItem; #{name:…,key} for the text with that key
    and a number of the player's own in it. What is not in the data stays as it is.
    Returns the texts with such a choice: hash -> TextJoinConfig IDs (core/items.js names the choices) */
 function fillIn(map){
-  const joined=new Map(),first=new Map((S.tables.textJoin||[]).map(r=>[String(r.TextJoinID),r.DefaultItem])),part=new Map((S.tables.textJoinItem||[]).map(r=>[r.TextJoinItemID,r.TextJoinText]));
+  const joined=new Map(),part=new Map((S.tables.textJoinItem||[]).map(r=>[r.TextJoinItemID,r.TextJoinText])),said=x=>{const p=part.get(x);return p&&map[String(p.Hash)]};
+  const first=new Map((S.tables.textJoin||[]).map(r=>[String(r.TextJoinID),said(wordings(r,said)[0])]));
   for(const k in map){
     const t=map[k];if(typeof t!=='string'||!t.includes('{TextID#')&&!t.includes('{TEXTJOIN#')&&!t.includes('#{'))continue;
     map[k]=t.replace(/\{TextID#([^}]*)\}|#\{\w+:[^{}]*,([A-Za-z]\w*)\}/g,(m,key,own)=>map[xxh64(key??own)]??m).replace(/\{TEXTJOIN#(\d+)\}/g,(m,n)=>{
-      const p=part.get(first.get(n)),x=p&&map[String(p.Hash)];if(x===undefined)return m;
+      const x=first.get(n);if(x===undefined)return m;
       if(!joined.has(k))joined.set(k,[]);joined.get(k).push(Number(n));return x});
   }
   return joined;

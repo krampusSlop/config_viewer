@@ -17,7 +17,9 @@ const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemCome
   /* what using an item gives */
   ItemUseData:'itemUse',ItemGiftPackData:'giftPack',
   /* the recipes of the Omni-Synthesizer and the tags it sorts them by: names for the kinds of food */
-  ItemComposeConfig:'compose',ItemComposeTag:'composeTag'};
+  ItemComposeConfig:'compose',ItemComposeTag:'composeTag',
+  /* the texts of readables, their series and the worlds these are from (core/books.js) */
+  LocalbookConfig:'book',BookSeriesConfig:'bookSeries',BookSeriesWorld:'bookWorld'};
 /* the stories of characters (core/lore.js); of MainMission only names of missions are used */
 const LORE_TABLES={StoryAtlas:'story',StoryAtlasTextmap:'storyName',AtlasUnlockData:'storyUnlock',AtlasUnlockTextmap:'storyUnlockText',MultiplePathAvatarAtlas:'pathAtlas',MultiplePathAvatarConfig:'pathAvatar',MainMission:'mission'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same

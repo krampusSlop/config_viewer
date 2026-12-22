@@ -20,4 +20,14 @@ const text=h=>noRuby(richText(h));
 const richKeyText=k=>S.textmap&&typeof k==='string'?noWrapTags(S.textmap[S.remote?k:xxh64(k)]):undefined;
 const keyText=k=>noRuby(richKeyText(k));
 
-export {rows, noWrapTags, noRuby, text, keyText, richText, richKeyText};
+/* a text without its tags. The <大守护者> in a Chinese title is none, nor is the face <(￣︶￣)> */
+const noTags=t=>String(t??'').replace(/<\/?[a-z][^>]*>/gi,'');
+
+/* The wordings of a part that varies ({TEXTJOIN#n}, a row of TextJoinConfig), the one shown first: its default, or where that is
+   empty (the names in "Record of the Departed") the first that is not. get: a wording's text by its ID */
+function wordings(row,get){
+  const words=x=>/\S/.test(noTags(get(x)).replace(/\\n/g,'')),all=row.TextJoinItemList||[],own=row.DefaultItem,shown=words(own)?own:all.find(words)??own;
+  return [shown,...all.filter(x=>x!==shown)];
+}
+
+export {rows, wordings, noTags, noWrapTags, noRuby, text, keyText, richText, richKeyText};

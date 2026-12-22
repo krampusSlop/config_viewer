@@ -5,6 +5,7 @@ import {prefetch} from '../core/remote.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {hasItems} from '../core/items.js';
 import {hasLore, loreKey} from '../core/lore.js';
+import {hasBook, bookKey} from '../core/books.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
@@ -57,7 +58,7 @@ function prefetchFor(){
   else if(S.mode==='cw'&&S.cwView==='chars')keys.push(...T('cwRole cwTrait cwRoleDisplay cwRoleTag'));
   else if(S.mode==='cw'&&CW_VIEW[S.cwView])keys.push(...CW_VIEW[S.cwView]);
   else if(S.mode==='viewer'&&S.sel){
-    const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
+    const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece,...(hasBook(e)?[bookKey(e)]:[])]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
   }
   prefetch(keys);

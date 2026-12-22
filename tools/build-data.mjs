@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js');
+  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -123,7 +123,7 @@ async function build(id,tmp,log){
   /* tables only the build reads (the browser gets what is made from them): not written */
   const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
-    'itemPurpose','itemTab','itemFrom','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag',
+    'itemPurpose','itemTab','itemFrom','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
@@ -165,8 +165,8 @@ async function build(id,tmp,log){
     };
     for(const name of SEASON_DATA){const p=seasonData(name,ownerOf);write('cwpage/'+name,p);writeText('cwpage/'+name,p||{});if(p)gatherImages(p)}}
 
-  /* items (core/items.js): the index, and the rows in pieces with what belongs to each */
-  const itemList=items.itemRows(),index=itemList.length?items.itemIndex(itemList):null,itemPictures=new Set();
+  /* items (core/items.js): the index, and the rows in pieces with what belongs to each; the texts of readables (core/books.js) in files of their own */
+  const itemList=items.itemRows(),bookOf=bookReader(),books=itemList.map(x=>bookOf(x.row.ID)),index=itemList.length?items.itemIndex(itemList,books):null,itemPictures=new Set();
   if(index){
     const {cats,...rest}=index,more=items.itemMore(),pictures=o=>{for(const v of Object.values(o))if(typeof v==='string'&&IMAGE.test(v))itemPictures.add(v.toLowerCase())};
     write('items',rest);
@@ -174,6 +174,8 @@ async function build(id,tmp,log){
       const part=itemList.slice(i,i+index.piece).map(x=>x.row),extra={};part.forEach((r,at)=>{pictures(r);const m=more(r);if(m)extra[at]=m});
       write('item/'+n,{rows:pack(part),more:extra});writeText('item/'+n,[part,extra]);
     }
+    const texts=books.filter(Boolean);
+    for(let i=0,n=0;i<texts.length;i+=BOOK_PIECE,n++){const part=texts.slice(i,i+BOOK_PIECE);gatherImages(part);write('book/'+n,part);writeText('book/'+n,part)}
   }
 
   /* lore (core/lore.js), a few entries of a group in one file. Entries with the same (the Trailblazer's versions) share it.

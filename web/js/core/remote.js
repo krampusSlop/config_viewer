@@ -51,6 +51,8 @@ const LOADERS={
   },
   itemtexts:()=>getJson(`text/${lang}/itemtexts`),
   async item(n){const [x,t]=await Promise.all([getJson('item/'+n),getJson(`text/${lang}/item/${n}`)]);addText(t);return {rows:unpack(x.rows),more:x.more}},
+  /* the texts of a few readables (core/books.js) */
+  async book(n){const [x,t]=await Promise.all([getJson('book/'+n),getJson(`text/${lang}/book/${n}`)]);addText(t);return x},
   /* the stories and lore of a few entries (core/lore.js) */
   async lore(n){const [x,t]=await Promise.all([getJson('lore/'+n),getJson(`text/${lang}/lore/${n}`)]);addText(t);return x},
   config:n=>getJson('config/'+n),
@@ -173,11 +175,13 @@ function makeEntity(x,i,files){
 /* the items' entries, from the index (core/items.js itemIndex) and the names in the chosen language; n: which item it is there;
    no: after all other entries */
 function makeItems(x,t){
-  const first=S.ents.length;
+  const first=S.ents.length;let books=0;
   return x.id.map((id,i)=>{const stars=Number(x.stars[i]);
     return {group:'Items',key:'Items:'+id,id,n:i,label:t.names[i]||'Item '+id,unnamed:!t.names[i],sub:stars?stars+'★':'',cat:S.itemCats[x.cat[i]],type:x.types[x.type[i]],typeName:t.types[x.type[i]],
       /* food: the number and the name of its effect */
       effect:x.effects[x.effect[i]-1],effectName:t.effects[x.effect[i]-1],
+      /* a readable: which of all texts it has */
+      book:x.book[i]==='1'?books++:undefined,
       stars,max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
 }
 

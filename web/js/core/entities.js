@@ -1,6 +1,6 @@
 import {stableHash, stem, isObj, val} from './decode.js';
 import {S} from './state.js';
-import {rows, text, keyText} from './text.js';
+import {rows, text, keyText, noTags} from './text.js';
 import {abilityGroups, hasNova, novaView} from './queries.js';
 import {h, list} from '../ui/dom.js';
 import {cwEntities, plotEntities, roleEntities, servantEntities, hasVersions, cwView} from './cw.js';
@@ -110,7 +110,7 @@ function buildEntities(){
 }
 
 /* ----- monsters: one entry per template, with its MonsterConfig rows as variants ----- */
-const gameName=h=>{const t=text(h);return t===undefined?undefined:String(t).replace(/<[^>]*>/g,'').replace(/\{NICKNAME\}/g,'Trailblazer')};
+const gameName=h=>{const t=text(h);return t===undefined?undefined:noTags(t).replace(/\{NICKNAME\}/g,'Trailblazer')};
 function monsterEntities(){
   const templates=new Map(rows('monsterTemplate').map(r=>[r.MonsterTemplateID,r])),variants=new Map();
   for(const r of uniqueBy(rows('monster'),x=>x.MonsterID)){if(!variants.has(r.MonsterTemplateID))variants.set(r.MonsterTemplateID,[]);variants.get(r.MonsterTemplateID).push(r)}

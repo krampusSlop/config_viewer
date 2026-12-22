@@ -17,6 +17,7 @@
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
+  Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
 ## Loading: Pending
@@ -44,6 +45,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `text/<lang>/itemtexts` | each item's description, or its lore where it has none, for the table of all items and the search in it (115 KB compressed) |
 | `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
 | `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
+| `book/<n>` + `text/<lang>/book/<n>` | the texts of 10 readables with their series and world (`bookReader` in `core/books.js`), 3 to 8 MB per language, so they are loaded with the page of one; the 1s in `book` of the index `items` count them |
 | `imagepaths`, `itemimagepaths` | the pictures the data names, and those only items use; the server and `build-site` make `images.json` and `itemimages.json` from them (which of them exist) |
 | `cwskill/<n>`, `cwskill/index` | GridFightFrontSkill (Currency Wars characters' On-Field skills, 12.8 MB) in pieces of 25 skill IDs with every level, by SkillID (`frontSkillRows` in `core/cw.js`) |
 | `cwpage/<name>` + `text/<lang>/cwpage/<name>` | Currency Wars' pages that are not lists of entries (`seasonData` in `core/cwseason.js`): `gambit` (both gambits: ranks, nodes, rewards), `levels` (Ascension Levels), `guides` (Startup and Season Guide), `profit` (Expected Profit); made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig) or of no use alone. `null` when the data folder lacks the page's tables: the page then names them |
@@ -155,7 +157,7 @@ folder changes nothing, with these exceptions:
   `GridFightScoreReward`, `GridFightVictoryBonus`, `GridFightSettleRank`, `GridFightTutorialStage`, `GridFightGuideQuest`,
   `GridFightSeasonGuideQuest`, `CycleScoreReward`, `ConstValueCommon`, `OfferingTypeConfig`, `OfferingLevelConfig`; for Voyage Companions' Tea Breaks
   `GridFightBonfireEvent`, `GridFightBonfireEventOption`, `GridFightTreasuryInfo`; `CW_TABLES` in `classify.js`), what belongs to the items
-  (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, all optional: `ITEM_TABLES`;
+  (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, and for readables `LocalbookConfig`, `BookSeriesConfig`, `BookSeriesWorld`, all optional: `ITEM_TABLES`;
   the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories
   (`StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
   optional: `LORE_TABLES`), `AvatarPropertyConfig` (the game's stat names) and
@@ -163,7 +165,7 @@ folder changes nothing, with these exceptions:
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
-  reward and item tables and all others that only `core/cwseason.js`, `core/items.js` and `core/lore.js` read). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js` and `core/lore.js` read). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give, and
   `cwSupplies`, what every run starts with. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -234,8 +236,8 @@ folder changes nothing, with these exceptions:
   `{NICKNAME}` is "Trailblazer" (in English, in every language). `<s>` is shown struck through, `<align>` dropped.
 - **Texts that name other texts** are filled in when a TextMap is read (`fillIn` in `core/indexer.js`; 2026-12-22, for the Items):
   `{TextID#key}` stands for the text with that key, mostly a place; `#{name:…,key}` for one with a number of the player's own in it;
-  `{TEXTJOIN#n}` for a wording the player chooses in the game, here its default (`TextJoinConfig` DefaultItem → `TextJoinItem`; an item's page
-  names the others). Without those tables, or without the text, the marker stays as it is.
+  `{TEXTJOIN#n}` for a wording the player chooses in the game, here its default, or where that is empty the first that is not (`TextJoinConfig` DefaultItem →
+  `TextJoinItem`, `wordings` in `core/text.js`; an item's page names the others). Without those tables, or without the text, the marker stays as it is.
 - Underlined keywords are matched to the text's terms in any script (`termsFor` in `core/terms.js`, used by the page
   and the build): English plurals and word beginnings for Latin script (French l'/d' dropped; a hyphenated word counts
   its parts of 3 letters or more, so German "Wind-WDS-DUR" holds "WDS-DUR"); Russian case and verb endings taken off before comparing; for
@@ -287,7 +289,8 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
   InventoryDisplayTag that lists its ItemSubType). Virtual items (currencies, points, EXP) have a category of their own, which comes first; the rest goes by ItemSubType, else ItemMainType.
 - **Type:** the game's label (`PurposeType` → `ItemPurpose`), which half of the items have; the others' ItemSubType in words (`TYPE_NAME`, by hand, with
   the game's terms), one that is not in that list as its own name with spaces.
-- **Texts:** the page shows description (`ItemDesc`) and lore (`ItemBGDesc`), the table the description or, in grey, the lore.
+- **Texts:** the page shows description (`ItemDesc`) and lore (`ItemBGDesc`), the table the description or, in grey, the lore; for readables, whose description repeats
+  the title, that of their series.
 - **Where to get it:** `ItemComefrom`, in the order of its `Sort`; 1,492 items have rows there.
 - **What it gives** (user, 2026-12-22; `giftReader`): `ItemUseData` has a row with the item's ID, and the item's `UseMethod` says what its UseParam is. `GIVES`, by hand,
   has the four methods that give something, 78 items: FixedRewardGift (every `RewardData` row, 21), PlayerSelectedReward (one of them, 25),
@@ -315,7 +318,7 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
   That the prices start over each day is from the game's message "Today's Trailblaze Power purchase limit reached!" (TextMap 11064846692494174881).
 - **By hand:** the names of the categories that are no inventory tab and `TYPE_NAME`, both in English in every language. A type that is in neither list still
   has a category and a name, as above.
-- **Only in the raw data,** as their meaning is not known for sure: ReturnItemIDList, SellType, UseMethod (but for gifts), ItemGroup, isVisible, and UseMultipleMax and IsAutoUse of ItemUseData.
+- **Only in the raw data,** as their meaning is not known for sure: CustomDataList (but for relic sets, see Links), and UseMultipleMax and IsAutoUse of ItemUseData.
 - **Not in the data folder:** `ItemConfigTrainDynamic` (52 decorations again, without names), `ActivityItemConfigAvatarLD` (its 6 are in
   `ActivityItemConfigAvatar`), the two test tables (no rows with data) and `StaminaItemList`.
 
@@ -333,8 +336,37 @@ Collected by the build (`loreReader` in `core/lore.js`), drawn by `ui/lore.js`; 
 - **"Later in its place":** a part with a `ReplaceID` stands under the part it names, in a box with its own condition (Acheron, Phainon, Evernight, Cyrene). That the game shows it
   instead of the first is concluded from the field's name; Acheron's are the same texts without the blacked-out lines. The page says so.
 - **Light Cones:** `ItemBGDesc` of their item. **Relic sets:** `RelicDataInfo`, for each piece its text and its story; the browser's table goes without these texts (`LORE_FIELDS`), which only this tab shows.
-- **How texts look:** `prose` keeps italics, bold, lines to the right, readings over a word and the two colours the stories use, as the theme's red and gold; descriptions (`gameText`) go without.
+- **How texts look:** see "Texts to read".
 - **Tabs:** `tabsOf` lists a page's tabs, `tabOn` gives the one it shows for a chosen tab, `tabFor` the one chosen after opening another entry. Mechanics pages and items have none and leave the choice for the next entry.
+
+## Readables
+The texts of the 1,140 items of that category, books, letters and notices, on their item pages (user, 2026-12-22). Collected by the build (`bookReader` in `core/books.js`), drawn by
+`ui/books.js`: World and Series among the facts, with links to the other parts, what the series is about, and the text.
+- **Tables:** `LocalbookConfig` has a row per text: BookID is the item's ID, BookContent the text, BookInsideName its title within the series ("Page 1"), LocalBookImagePath the
+  pictures in it. `BookSeriesConfig` has the name, description and world of each of the 849 series (756 have one part, the longest 22), `BookSeriesWorld` the worlds' names and icons.
+  A page shows what is there: without the first table a readable looks like any other item.
+- **Order of the parts:** BookSeriesInsideID, or the IDs where several parts of a series have the same one.
+- **World:** 161 series lack `IsShowInBookshelf`, and some of these have a wrong world: five resumes from the museum in Belobog have The Xianzhou Luofu. So the pages of all 161 say that
+  it can be wrong. That the field is about the game's bookshelf is concluded from its name.
+- **What it is about:** BookSeriesComments of the series. Left out where it only repeats the title or is a placeholder ("None", "N/A"): fewer than 10 characters that three or more of the
+  161 share (`aboutReader` in `core/items.js`). In 11 languages that finds the same 48 series, in Indonesian and Russian 47 of them. Decided once, by the main language.
+- **Versions:** 28 of the texts have parts that differ by what the player did in the game (`{TEXTJOIN#n}`). The text has the default, or where that is empty (names in "Record of the
+  Departed") the first that is not; a box below it lists all. What decides is in no table.
+- **Without a page:** four texts have no item (190418, 190419, 190513, 190623).
+
+## Texts to read
+`prose` in `ui/prose.js` sets stories, lore and readables as the game does; descriptions (`gameText`) go without most of this. Checked by reading the raw texts a second time with other
+code and comparing lines, sides, sizes, colours and readings as drawn: the same for all 1,140 readables in all 13 languages (2026-12-22).
+- **Tags:** italics, bold, underlined, struck through, `<align>`, `<size>`, `<color>`, a reading above a word (`{RUBY_B#…}`), pictures (`{Img#1}`: the first of LocalBookImagePath; without
+  the image its file name). An end without its start is left out. Anything else in < > is text, like the face <(￣︶￣)>.
+- **Colours** are the theme's, as the game's are for its dark pages: red, light blue, gold.
+- **Sizes** are relative to the normal one, which no table gives. Taken: 22. It is more than 20, as the answers in a form are smaller than its headings (190454), and less than 25, as the
+  headlines of a flyer are larger than its text (190106).
+- **Lines:** an aligned part gets a line of its own, as some translations lack the line break before a signature; fewer than 8 characters stay with what is beside them (Portuguese has
+  quotation marks around centred lines). Empty lines at the start and the end are dropped.
+- **Drawings:** a paragraph with three lines in a row that are at least a third signs, of more than one kind, is set in letters of one width. It finds the same two texts in every
+  language: notes for the lyre (190749) and a cow (192002).
+- **Long stretches** without a space (████████…) may break at the end of a line (class `long`). The panel's rule for that must not reach the rest: it also splits words with a reading above them.
 
 ## Additions over the single-file viewer
 The site grew out of a single-file viewer. Text it adds to what that viewer showed carries a class: `sid` (skill IDs, Participant IDs),

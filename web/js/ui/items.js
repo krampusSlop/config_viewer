@@ -11,7 +11,9 @@ import {h, $} from './dom.js';
 import {imgEl, imageFor} from './images.js';
 import {textBody, openEntity} from './text.js';
 import {tableData} from './format.js';
-import {prose} from './lore.js';
+import {prose} from './prose.js';
+import {hasBook, bookOf} from '../core/books.js';
+import {same, bookFacts, bookAbout, bookText} from './books.js';
 import {NO_SEARCH_FILTER} from './search.js';
 import {PREVIEW, renderList} from './sidebar.js';
 import {render, rememberBox} from './app.js';
@@ -61,7 +63,7 @@ function gift(g){
   return [h('h3',null,'What it gives'),part];
 }
 function itemPage(en){
-  const {row:r,from,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),c=en.cat,tab=/^tab\d/.test(c.key);
+  const {row:r,from,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),book=hasBook(en)?bookOf(en):null,c=en.cat,tab=/^tab\d/.test(c.key);
   const pic=[r.ItemFigureIconPath,r.ItemIconPath].find(imageFor);
   const out=h('div',{class:'itempage'},h('div',{class:'head'},pic?imgEl(pic,en.label,'portrait'):null,h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},['Items',en.typeName,en.sub].filter(Boolean).join(' · ')))));
   const facts=[],f=(k,v)=>facts.push(h('dt',null,k),h('dd',null,v)),raw=v=>h('span',{class:'mute small'},' '+v);
@@ -69,6 +71,7 @@ function itemPage(en){
   f('Rarity',[en.sub||'–',raw(r.Rarity)]);
   const kind=[...new Set([r.ItemMainType,r.ItemSubType])].join(' / ');f('Type',[en.typeName,kind===en.typeName?null:raw(kind)]);
   f('Category',[h('button',{class:'link',title:'All of them, in a table',onclick:()=>openItems(c.key)},c.label),tab?raw('tab of the inventory'+(r.isVisible?'':', which does not show this item')):shownIn?raw('in the inventory under '+itemCats().find(x=>x.key===shownIn)?.label):null]);
+  if(book)for(const [k,v] of bookFacts(book,en.label))f(k,v);
   f('Max held',en.max===null?'–':[num(en.max),c.limit?raw('of each one; this tab of the inventory holds '+num(c.limit)+' in all'):null]);
   if(tab&&r.isVisible||r.SellType)f('Salvage or destroy',salvage?['Salvaging gives ',salvage.map((l,i)=>[i?' or ':'',l.map((x,k)=>[k?' + ':'',rewardItem(x)])]),raw(r.SellType)]:r.SellType==='Destroy'?['Can be destroyed, which gives nothing',raw(r.SellType)]:r.SellType?raw(r.SellType):'Not possible');
   if(r.UseMethod)f('Use',[USES[r.UseMethod],raw(r.UseMethod)]);
@@ -80,12 +83,14 @@ function itemPage(en){
   /* CustomDataList: only the entries for "any piece of a relic set" have one, the set's ID (all 256 have its name too) */
   other('Characters',avatar,'Eidolons of');other('Relics',set??(r.ItemSubType==='RelicSetShowOnly'?(r.CustomDataList||[])[0]:undefined),'Relic set');
   out.append(h('dl',{class:'facts'},facts));
-  /* the texts: one that is only the name again (readables), or the same twice, says nothing new */
-  const own=k=>r[k]&&richText(r[k])!==undefined?richText(r[k]):undefined,desc=own('ItemDesc'),lore=own('ItemBGDesc');
+  /* the texts: the same twice says nothing new, nor does a readable's name again */
+  const own=k=>{const t=r[k]?richText(r[k]):undefined;return book&&same(t,en.label)?undefined:t},desc=own('ItemDesc'),lore=own('ItemBGDesc'),about=book&&bookAbout(book,en.label,desc!==undefined);
   if(desc!==undefined)out.append(h('div',{class:'cap'},desc===lore?'Description and lore':'Description'),textBody(r.ItemDesc));
   if(lore!==undefined&&lore!==desc)out.append(h('div',{class:'cap'},'Lore'),prose(lore));
-  if(desc===undefined&&lore===undefined)out.append(h('p',{class:'mute'},'It has no description in the data.'));
+  if(about)out.append(...about);
+  if(desc===undefined&&lore===undefined&&!about)out.append(h('p',{class:'mute'},'It has no description in the data.'));
   if(choices)out.append(h('p',{class:'small mute'},'The player chooses a wording in these texts. Shown is the first; there '+(choices.length>1||choices[0].length>2?'are':'is')+': '+choices.map(l=>l.map(gameName).filter(Boolean).map(t=>'“'+t+'”').join(', ')).join('; ')+'.'));
+  if(book)out.append(h('div',null,bookText(book)));
   if(gives)out.append(h('div',null,gift(gives)));
   out.append(h('h3',null,'Where to get it'));
   if(from)out.append(h('ul',{class:'sources'},from.map(x=>h('li',null,textBody(x.Desc)))));
@@ -93,7 +98,8 @@ function itemPage(en){
   if(sale)out.append(refills(sale));
   const {__file,...row}=r;
   const each=(l,name)=>(l||[]).map((x,i)=>[name+' row'+(l.length>1?' '+(i+1):''),x]);
-  out.append(tableData([[stem(__file||'')+' row',row],...each(from,'ItemComefrom'),...each(gives&&gives.raw,gives&&gives.how==='groups'?'ItemGiftPackData':'ItemUseData')]));
+  out.append(tableData([[stem(__file||'')+' row',row],...each(from,'ItemComefrom'),...each(gives&&gives.raw,gives&&gives.how==='groups'?'ItemGiftPackData':'ItemUseData'),
+    ...(book?[['LocalbookConfig row',book.row],['BookSeriesConfig row',book.series],['BookSeriesWorld row',book.world]]:[])]));
   return out;
 }
 /* Trailblaze Power: what each refill of a day costs (StaminaSaleConfig: Times, Price as item -> number, ToStamina) */

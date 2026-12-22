@@ -6,13 +6,14 @@
      items, text/<lang>/items   the index: what lists, search and links need, and the names
      text/<lang>/itemtexts      a text for each item, for the table on the search page
      item/<n>                   the rows, PIECE items each, with what belongs to them: where to get them, a relic's set, what a gift holds
+     book/<n>                   the texts of readables, with their series (core/books.js)
    Other tables, by name (classify.js ITEM_TABLES): ItemPurpose (itemPurpose: the game's label of an item, "Rare currency"), InventoryTabData (itemTab: the
    tabs of the game's inventory), ItemComefrom (itemFrom), RelicConfig (relicItem: a relic's set), PlayerLevelConfig (playerLevel),
    StaminaSaleConfig (staminaSale: the refills of Trailblaze Power), TextJoinConfig and TextJoinItem (textJoin, textJoinItem: wordings
    the player chooses, see indexer.js fillIn), ItemUseData and ItemGiftPackData (itemUse, giftPack: what using an item gives), ItemComposeConfig
-   and ItemComposeTag (compose, composeTag: the names of the kinds of food). All of them are read by the build only (build-data.mjs BUILD_ONLY). */
+   and ItemComposeTag (compose, composeTag: the names of the kinds of food), and those of core/books.js. All of them are read by the build only (build-data.mjs BUILD_ONLY). */
 import {S} from './state.js';
-import {rows, text, keyText} from './text.js';
+import {rows, text, keyText, wordings, noTags} from './text.js';
 import {gameName} from './entities.js';
 import {need} from './remote.js';
 import {questReader} from './cwseason.js';
@@ -91,13 +92,15 @@ function itemRows(){
   const order=[...BEFORE.map(c=>c[0]),...list.map(t=>'tab'+t.ID),...AFTER.map(c=>c[0])];
   return [...by.values()].map(row=>({row,cat:categoryOf(row,list)})).sort((a,b)=>order.indexOf(a.cat)-order.indexOf(b.cat)||a.row.ID-b.row.ID);
 }
-/* the index: one list per field, all in the order of itemRows */
-function itemIndex(list){
+/* the index: one list per field, all in the order of itemRows; books: the same with each item's text, or null (core/books.js) */
+function itemIndex(list,books){
   const cats=[...new Set(list.map(x=>x.cat))],types=[...new Set(list.map(x=>typeKey(x.row)))],limit=new Map(tabs().map(t=>['tab'+t.ID,t.DisplayCapacityLimit])),effects=foodEffects(list).map(([g])=>g);
   return {piece:PIECE,cats:cats.map(key=>[key,list.filter(x=>x.cat===key).length,limit.get(key)||0]),types,id:list.map(x=>x.row.ID),cat:list.map(x=>cats.indexOf(x.cat)),type:list.map(x=>types.indexOf(typeKey(x.row))),
     stars:list.map(x=>STARS[x.row.Rarity]||0).join(''),max:list.map(x=>x.row.PileLimit??null),icon:list.map(x=>x.row.ItemIconPath||''),
     /* of a food the number of its effect in effects, from 1 */
-    effects,effect:list.map(({row:r})=>r.ItemSubType==='Food'?effects.indexOf(r.ItemGroup)+1:0)};
+    effects,effect:list.map(({row:r})=>r.ItemSubType==='Food'?effects.indexOf(r.ItemGroup)+1:0),
+    /* 1: it has a text to read */
+    book:books.map(b=>b?1:0).join('')};
 }
 /* in the language of the TextMap at hand: the categories' and types' names, and the items' */
 function categoryNames(cats){
@@ -109,14 +112,25 @@ function itemNames(list,{types}){
   /* a purpose can have two lines: "Trace Material" over "Light Cone Ascension Material" */
   return {types:types.map(k=>purpose.has(k)&&(gameName(purpose.get(k).PurposeText)||'').split(/\s*(?:\\n|\n)\s*/).filter(Boolean).join(', ')||typeName(sub.get(k))),
     effects:foodEffects(list).map(([g,key])=>key&&keyText(key)||'Group '+g),
-    /* a few names are broken into two lines (German "Memchelin-4-Sterne-", "Auszeichnung") */
-    names:list.map(x=>(gameName(x.row.ItemName)||'').replace(/-\\n/g,'-').replace(/\s*\\n\s*/g,' '))};
+    names:list.map(x=>lineName(x.row.ItemName)||'')};
 }
-/* each item's description, or its lore where it has none, as plain text: at[i] is 0 (no text), n (texts[n-1]) or -n (the same, but lore) */
+/* a few names are broken into two lines (German "Memchelin-4-Sterne-", "Auszeichnung") */
+const lineName=x=>gameName(x)?.replace(/-\\n/g,'-').replace(/\s*\\n\s*/g,' ');
+/* a series of readables -> what it is about, or undefined. Many that the game's bookshelf leaves out have a mere "None" or "N/A" there: a
+   few letters that three or more of them share, in every language */
+function aboutReader(){
+  const plain=s=>s.IsShowInBookshelf?'':noTags(text(s.BookSeriesComments)).trim(),shared=new Map();
+  for(const s of rows('bookSeries')){const t=plain(s);shared.set(t,(shared.get(t)||0)+1)}
+  const none=t=>t&&t.length<10&&shared.get(t)>2;
+  return s=>s&&text(s.BookSeriesComments)!==undefined&&!none(plain(s))?s.BookSeriesComments:undefined;
+}
+/* each item's description, or its lore where it has none, as plain text: at[i] is 0 (no text), n (texts[n-1]) or -n (the same, but lore).
+   A readable's own is its title again, so it has that of its series */
 function itemTexts(list){
   /* without what is struck through ("a renowned <s>chef</s>healer") */
-  const texts=[],no=new Map(),plain=x=>String(text(x)??'').replace(/<s>[\s\S]*?<\/s>/g,'').replace(/<[^>]*>/g,'').replace(/\{NICKNAME\}/g,'Trailblazer').replace(/(?:\\n|\s)+/g,' ').trim();
-  const at=list.map(({row})=>{const desc=plain(row.ItemDesc),t=desc||plain(row.ItemBGDesc);if(!t)return 0;if(!no.has(t))no.set(t,texts.push(t));return desc?no.get(t):-no.get(t)});
+  const texts=[],no=new Map(),plain=x=>noTags(String(text(x)??'').replace(/<s>[\s\S]*?<\/s>/g,'')).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/(?:\\n|\s)+/g,' ').trim();
+  const read=aboutReader(),series=new Map(rows('bookSeries').map(s=>[s.BookSeriesID,read(s)])),about=new Map(rows('book').map(b=>[b.BookID,series.get(b.BookSeriesID)]));
+  const at=list.map(({row})=>{const desc=plain(about.get(row.ID))||plain(row.ItemDesc),t=desc||plain(row.ItemBGDesc);if(!t)return 0;if(!no.has(t))no.set(t,texts.push(t));return desc?no.get(t):-no.get(t)});
   return {texts,at};
 }
 /* a reward (RewardData), its items by name and picture; relics and Light Cones also with their stars, as the pieces of one set have the
@@ -170,13 +184,18 @@ function familyReader(){
     return l.filter(x=>x.ID!==r.ID).sort((a,b)=>STARS[a.Rarity]-STARS[b.Rarity]).map(x=>({id:x.ID,name:x.ItemName,icon:x.ItemIconPath,stars:STARS[x.Rarity]}));
   };
 }
+/* texts -> the wordings their varying parts can have ({TEXTJOIN#n}, text.js): a list for each part, the one shown first */
+function wordingReader(){
+  const join=new Map(rows('textJoin').map(r=>[r.TextJoinID,r])),part=new Map(rows('textJoinItem').map(r=>[r.TextJoinItemID,r.TextJoinText]));
+  return texts=>[...new Set(texts.flatMap(t=>t&&S.joined?.get(String(t.Hash))||[]))].map(id=>wordings(join.get(id),x=>text(part.get(x))).map(x=>part.get(x)).filter(Boolean));
+}
 /* what belongs to an item beside its row: where to get it (ItemComefrom), what using or salvaging it gives, its other rarities, the tab that shows a currency, a relic's set, the character whose Eidolons it unlocks
    (AvatarRankConfig UnlockCost, and AvatarExRankConfig, whose field names are scrambled), the refills of Trailblaze Power (StaminaSaleConfig), and the wordings the player can choose from
    where its texts have one ({TEXTJOIN#n}). POWER is the one ID written here: no table says which item StaminaSaleConfig refills */
 const POWER=11;
 function itemMore(){
   const from=new Map(),avatar=new Map(),gives=giftReader(),salvage=salvageReader(),family=familyReader(),list=tabs(),sale=rows('staminaSale').map(({__file,...x})=>x).sort((a,b)=>a.Times-b.Times),
-    set=new Map(rows('relicItem').map(r=>[r.ID,r.SetID])),join=new Map(rows('textJoin').map(r=>[r.TextJoinID,r])),part=new Map(rows('textJoinItem').map(r=>[r.TextJoinItemID,r.TextJoinText]));
+    set=new Map(rows('relicItem').map(r=>[r.ID,r.SetID])),vary=wordingReader();
   for(const r of rows('itemFrom')){if(!from.has(r.ID))from.set(r.ID,[]);from.get(r.ID).push(r)}
   /* the first row counts: trial characters, whose rows come later, name the same items */
   const unlocks=(id,who)=>{if(!avatar.has(id))avatar.set(id,who)};
@@ -184,7 +203,7 @@ function itemMore(){
   for(const k of rows('avatarExRank'))for(const x of Object.values(k.__raw||{}))if(x&&x.ItemID)unlocks(x.ItemID,k.AvatarID);
   return r=>{
     const f=(from.get(r.ID)||[]).slice().sort((a,b)=>a.Sort-b.Sort).map(({__file,...x})=>x);
-    const chosen=[...new Set(['ItemName','ItemDesc','ItemBGDesc'].flatMap(k=>r[k]&&S.joined?.get(String(r[k].Hash))||[]))].map(id=>(join.get(id).TextJoinItemList||[]).map(x=>part.get(x)).filter(Boolean));
+    const chosen=vary([r.ItemName,r.ItemDesc,r.ItemBGDesc]);
     /* the category of all others is their tab */
     const tab=r.isVisible&&categoryOf(r,list)==='currencies'?tabOf(r,list):undefined;
     const more={from:f.length?f:undefined,gives:gives(r),salvage:salvage(r),family:family(r),tab:tab&&'tab'+tab.ID,set:r.ItemMainType==='Relic'?set.get(r.ID):undefined,avatar:avatar.get(r.ID),sale:r.ID===POWER&&sale.length?sale:undefined,choices:chosen.length?chosen:undefined};
@@ -206,4 +225,4 @@ const itemEnts=()=>need('items');
 const itemById=id=>itemEnts().find(e=>e.id===id);
 function itemData(en){const p=need('item:'+en.piece);return {row:p.rows[en.at],...(p.more[en.at]||{})}}
 
-export {PIECE, STARS, itemsByID, itemRows, itemIndex, categoryNames, itemNames, itemTexts, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};
+export {PIECE, STARS, itemsByID, itemRows, itemIndex, categoryNames, itemNames, lineName, aboutReader, itemTexts, wordingReader, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};
