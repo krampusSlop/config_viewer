@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js');
+  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{versionOf}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -90,7 +90,13 @@ async function build(id,tmp,log){
   rebuild();
   if(!state.textmap)log('warning: no TextMap found, text will appear as hashes');
 
-  const textmap=state.textmap||{};
+  /* past endgame rotations (core/endgame.js) bring the texts of their time along, in every language */
+  const oldTexts=takeOldTexts(state.tables.oldRotation||[]),textmap=Object.assign(state.textmap||{},oldTexts[lang]);
+  /* the tables that are not those that their values were compared with (endgame_history.mjs writes git's name of each file's content):
+     what has changed since is missing from them, which their pages and the log say */
+  const compared=((state.tables.oldRotationTables||[])[0]||{}).ComparedWith||{},endgameTables=[...state.files.keys()].filter(f=>Object.hasOwn(compared,stem(f))&&!versionOf(f)).filter(f=>{
+    const b=fs.readFileSync(path.join(config.dataDir,f));return crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')!==compared[stem(f)]}).map(stem);
+  if(endgameTables.length)log('warning: the values of past endgame rotations were compared with other tables ('+endgameTables.join(', ')+'); run endgame_history.mjs again');
   fs.rmSync(tmp,{recursive:true,force:true});
   let bytes=0,count=0;
   const write=(name,value)=>{const p=path.join(tmp,name+'.json');fs.mkdirSync(path.dirname(p),{recursive:true});const s=JSON.stringify(value);bytes+=s.length;count++;fs.writeFileSync(p,s)};
@@ -124,7 +130,7 @@ async function build(id,tmp,log){
   const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
-    'story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
+    'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
@@ -381,7 +387,7 @@ async function build(id,tmp,log){
     return o;
   });
   write('search',search);
-  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
   write('imagepaths',[...images].sort());
   write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 
@@ -480,7 +486,7 @@ async function build(id,tmp,log){
   for(const l of languages.slice(1)){
     const t1=Date.now(),map={};
     for(const f of textFiles.get(l))try{addTexts(map,f,parseGame(fs.readFileSync(path.join(config.dataDir,f),'utf8')))}catch(e){failed.push(f+': '+e.message)}
-    fillIn(map);
+    Object.assign(map,oldTexts[l]);fillIn(map);
     for(const c of chunks)write(`text/${l}/${c.name}`,pick(c.keys,map));
     const saved={textmap:state.textmap,ents:state.ents,idx:state.idx,lc:state.lc,relics:state.relics,sel:state.sel};
     state.textmap=map;state.idx=new Map();buildEntities();writeNames(l);const aliases=writeAliases(l,map);Object.assign(state,saved);

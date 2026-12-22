@@ -3,7 +3,7 @@ import {withIcon, imgEl} from './images.js';
 import {guard} from '../core/remote.js';
 import {evaluate, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
-import {rows, text, richText} from '../core/text.js';
+import {rows, currentRows, text, richText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
@@ -51,11 +51,11 @@ function eliteInfo(id){
   const i=byKey('infElite','EliteGroup').get(id);if(i)return {id,row:i,table:'InfiniteEliteGroup'};
   return {id,row:null,table:null};
 }
-/* first row per key, built once per load */
+/* first row per key, built once per load; for a past version of an endgame rotation the rows of then (core/endgame.js) */
 function byKey(kind,key){
   const k=kind+'|'+key;let m=S.idx.get(k);
-  if(!m){m=new Map();for(const r of rows(kind))if(!m.has(r[key]))m.set(r[key],r);S.idx.set(k,m)}
-  return m;
+  if(!m){m=new Map();for(const r of currentRows(kind))if(!m.has(r[key]))m.set(r[key],r);S.idx.set(k,m)}
+  return S.old&&S.old.has(kind)?S.old.map(kind,m):m;
 }
 /* marks a stat that leaves out a flat modifier */
 const warnMark=notes=>h('span',{class:'warn',title:'May differ in game: '+notes.join('; '),'aria-label':'Warning: '+notes.join('; ')},'!');

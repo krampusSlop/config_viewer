@@ -18,6 +18,8 @@
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
+  Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
+  (the values of then); see "Past versions of endgame rotations".
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
 
 ## Loading: Pending
@@ -71,14 +73,17 @@ run of the server reload once it is back.
 
 ## Addresses
 `#/characters/1504?tab=abilities&def=NAME`, `#/monsters/ID?variant=ID`, `#/files/PATH`, `#/stages/as/3022/DIFFICULTY`.
-`version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
+`#/stages/pf/2027/20274/4.6v2` is a past endgame rotation as it was in a version it ran in (`4.6v2`: the second state within 4.6;
+`3.4` for "3.4 – 3.5"), `#/stages/pf/2027/20274/current` with the current values; without that part the page picks (see "Past versions of
+endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
 `#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
 `#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
 tab of the game's inventory, or a key in `core/items.js`; `type`, `effect` (food: its ItemGroup, `effect=2000,2003`), `world` (readables: the number in BookSeriesWorld, `world=2,5`) and
 `bookshelf` (readables: `yes` or `no`) count only with a category; `sort` is `name`, `rarity`, `max` or `id`.
 A monster opened from a stage adds `stage=STAGEID&wave=N[&group=I]&from=pf-2010`: the stage values are rebuilt from the stage
 data (`ctxFromLink`), `group` picks the monster group in a wave with several (own elite ratio), `from` is the stage page for
-"Back to stage". A link shows a plainer banner title ("Pure Fiction · stage … · wave 2"). "Show without stage" drops the
+"Back to stage", with the version where there is one (`from=pf-2027-20274-4.6v2`; without it the values are the current ones, as links from
+before the versions showed). A link shows a plainer banner title ("Pure Fiction · stage … · wave 2"). "Show without stage" drops the
 parameters. Sliders, scroll and the full stage title are in `history.state`: they survive Back, Forward and reload, not links.
 `#/cw` is the Currency Wars section's landing page (`S.cwView` "home"), `#/cw/characters`, `#/cw/equipment` and
 `#/cw/plot-armor` those of characters, equipment and Plot Armor, `#/cw/character/ID?version=off-field` a character page (the
@@ -132,7 +137,8 @@ Known cost: a new data build changes every file's address, so after an update re
 files and everything else. Files are recognised by their content (`web/js/core/classify.js`), so moving a file to another
 folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
-  `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `MazeBuff`, `CocoonConfig`,
+  `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `ScheduleDataGlobal` (optional: the dates of the few
+  rotations that have only a `GlobalScheduleID`), `MazeBuff`, `CocoonConfig`,
   `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, `PlayerLevelConfig`, all optional:
   `core/corrosion.js`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
   `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
@@ -199,6 +205,8 @@ folder changes nothing, with these exceptions:
   later version (Season 2's Advantages took over the keys of Season 1's), so each text of an older version is also filed under
   "4.6|<hash>", and the rows of its tables refer to it so (`addTexts`, `withOldTexts` in `core/indexer.js`); a row's raw data on
   a page shows the plain hash. Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
+- **`Endgame/`** (optional): what was different in past endgame rotations while they ran, a file per rotation, made by a script from the
+  history of the game's files; not files of the game. See "Past versions of endgame rotations".
 - **Folder names** only show in the site: an Ability file's address is its path inside the data folder
   (`#/files/Config/ConfigAbility/…`, so moving it changes its address); a skill pool's subtitle is its folder (none for
   `ConfigCommonSkillPool`); pools in `FateRin` or `GridFight` folders are hidden from the lists; two Ability files with
@@ -266,6 +274,36 @@ folder changes nothing, with these exceptions:
 The site was built and tested with a hand-picked data folder (tables, the configs and ability files it uses, and the
 TextMaps of 13 languages). Pointing `dataDir` at a whole game data dump has not been tried: it would bring thousands of
 files the site does not use.
+
+## Past versions of endgame rotations
+The game has one row per enemy, skill, buff and wave, so an update that changes one also changes the rotations that had it before. A past
+rotation in which something was different has buttons under its dates: each version it ran in, and "Current" (user, 2026-12-22: "for each one
+that there is a difference, there should be a toggle between the versions during which it ran and the current version"). A version with two
+states has a button for each ("4.6", "4.6 v2"); versions with the same differences share one ("3.4 – 3.5"). A rotation without differences
+has no buttons.
+
+A rotation that ended before the oldest files there are is compared with those: "2.6, oldest files". That is the nearest to what it had, but
+not known to be it, and the page says so. The number is that of the oldest upload in the history, so it follows by itself if older ones are added.
+- **The files:** `Endgame/<mode>-<ID>.json` in the data folder, made by `endgame_history.mjs`, a script kept outside the project: it reads the
+  uploads of the game's files (a git history, so far from 2.6 on) and writes, per version, only the fields that differ from the current tables:
+  `{Rotation:"pf-2027", Versions:[{Label:"4.6 v2", From:"2026-10-19 15:55", Files:[…], Tables:{StageInfiniteWaveConfig:[{InfiniteWaveID, MaxMonsterCount, Where}]}}]}`.
+  `null` is a field that a row did not have then; a changed name or description is in place, in every language (`{"Text":{"EN":…}}`), and only
+  comes with other numbers: a new wording alone is no difference. `NoFilesBefore`: the rotation began before the oldest upload.
+  `EndedBefore`: it was over by then, so its only version is that upload.
+- **After an update of the data folder** the script has to run again, as the differences are to the current tables. `compared_with.json` has
+  the git hash of each table it compared with. The build compares them with the tables it reads: where they differ it logs a warning, and the
+  endgame pages say so (`boot.endgameTables`). Without the folder there are no buttons, and everything else is as before.
+- **The values of then** are laid over the tables while a page is built: `S.old` (`oldValues` in `core/endgame.js`), set anew by each build of a
+  page. `rows()`, `byKey()` and `monsterView()` give copies of the rows with the values of then, so every page part works without knowing of
+  it. What is cached for later pages must come from `currentRows()`. A table that gets such values needs its key in `KEY` (`core/endgame.js`)
+  and its fields in the script.
+- **Which version a page shows:** the one in the address (`S.stageNav.version`), else the last one it ran in, and while it runs the current
+  values. An enemy opened from there has the same version (`versionFrom` in `ui/stages.js`), with the buttons in its stage banner; so do its
+  summons. Another variant picked on that page that the stage does not have shows its current values (`otherVariant`).
+- **A mistake in the game's table:** since 4.6 the waves of stage 30301011 (Pure Fiction 2003) stand under `_CreateBattleEvent` instead of
+  `_StageInfiniteGroup`. `stageData` in `ui/stages.js` and the script read a Battle Event that does not exist, but is a wave group, as the
+  stage's waves; the page has a note.
+- **Not covered:** the ability files on the Abilities tab are the current ones, with the numbers of then where these come from a table.
 
 ## Modifiers' in-battle statuses
 A modifier the game shows as a status has a row in MonsterStatusConfig (monsters), AvatarStatusConfig (characters) or

@@ -3,7 +3,9 @@ import {xxh64, val} from './decode.js';
 import {S} from './state.js';
 
 /* the build holds every table in S.tables; in the browser tables arrive on demand */
-const rows=k=>S.remote?tableRows(k):S.tables[k]||[];
+const currentRows=k=>S.remote?tableRows(k):S.tables[k]||[];
+/* on a page that shows a past version of an endgame rotation, with the values of then (core/endgame.js) */
+const rows=k=>S.old?S.old.rows(k,currentRows(k)):currentRows(k);
 /* <unbreak> only controls line wrapping in game, so it is dropped from every text */
 /* Himeko • Nova's in-text icon is shown as ✵ (U+2735), a similar-looking character */
 /* Markers in game text: the Trailblazer's pronouns ({F#her}{M#him}, shown as her/him; a lone one such as the Russian
@@ -30,4 +32,4 @@ function wordings(row,get){
   return [shown,...all.filter(x=>x!==shown)];
 }
 
-export {rows, wordings, noTags, noWrapTags, noRuby, text, keyText, richText, richKeyText};
+export {rows, currentRows, wordings, noTags, noWrapTags, noRuby, text, keyText, richText, richKeyText};

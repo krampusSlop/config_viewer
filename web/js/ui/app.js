@@ -8,7 +8,7 @@ import {imgEl} from './images.js';
 import {overview} from './overview.js';
 import {abilitiesTab} from './ability.js';
 import {textTab} from './text.js';
-import {renderStageList, stagesPage, stageBanner} from './stages.js';
+import {renderStageList, stagesPage, stageBanner, versionFrom, otherVariant} from './stages.js';
 import {trackPlace, settlePlace, setRendering, resolveDef, resolveStage} from './router.js';
 import {Pending, loadAll} from '../core/remote.js';
 import {homePage} from './home.js';
@@ -49,7 +49,8 @@ function render(){
   prefetchFor();
   const attempt=()=>{
     if(mine!==turn)return;
-    let page;
+    /* the current values, unless the page shows a past version of an endgame rotation (core/endgame.js) */
+    let page;S.old=null;
     try{page=[crumbs(),...buildPage()].filter(Boolean)}
     catch(e){
       if(e instanceof Pending){document.body.classList.add('waiting');loadAll(e.keys).then(attempt,fail);return}
@@ -86,7 +87,11 @@ function buildPage(){
   resolveDef();
   if(S.mode==='cw')return [cwPage()];
   const en=S.sel;
-  if(en&&en.group==='Monsters'&&S.mode==='viewer')resolveStage();
+  let version=null;
+  if(en&&en.group==='Monsters'&&S.mode==='viewer'){
+    version=versionFrom((S.wantStage||S.stageCtx||{}).from);resolveStage();
+    if(!S.stageCtx)S.old=version=null;else if(version&&otherVariant(monsterView(en),S.stageCtx)){S.old=null;version.other=true}
+  }
   if(!en||S.mode==='home')return [homePage()];
   if(en.group==='Items')return [itemPage(en)];
   if(en.group==='Mechanics')return [h('div',{class:'head'},h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},en.group))),mechanicsPage(en)];
@@ -100,9 +105,9 @@ function buildPage(){
   const v=monster?mv:hasNova(en)&&(S.nova[en.key]??en.sub!=='Trial')?novaView(en):en;
   const versions=hasNova(en)?h('div',{class:'row versions',role:'group','aria-label':'Character version'},[[false,'Normal'],[true,'Novaflare']].map(([k,l])=>{const on=!!v.nova===k;return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(on)return;S.nova[en.key]=k;S.def=null;S.skillLevel=null;render()}},l)})):null;
   const picker=monster&&en.variants.length>1?h('div',{class:'row versions'},h('label',null,'Variant ',h('select',{id:'variant',onchange:e=>{S.variant[en.key]=+e.target.value;render()}},
-    en.variants.map(r=>h('option',{value:r.MonsterID,selected:r===v.row},r.MonsterID+' · '+(gameName(r.MonsterName)||'unnamed'))))),h('span',{class:'mute small'},en.variants.length+' variants')):null;
+    en.variants.map(r=>h('option',{value:r.MonsterID,selected:r.MonsterID===v.row.MonsterID},r.MonsterID+' · '+(gameName(r.MonsterName)||'unnamed'))))),h('span',{class:'mute small'},en.variants.length+' variants')):null;
   if(!monster)S.stageCtx=null;
-  return [head,...[versions,picker,monster?stageBanner():null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):textTab(v)];
+  return [head,...[versions,picker,monster?stageBanner(version,mv):null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):textTab(v)];
 }
 
 export {render, rememberBox};

@@ -101,8 +101,8 @@ function shortBlock(row,f,params,key,title){
   d.addEventListener('toggle',()=>{S.openShort[key]=d.open});
   return d;
 }
-/* a Currency Wars entry opens in its own section */
-function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);Object.assign(S,{sel:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
+/* a Currency Wars entry opens in its own section; an enemy as it was in a past version (core/endgame.js view) is its entry */
+function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);Object.assign(S,{sel:e.group==='Monsters'?S.ents[e.no]:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));

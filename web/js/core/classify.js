@@ -4,7 +4,7 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeGroupConfig:'chGroup',ChallengeStoryGroupConfig:'chGroup',ChallengeBossGroupConfig:'chGroup',ChallengeMazeConfig:'chMaze',ChallengeStoryMazeConfig:'chMaze',ChallengeBossMazeConfig:'chMaze',
   ChallengeStoryGroupExtra:'chGroupExtra',ChallengeBossGroupExtra:'chGroupExtra',ChallengeStoryMazeExtra:'chMazeExtra',ChallengeBossMazeExtra:'chMazeExtra',
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
-  ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo',
+  ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',ScheduleDataGlobal:'scheduleGlobal',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo',
   /* Voracity Corrosion (core/corrosion.js): the enemies that have it per stage, the values and the text of each level */
   StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff',
   /* Aha's support against it: the buff for each progress of the event (ui/mechanics.js) */
@@ -100,7 +100,11 @@ const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1];
    Simulated Universe and other modes, raid targets, … Several share AvatarMazeBuff's shape, so they go by name */
 const PARAM_TABLES=new Set(['RogueMazeBuff','RogueMagicMazeBuff','FateMazeBuff','EvoBdSCMazeBuff','EvolveBuildMazeBuff','RaidTargetConfig','AetherDividePassiveSkill','BattleActionEventConfig',
   'GridFightEquipMazebuff','GridFightPortalMazebuff','GridFightTalentMazebuff','GridFightProjMazebuff']);
+/* past endgame rotations with what was different while they ran, and the tables these were compared with (core/endgame.js); by their
+   layout, as they are not the game's files */
+const oldRotationKind=d=>!isObj(d)?null:typeof d.Rotation==='string'&&Array.isArray(d.Versions)?'oldRotation':isObj(d.ComparedWith)?'oldRotationTables':null;
 function classify(name,d){
+  if(oldRotationKind(d))return oldRotationKind(d);
   if(versionOf(name)&&!/^TextMap/i.test(stem(name)))return OLD_TABLES[stem(name)]||'other';
   if(Array.isArray(d)&&PARAM_TABLES.has(stem(name)))return 'abilityParams';
   if(/\.layout$/i.test(stem(name)))return 'layout';

@@ -23,13 +23,15 @@ const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v])
 const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Items':'items','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
 const SECTION_KEYS=['eow','moc','pf','as','aa'];
+/* a version in an address (core/endgame.js versionId) */
+const VERSION=/^(current|\d+\.\d+(v\d+)?)$/;
 const enc=x=>encodeURIComponent(x).replace(/%2F/g,'/').replace(/%20/g,'+');
 const dec=x=>{try{return decodeURIComponent(x.replace(/\+/g,' '))}catch{return x}};
 
-/* the stage page as it is now, e.g. "as/3022/1" */
+/* the stage page as it is now, e.g. "as/3022/1", or "as/3008/30108012/3.2" with a version of a past rotation (core/endgame.js) */
 function stagePath(){
-  const sec=S.stageNav.section,g=S.stageNav.group[sec],d=g===undefined?undefined:S.stageNav.diff[sec+':'+g];
-  return sec+(g===undefined?'':'/'+g)+(d===undefined?'':'/'+d);
+  const sec=S.stageNav.section,g=S.stageNav.group[sec],k=sec+':'+g,d=g===undefined?undefined:S.stageNav.diff[k],v=d===undefined?undefined:S.stageNav.version[k];
+  return sec+(g===undefined?'':'/'+g)+(d===undefined?'':'/'+d)+(v===undefined?'':'/'+v);
 }
 /* ability files are addressed by path, which holds slashes, so the tab goes in the query for every entity */
 function urlOf(){
@@ -109,7 +111,11 @@ function readUrl(hash){
     const num=x=>/^\d+$/.test(x)?+x:x;
     if(parts[1]&&!SECTION_KEYS.includes(parts[1]))return false;
     S.mode='stages';const sec=parts[1]||S.stageNav.section;S.stageNav.section=sec;
-    if(parts[2]!==undefined){S.stageNav.group[sec]=num(parts[2]);if(parts[3]!==undefined)S.stageNav.diff[sec+':'+parts[2]]=num(parts[3])}
+    if(parts[2]!==undefined){
+      const k=sec+':'+parts[2];S.stageNav.group[sec]=num(parts[2]);if(parts[3]!==undefined)S.stageNav.diff[k]=num(parts[3]);
+      /* without a version: the one the page shows by itself */
+      if(VERSION.test(parts[4]||''))S.stageNav.version[k]=parts[4];else delete S.stageNav.version[k];
+    }
     return true;
   }
   const group=GROUP[parts[0]],id=parts.slice(1).join('/');if(!group)return false;
@@ -121,19 +127,21 @@ function readUrl(hash){
   if(q.version)S.nova[e.key]=q.version==='novaflare';else delete S.nova[e.key];
   if(q.def)S.wantDef={name:q.def,n:+q.n||1};
   const num=x=>/^\d+$/.test(x||'')?+x:undefined;
-  if(group==='Monsters'&&num(q.stage))S.wantStage={stage:num(q.stage),wave:num(q.wave),group:num(q.group),from:/^[a-z]+(-\w+){0,2}$/.test(q.from||'')?q.from.replace(/-/g,'/'):undefined};
+  if(group==='Monsters'&&num(q.stage))S.wantStage={stage:num(q.stage),wave:num(q.wave),group:num(q.group),from:/^[a-z]+(-\w+){0,2}(-[\w.]+)?$/.test(q.from||'')?q.from.replace(/-/g,'/'):undefined};
   return true;
 }
 
+/* the version in the address of a stage page */
+const versionIn=from=>String(from||'').split('/')[3]||'';
 const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
-  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title,S.sel&&S.variant[S.sel.key]]
-  :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff]);
+  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title+'|'+versionIn(S.stageCtx.from),S.sel&&S.variant[S.sel.key]]
+  :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff,S.stageNav.version]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
 const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
 function applySnap(p){
   if(/^Items:/.test(p.sel||'')&&hasItems())itemEnts();
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:copy(p.stageNav),variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:{version:{},...copy(p.stageNav)},variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
     searchFilter:copy({...NO_SEARCH_FILTER,...p.searchFilter}),searchAll:{},cwSeason:p.cwSeason,
     cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
@@ -145,8 +153,10 @@ function openStagePath(from){
 /* called inside the page render, where waiting for stage data is fine; a linked stage sets the level slider like a click does */
 function resolveStage(){
   const w=S.wantStage;if(!w)return;
-  const ctx=ctxFromLink(w);S.wantStage=null;S.stageCtx=ctx;
-  if(ctx&&S.sel)S.levels[S.sel.key]=ctx.level;
+  const ctx=ctxFromLink(w);S.wantStage=null;S.stageCtx=ctx;if(!ctx||!S.sel)return;
+  /* was: the same place in another version (ui/endgame.js); its title stays, and so does another level picked on the slider */
+  const k=S.sel.key,was=w.was;if(was)ctx.title=was.title;
+  if(!was||S.levels[k]===was.level)S.levels[k]=ctx.level;
 }
 /* called inside the page render, where waiting for the index is fine */
 function resolveDef(){

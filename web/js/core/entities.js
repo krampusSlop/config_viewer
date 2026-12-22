@@ -123,8 +123,9 @@ function monsterEntities(){
 }
 function monsterView(en){
   if(!en||en.group!=='Monsters')return en;
-  const row=en.variants.find(r=>r.MonsterID===S.variant[en.key]);
-  return row?Object.assign({},en,{row}):en;
+  const row=en.variants.find(r=>r.MonsterID===S.variant[en.key]),view=row?Object.assign({},en,{row}):en;
+  /* opened from a past version of an endgame rotation: as it was then (core/endgame.js) */
+  return S.old?S.old.view(view):view;
 }
 /* A variant's OverrideSkillParams replaces skill parameters by position. -1 keeps the skill's own value, as do
    positions past the end of the list. Field names are scrambled: the entry holding the skill ID is that skill's,

@@ -43,8 +43,8 @@ const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwT
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',
   chimeras:'cwChimera cwChimeraPool',evolutions:'cwTraitBonus cwEvolution',trials:'cwTrial cwGives',rewards:'cwGives cwSubTrait',assignments:'cwTrial cwGives cwPal cwPalEff'};
 const STAGE=[...T('invasion invasionParam invasionBuff stageBuff monster monsterTemplate hardLevel eliteGroup infElite monsterSkill'),'stages','scans'];
-const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters'),pf:T('infGroup infWave infMonsters')};
-const CHALLENGE=T('chGroup chMaze schedule chGroupExtra chMazeExtra chTierce');
+const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters oldRotation'),pf:T('infGroup infWave infMonsters')};
+const CHALLENGE=T('chGroup chMaze schedule scheduleGlobal chGroupExtra chMazeExtra chTierce oldRotation');
 function prefetchFor(){
   const keys=['defs','names','enums'];
   /* the table of the items needs nothing else; a search in everything also finds items */
@@ -60,6 +60,7 @@ function prefetchFor(){
   else if(S.mode==='viewer'&&S.sel){
     const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece,...(hasBook(e)?[bookKey(e)]:[])]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
+    if(e.group==='Monsters'&&(S.stageCtx||S.wantStage))keys.push(...T('oldRotation'));
   }
   prefetch(keys);
 }

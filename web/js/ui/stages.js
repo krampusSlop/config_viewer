@@ -13,6 +13,8 @@ import {monsterStat, eliteInfo, byKey, warnMark, characterLinks} from './monster
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
 import {corrosionSign, nameClass, inStage, corrosionLine} from './corrosion.js';
+import {rotationOf, pickVersion, oldValues, versionId, CURRENT} from '../core/endgame.js';
+import {versionRow, versionBanner} from './endgame.js';
 
 /* ---------- stages: Echo of War and endgame modes ---------- */
 const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
@@ -24,10 +26,13 @@ function renderStageList(){
 }
 /* StageConfigData is a list of {key, value} pairs under scrambled field names; the key starts with "_" */
 function stageData(s){
-  const o={};
-  for(const x of s.StageConfigData||[]){const v=Object.values(x),k=v.find(y=>typeof y==='string'&&y.startsWith('_'));if(k)o[k]=v.find(y=>y!==k)}
+  const o={},pairs=(s.StageConfigData||[]).map(x=>{const v=Object.values(x),k=v.find(y=>typeof y==='string'&&y.startsWith('_'));return [k,v.find(y=>y!==k)]}).filter(([k])=>k);
+  const moved=misplacedWaves(pairs);for(const p of pairs)o[p===moved?'_StageInfiniteGroup':p[0]]=p[1];
   return o;
 }
+/* Waves under the wrong key: a Battle Event that does not exist, with the ID of a wave group, in a stage that names no waves. The game's
+   table has this in one stage since 4.6 (30301011, Pure Fiction 2003), which would show the stage's own list instead (user, 2026-12-22) */
+const misplacedWaves=pairs=>pairs.some(([k])=>k==='_StageInfiniteGroup')?null:pairs.find(([k,v])=>k==='_CreateBattleEvent'&&!eventOf(+v)&&byKey('infGroup','WaveGroupID').has(+v))||null;
 /* Pure Fiction's wave ability adds ATK (#ADF_1 = ParamList[0]) and HP (#ADF_2 = ParamList[1]) as AddedRatio; inferred */
 const WAVE_BONUS=/^FantasticStory_Wave_Ability_/;
 const HANDLED_DATA=new Set(['_Wave','_IsEliteBattle','_StageInfiniteGroup','_CreateBattleEvent','_BindingMazeBuff','_MainMonster','_BGM']);
@@ -43,6 +48,7 @@ function stageModel(id){
     })
     :(s.MonsterList||[]).map((w,i)=>({n:i+1,groups:[{monsters:Object.values(w).filter(x=>typeof x==='number'),elite:s.EliteGroup,fromStage:true}]}));
   return {id,row:s,cfg,level:s.Level,hardLevelGroup:s.HardLevelGroup,elite:s.EliteGroup,waves,infinite:!!ig,infiniteMissing:!!cfg._StageInfiniteGroup&&!ig,
+    misplaced:!!ig&&!(s.StageConfigData||[]).some(x=>Object.values(x).includes('_StageInfiniteGroup')),
     events:String(cfg._CreateBattleEvent||'').split(/[^0-9]+/).filter(Boolean).map(Number),
     binding:cfg._BindingMazeBuff?+cfg._BindingMazeBuff:null,mainIds:String(cfg._MainMonster||'').split(/[^0-9]+/).filter(Boolean).map(Number),
     other:Object.entries(cfg).filter(([k])=>!HANDLED_DATA.has(k))};
@@ -50,7 +56,9 @@ function stageModel(id){
 function monsterEntry(id){
   let m=S.idx.get('monsterEnt');
   if(!m){m=new Map();for(const en of S.ents)if(en.group==='Monsters')for(const r of en.variants)m.set(r.MonsterID,{en,row:r});S.idx.set('monsterEnt',m)}
-  return m.get(id);
+  const x=m.get(id);
+  /* in a past version of an endgame rotation as it was then (core/endgame.js) */
+  return x&&S.old?{en:S.old.view(x.en),row:S.old.row('monster',x.row)}:x;
 }
 const nameOf=id=>{const m=monsterEntry(id);return m?gameName(m.row.MonsterName)||m.en.label:'Monster '+id};
 const levelRowOf=(group,level)=>rows('hardLevel').find(x=>x.HardLevelGroup===group&&x.Level===level);
@@ -123,14 +131,16 @@ function mainEnemy(model){
   const top=Math.max(...last.map(x=>rankOf(x.id))),best=last.filter(x=>rankOf(x.id)===top);
   return best.length===1?Object.assign(best[0],{why:'the only highest-rank enemy in the last wave'}):null;
 }
+/* the address of the rotation page being built where its version matters (versionOn), else null */
+let here=null;
 /* from: the stage page's address, for "Back to stage"; group: the wave's monster group (infinite waves can have several, with their own elite group) */
-const ctxFor=(model,title,w,g,from=stagePath())=>({title,stageId:model.id,level:model.level,hardLevelGroup:model.hardLevelGroup,elite:g?g.elite:model.elite,waveBonus:w&&w.bonus||null,wave:w&&w.n,group:w&&g?w.groups.indexOf(g):undefined,from});
+const ctxFor=(model,title,w,g,from=here||stagePath())=>({title,stageId:model.id,level:model.level,hardLevelGroup:model.hardLevelGroup,elite:g?g.elite:model.elite,waveBonus:w&&w.bonus||null,wave:w&&w.n,group:w&&g?w.groups.indexOf(g):undefined,from});
 /* a stage context from a link: what the stage page would have made, with a plainer title */
 function ctxFromLink({stage,wave,group,from}){
   const model=stageModel(stage);if(model.missing)return null;
   const w=model.waves.find(x=>x.n===wave),g=w&&w.groups[group||0];
   const sec=SECTIONS.find(x=>x.key===String(from||'').split('/')[0]);
-  return ctxFor(model,(sec?sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from);
+  return ctxFor(model,(sec?sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from||null);
 }
 /* weaknesses, toughness, SPD, HP per phase, RES of 40% or more and the first-action advance of one enemy in a stage */
 function enemyFacts(id,ctx,note){
@@ -195,6 +205,7 @@ function stageBlock(id,title,shownBuffs){
   if(model.binding&&!shownBuffs.has(model.binding))out.append(h('div',{class:'cap'},'Stage buff (_BindingMazeBuff)'),buffBlock(model.binding));
   const main=mainEnemy(model);
   if(model.events.length)out.append(h('div',{class:'small'},h('span',{class:'k'},'Stage Battle Events (_CreateBattleEvent): '),model.events.map((e,i)=>[i?', ':'',eventLink(e)])));
+  if(model.misplaced)out.append(h('div',{class:'mute small add'},'The current table has these waves under _CreateBattleEvent, the key of the Battle Events. No Battle Event has the ID '+model.cfg._StageInfiniteGroup+', but a group of waves has, so this is almost certainly a mistake in the table.'));
   if(model.infiniteMissing)out.append(h('div',{class:'note small'},'This stage uses StageInfiniteGroup '+model.cfg._StageInfiniteGroup+', which has no row in that table; its own MonsterList is not shown.'));
   out.append(...mapAll(model.waves,w=>waveBlock(model,w,title,main)));
   if(model.other.length)out.append(h('details',{class:'small'},h('summary',null,'Other stage settings ('+model.other.length+')'),h('div',{class:'mono'},model.other.map(([k,v])=>h('div',null,k+': '+v)))));
@@ -221,6 +232,38 @@ function rotationNav(list,at,label,onPick,current){
     current?h('button',{class:'add',disabled:at===current.at,title:current.why+': '+label(list[current.at]),onclick:()=>go(current.at)},current.name):null,
     h('span',{class:'mute small'},(at+1)+' of '+list.length));
 }
+/* When a rotation runs, in server time: from its mode's schedule table, or from ScheduleDataGlobal for the few that begin or end with an
+   update. Global…Time is one moment for every server, and where it is there, it is the real one */
+function scheduleOf(g){
+  const s=byKey('schedule','ID').get(g.ScheduleDataID)||byKey('scheduleGlobal','ID').get(g.GlobalScheduleID);
+  return s?{begin:s.GlobalBeginTime||s.BeginTime,end:s.GlobalEndTime||s.EndTime}:null;
+}
+/* whether a rotation runs now; Anomaly Arbitration's newest always does */
+function isRunning(section,id){
+  if(section==='aa')return id===Math.max(...rows('peakGroup').map(g=>g.ID));
+  const g=rows('chGroup').find(x=>x.GroupID===id),s=g&&scheduleOf(g),now=nowText();
+  return !!s&&s.begin<=now&&now<s.end;
+}
+/* The version whose values a rotation shows (core/endgame.js), laid over the tables from here on: S.old. wanted: from an address, else
+   the default. {r: the rotation with its versions, v: the one shown or null for the current values, id: its name in an address}, or
+   null for a rotation in which nothing was different */
+function versionOn(section,group,wanted){
+  const r=rotationOf(section,group);if(!r)return null;
+  const v=pickVersion(r,wanted,()=>isRunning(section,group));
+  S.old=v?oldValues(r,v):null;
+  return {r,v,id:v?versionId(v):CURRENT};
+}
+/* the same for an enemy opened from a stage page: from is that page's address, "aa/2/normal/3.7"; without a version the current values */
+function versionFrom(from){
+  const [section,group,diff,wanted]=String(from||'').split('/');
+  return diff===undefined||section==='eow'?null:versionOn(section,+group,wanted||CURRENT);
+}
+/* another variant picked on the page of an enemy: neither in the wave nor summoned there, so the rotation's versions say nothing about it */
+function otherVariant(en,ctx){
+  const w=(stageModel(ctx.stageId).waves||[]).find(x=>x.n===ctx.wave),g=w&&w.groups[ctx.group||0];if(!g)return false;
+  const there=new Set(g.monsters);for(const id of there){const m=monsterEntry(id);for(const s of m&&m.row.SummonIDList||[])there.add(s)}
+  return !there.has(en.row.MonsterID)&&en.variants.some(r=>there.has(r.MonsterID));
+}
 const nowText=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':00'};
 function diffButtons(list,current,set){
   return h('div',{class:'row versions',role:'group','aria-label':'Difficulty'},list.map(([k,l])=>h('button',{class:k===current?'on':'','aria-pressed':String(k===current),onclick:()=>set(k)},l)));
@@ -242,18 +285,21 @@ const mazesOf=(g,sec)=>rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b
 function challengePage(sec){
   const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
   if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
-  const sched=g=>byKey('schedule','ID').get(g.ScheduleDataID),now=nowText();
+  const now=nowText();
   /* default, and where the "Current" button leads: the rotation running now; with data too old to have one, the newest that has started */
-  const started=groups.filter(g=>{const s=sched(g);return s&&s.BeginTime<=now}),running=started.filter(g=>now<sched(g).EndTime);
+  const started=groups.filter(g=>{const s=scheduleOf(g);return s&&s.begin<=now}),running=started.filter(g=>now<scheduleOf(g).end);
   const today=running[running.length-1]||started[started.length-1]||groups[groups.length-1];
   let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||today;
-  const at=groups.indexOf(g),s=sched(g);
+  const at=groups.indexOf(g),s=scheduleOf(g),key=sec.key+':'+g.GroupID,version=versionOn(sec.key,g.GroupID,S.stageNav.version[key]);
+  if(S.old)g=S.old.row('chGroup',g);
   const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
     {at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
-  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.BeginTime.slice(0,10)+' to '+s.EndTime.slice(0,10)+(s.BeginTime<=now&&now<s.EndTime?' · current':s.BeginTime>now?' · upcoming':''):' · no schedule')));
+  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.begin.slice(0,10)+' to '+s.end.slice(0,10)+(s.begin<=now&&now<s.end?' · current':s.begin>now?' · upcoming':''):' · no schedule')));
   const named=mazesOf(g,sec),mazes=named.map(x=>x.maze);
   if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
-  const key=sec.key+':'+g.GroupID;let m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
+  const m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
+  here=version&&[sec.key,g.GroupID,m.ID,version.id].join('/');
+  out.append(...versionRow(version,sec.key,g.GroupID,m.ID));
   out.append(diffButtons(named.map(x=>[x.maze.ID,x.label]),m.ID,id=>{S.stageNav.diff[key]=id;render()}));
   const extra=byKey('chGroupExtra','GroupID').get(g.GroupID)||{},mazeExtra=byKey('chMazeExtra','ID').get(m.ID)||{},tierce=tierceOf(g);
   const shown=new Set();
@@ -278,12 +324,15 @@ function peakPage(){
   const groups=[...rows('peakGroup')].sort((a,b)=>a.ID-b.ID);
   if(!groups.length)return h('div',{class:'note'},'No Anomaly Arbitration groups in the data folder. They come from ChallengePeakGroupConfig, ChallengePeakConfig and ChallengePeakBossConfig.');
   /* no schedule table is known, so the highest ID is the default; it is the current one, as each runs for one patch (user, 2026-12-15) */
-  const g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1],at=groups.indexOf(g);
+  let g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1];const at=groups.indexOf(g);
   const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.Title)||'Group '+x.ID)+' ('+x.ID+')',x=>{S.stageNav.group.aa=x.ID;render()},
     {at:groups.length-1,name:'Current',why:'Each runs for one patch, so the newest is the current one'}));
   out.append(h('h3',null,gameName(g.Title)||'Group '+g.ID),h('div',{class:'small mute'},'Group '+g.ID+' · each runs for one patch; there is no schedule table, so the newest ID is shown first'));
   /* in-game names: Knight (I/II/III), King in Check, King in Check: Plight; the normal King is the default */
   const mode=S.stageNav.diff['aa:'+g.ID]||'normal';
+  const version=versionOn('aa',g.ID,S.stageNav.version['aa:'+g.ID]);if(S.old)g=S.old.row('peakGroup',g);
+  here=version&&['aa',g.ID,mode,version.id].join('/');
+  out.append(...versionRow(version,'aa',g.ID,mode));
   const kingName=gameName(byKey('peakLevel','ID').get(g.BossLevelID)?.Title)||'King',plightName=gameName(byKey('peakBoss','ID').get(g.BossLevelID)?.HardTitle)||kingName+': Plight';
   out.append(diffButtons([['normal',kingName],['plight',plightName]],mode,k=>{S.stageNav.diff['aa:'+g.ID]=k;render()}));
   const lv=byKey('peakLevel','ID'),boss=byKey('peakBoss','ID').get(g.BossLevelID)||{},king=lv.get(g.BossLevelID)||{},shown=new Set();
@@ -317,17 +366,18 @@ function echoPage(){
 function stagesPage(){
   const sec=SECTIONS.find(x=>x.key===S.stageNav.section)||SECTIONS[0];
   if(!rows('stage').length)return h('div',null,h('h2',null,sec.name),h('div',{class:'note'},'StageConfig and the mode tables are not in the data folder: '+STAGE_FILES+'.'));
-  const page=sec.key==='eow'?echoPage():sec.key==='aa'?peakPage():challengePage(sec);
+  here=null;const page=sec.key==='eow'?echoPage():sec.key==='aa'?peakPage():challengePage(sec);
   return h('div',null,h('h2',null,sec.name),h('div',{class:'small mute'},'Click an enemy to open it with this stage’s level and multipliers.'),
     h('label',{class:'small'},h('input',{type:'checkbox',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),page);
 }
-/* shown on a monster page opened from a stage */
-function stageBanner(){
+/* shown on a monster page opened from a stage. version: versionFrom; en: the enemy as shown */
+function stageBanner(version,en){
   const c=S.stageCtx;if(!c)return null;
   return h('div',{class:'stagebanner'},h('div',null,'Opened from ',h('b',null,c.title),'. ',h('span',{class:'stagef'},'Coloured'),' numbers come from the stage.'),
     h('div',{class:'small'},'Stage '+c.stageId+' · Lv. '+c.level+' (hard level group '+c.hardLevelGroup+') · elite ratio: ',c.elite!==undefined?eliteText(c.elite):'none',
       c.waveBonus?[' · wave ability: ',h('span',{class:'stagef'},'HP +'+fmt(c.waveBonus.hp*100)+'%, ATK +'+fmt(c.waveBonus.atk*100)+'%')]:null),
+    versionBanner(version,c,en),
     h('div',{class:'row'},h('button',{onclick:()=>openStagePath(c.from)},'Back to stage'),h('button',{title:'Shows the monster’s own values and removes the stage from the address',onclick:()=>{S.stageCtx=null;render()}},'Show without stage')));
 }
 
-export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, challengePage, peakPage, echoPage, stagesPage, stageBanner};
+export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, versionFrom, otherVariant, challengePage, peakPage, echoPage, stagesPage, stageBanner};

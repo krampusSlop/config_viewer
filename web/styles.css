@@ -88,6 +88,7 @@ summary{cursor:pointer}
 @media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.side{max-height:240px}.tabs{gap:0}.tabs button{padding-inline:8px}}
 /* narrow screens: words in tables stay whole, and a table that is then too wide scrolls sideways in its own box */
 @media (max-width:760px){#main table{display:block;overflow-x:auto;max-width:100%}#main :is(th,td),#main td .link:not(.mono){overflow-wrap:break-word}#main td.small{min-width:150px}.facts .nw,#main p .nw{white-space:normal}}
+.inset{margin:4px 0 8px 14px;padding-left:12px;border-left:2px solid var(--line)}/* in a table where colour marks a value of then (ui/endgame.js) */td.was{color:var(--num);font-weight:600}td.was .none,.inset .desc mark{color:inherit}
 .versions{display:flex;gap:6px;margin-top:8px}.versions label{display:flex;gap:6px;align-items:center;min-width:0;max-width:100%;white-space:nowrap}.versions select{min-width:0;max-width:100%}.versions button.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:600}
 
 /* site additions: loading, images, home */
