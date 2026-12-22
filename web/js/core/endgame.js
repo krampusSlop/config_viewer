@@ -1,6 +1,6 @@
 /* Past endgame rotations as they were (user, 2026-12-22: "for each one that there is a difference, there should be a toggle between
    the versions during which it ran and the current version"). An update can give enemies, buffs and waves of an older rotation other
-   numbers, as the game has one row for each. The data folder's Endgame/<rotation>.json, made by endgame_history.mjs from the history of
+   numbers, as the game has one row for each. The data folder's Endgame/<rotation>.json, made by tools/endgame_history.mjs from the history of
    the game's files, says what was different in each version a rotation ran in; without these files there is nothing to choose:
    {Rotation:"pf-2027", Versions:[{Label:"4.6 v2", From:"2026-10-19 15:55", Tables:{StageInfiniteWaveConfig:[{InfiniteWaveID, MaxMonsterCount, Where}]}}, …]}
    A table's rows have their key, the fields that were different (null: there was none) and where the rotation has them.

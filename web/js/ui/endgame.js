@@ -103,7 +103,7 @@ const older=r=>r.NoFilesBefore?' It began before version '+r.NoFilesBefore+', th
 function versionRow(x,section,group,diff){
   const stale=getBoot().endgameTables,key=section+':'+group,out=[];
   if(x)out.push(versionButtons(x,id=>{const n=S.stageNav;n.group[section]=group;n.diff[key]=diff;n.version[key]=id;render()},older(x.r)),table('What was different',x.r,differences(x.r)));
-  if(stale)out.push(h('div',{class:'note small add'},'The values of past versions were worked out with other tables than the current ones ('+stale.join(', ')+'), so newer changes are missing. Run endgame_history.mjs again.'));
+  if(stale)out.push(h('div',{class:'note small add'},'The values of past versions were worked out with other tables than the current ones ('+stale.join(', ')+'), so newer changes are missing. Run tools/endgame_history.mjs again.'));
   return out;
 }
 /* on the page of an enemy opened from there. c: its stage context, en: the enemy as shown */

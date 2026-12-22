@@ -20,7 +20,8 @@
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
   (the values of then); see "Past versions of endgame rotations".
-- `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; every setting but `dataDir` has a default).
+- `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and `endgame_history`, which
+  is run by hand after an update of the game data; see "Past versions of endgame rotations".
 
 ## Loading: Pending
 Code reads data as if it were all there. `rows(kind)`, `def.body`, `S.configs.get(x).d`, `S.names`, `S.enums`, `en.row` and so on
@@ -205,8 +206,8 @@ folder changes nothing, with these exceptions:
   later version (Season 2's Advantages took over the keys of Season 1's), so each text of an older version is also filed under
   "4.6|<hash>", and the rows of its tables refer to it so (`addTexts`, `withOldTexts` in `core/indexer.js`); a row's raw data on
   a page shows the plain hash. Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
-- **`Endgame/`** (optional): what was different in past endgame rotations while they ran, a file per rotation, made by a script from the
-  history of the game's files; not files of the game. See "Past versions of endgame rotations".
+- **`Endgame/`** (optional): what was different in past endgame rotations while they ran, a file per rotation, made by
+  `tools/endgame_history.mjs` from the history of the game's files; not files of the game. See "Past versions of endgame rotations".
 - **Folder names** only show in the site: an Ability file's address is its path inside the data folder
   (`#/files/Config/ConfigAbility/…`, so moving it changes its address); a skill pool's subtitle is its folder (none for
   `ConfigCommonSkillPool`); pools in `FateRin` or `GridFight` folders are hidden from the lists; two Ability files with
@@ -284,8 +285,9 @@ has no buttons.
 
 A rotation that ended before the oldest files there are is compared with those: "2.6, oldest files". That is the nearest to what it had, but
 not known to be it, and the page says so. The number is that of the oldest upload in the history, so it follows by itself if older ones are added.
-- **The files:** `Endgame/<mode>-<ID>.json` in the data folder, made by `endgame_history.mjs`, a script kept outside the project: it reads the
-  uploads of the game's files (a git history, so far from 2.6 on) and writes, per version, only the fields that differ from the current tables:
+- **The files:** `Endgame/<mode>-<ID>.json` in the data folder, made by `node tools/endgame_history.mjs`: it reads the uploads of the game's
+  files (`historyDir` in `settings.ini`: a full git clone of turnbasedgamedata, so far from 2.6 on) and writes, per version, only the fields
+  that differ from the current tables:
   `{Rotation:"pf-2027", Versions:[{Label:"4.6 v2", From:"2026-10-19 15:55", Files:[…], Tables:{StageInfiniteWaveConfig:[{InfiniteWaveID, MaxMonsterCount, Where}]}}]}`.
   `null` is a field that a row did not have then; a changed name or description is in place, in every language (`{"Text":{"EN":…}}`), and only
   comes with other numbers: a new wording alone is no difference. `NoFilesBefore`: the rotation began before the oldest upload.

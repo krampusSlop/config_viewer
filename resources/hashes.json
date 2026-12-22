@@ -19511,6 +19511,9 @@
  "-562841136": [
   "tmp_currentshield"
  ],
+ "-562514571": [
+  "RankDifference"
+ ],
  "-562378657": [
   "#SkillPC01_P2_StanceValuePerThreshold"
  ],
@@ -32026,6 +32029,9 @@
  ],
  "438919272": [
   "MoveDistance"
+ ],
+ "439552386": [
+  "#CL_TriggerEffect"
  ],
  "439880218": [
   "#SkillP01_P9_TransferRatio"

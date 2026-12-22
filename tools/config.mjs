@@ -1,6 +1,6 @@
 /* Settings come from settings.ini: one file per computer, not shared, made from settings.example.ini. One
    "name = value" per line; whole-line comments start with ; or #. Relative paths are relative to the project folder.
-   Everything but dataDir has a default, so a fresh checkout needs only that one line. */
+   Only dataDir has to be set, so a fresh checkout needs only that one line. */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,7 +17,9 @@ function readIni(file){
   return out;
 }
 const s=readIni(SETTINGS),abs=p=>p?path.resolve(ROOT,p):null;
-export const config={dataDir:abs(s.dataDir),imageDir:abs(s.imageDir||'images'),language:(s.language||'en').toLowerCase(),
+export const config={dataDir:abs(s.dataDir),imageDir:abs(s.imageDir||'images'),
+  /* only for endgame_history.mjs; null: not set */
+  historyDir:abs(s.historyDir),language:(s.language||'en').toLowerCase(),
   /* which languages to build: null for every TextMap found */
   languages:s.languages?s.languages.toLowerCase().split(/[\s,]+/).filter(Boolean):null,port:Number(s.port)||5173,outDir:path.join(ROOT,'.data')};
 /* building needs the data folder; without one, say how to set it */

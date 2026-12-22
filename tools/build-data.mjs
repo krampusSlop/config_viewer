@@ -96,7 +96,7 @@ async function build(id,tmp,log){
      what has changed since is missing from them, which their pages and the log say */
   const compared=((state.tables.oldRotationTables||[])[0]||{}).ComparedWith||{},endgameTables=[...state.files.keys()].filter(f=>Object.hasOwn(compared,stem(f))&&!versionOf(f)).filter(f=>{
     const b=fs.readFileSync(path.join(config.dataDir,f));return crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')!==compared[stem(f)]}).map(stem);
-  if(endgameTables.length)log('warning: the values of past endgame rotations were compared with other tables ('+endgameTables.join(', ')+'); run endgame_history.mjs again');
+  if(endgameTables.length)log('warning: the values of past endgame rotations were compared with other tables ('+endgameTables.join(', ')+'); run tools/endgame_history.mjs again');
   fs.rmSync(tmp,{recursive:true,force:true});
   let bytes=0,count=0;
   const write=(name,value)=>{const p=path.join(tmp,name+'.json');fs.mkdirSync(path.dirname(p),{recursive:true});const s=JSON.stringify(value);bytes+=s.length;count++;fs.writeFileSync(p,s)};

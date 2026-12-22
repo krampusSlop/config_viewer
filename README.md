@@ -8,6 +8,8 @@ Set up once per computer:
 3. Optionally set `imageDir` to the folder with the game images.
 4. For more languages, put more TextMap files (`TextMapJP.json`, …) in the data folder; the site gets a language menu.
    Each language adds about 1.5 s to every data build; `languages` in `settings.ini` limits which are built.
+5. Optionally set `historyDir` to a full git clone of turnbasedgamedata and run `node tools/endgame_history.mjs`, again after
+   every update of the game data. It makes the files for the version buttons of past endgame rotations.
 
 Then:
 
