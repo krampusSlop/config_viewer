@@ -180,8 +180,8 @@ function makeItems(x,t){
     return {group:'Items',key:'Items:'+id,id,n:i,label:t.names[i]||'Item '+id,unnamed:!t.names[i],sub:stars?stars+'★':'',cat:S.itemCats[x.cat[i]],type:x.types[x.type[i]],typeName:t.types[x.type[i]],
       /* food: the number and the name of its effect */
       effect:x.effects[x.effect[i]-1],effectName:t.effects[x.effect[i]-1],
-      /* a readable: which of all texts it has */
-      book:x.book[i]==='1'?books++:undefined,
+      /* a readable: which of all texts it has, the number and the name of its world, and whether the game's bookshelf lists its series */
+      book:x.book[i]==='1'?books++:undefined,world:x.worlds[x.world[i]-1],worldName:t.worlds[x.world[i]-1],bookshelf:[undefined,'yes','no'][x.bookshelf[i]],
       stars,max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
 }
 

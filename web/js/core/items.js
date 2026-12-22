@@ -94,28 +94,30 @@ function itemRows(){
 }
 /* the index: one list per field, all in the order of itemRows; books: the same with each item's text, or null (core/books.js) */
 function itemIndex(list,books){
-  const cats=[...new Set(list.map(x=>x.cat))],types=[...new Set(list.map(x=>typeKey(x.row)))],limit=new Map(tabs().map(t=>['tab'+t.ID,t.DisplayCapacityLimit])),effects=foodEffects(list).map(([g])=>g);
+  const cats=[...new Set(list.map(x=>x.cat))],types=[...new Set(list.map(x=>typeKey(x.row)))],limit=new Map(tabs().map(t=>['tab'+t.ID,t.DisplayCapacityLimit])),effects=foodEffects(list).map(([g])=>g),worldOf=b=>b?.world?.BookSeriesWorld,worlds=[...new Set(books.map(worldOf).filter(Boolean))].sort((a,b)=>a-b);
   return {piece:PIECE,cats:cats.map(key=>[key,list.filter(x=>x.cat===key).length,limit.get(key)||0]),types,id:list.map(x=>x.row.ID),cat:list.map(x=>cats.indexOf(x.cat)),type:list.map(x=>types.indexOf(typeKey(x.row))),
     stars:list.map(x=>STARS[x.row.Rarity]||0).join(''),max:list.map(x=>x.row.PileLimit??null),icon:list.map(x=>x.row.ItemIconPath||''),
     /* of a food the number of its effect in effects, from 1 */
     effects,effect:list.map(({row:r})=>r.ItemSubType==='Food'?effects.indexOf(r.ItemGroup)+1:0),
-    /* 1: it has a text to read */
-    book:books.map(b=>b?1:0).join('')};
+    /* 1: it has a text to read. Of one that has, the number of its world in worlds, from 1, and whether the game's bookshelf lists its series: 1 yes, 2 no, 0 not known */
+    book:books.map(b=>b?1:0).join(''),worlds,world:books.map(b=>worlds.indexOf(worldOf(b))+1),bookshelf:books.map(b=>!b?.series?0:b.series.IsShowInBookshelf?1:2).join('')};
 }
 /* in the language of the TextMap at hand: the categories' and types' names, and the items' */
 function categoryNames(cats){
   const own=new Map([...BEFORE,...AFTER].map(([key,label])=>[key,label])),tab=new Map(rows('itemTab').map(t=>['tab'+t.ID,t]));
   return cats.map(([key])=>own.get(key)||gameName(tab.get(key).TabName)||'Inventory tab '+key.slice(3));
 }
-function itemNames(list,{types}){
-  const purpose=new Map(rows('itemPurpose').map(p=>['p'+p.ID,p])),sub=new Map(list.map(x=>[typeKey(x.row),x.row.ItemSubType]));
+function itemNames(list,{types,worlds}){
+  const purpose=new Map(rows('itemPurpose').map(p=>['p'+p.ID,p])),world=new Map(rows('bookWorld').map(w=>[w.BookSeriesWorld,w])),sub=new Map(list.map(x=>[typeKey(x.row),x.row.ItemSubType]));
   /* a purpose can have two lines: "Trace Material" over "Light Cone Ascension Material" */
   return {types:types.map(k=>purpose.has(k)&&(gameName(purpose.get(k).PurposeText)||'').split(/\s*(?:\\n|\n)\s*/).filter(Boolean).join(', ')||typeName(sub.get(k))),
-    effects:foodEffects(list).map(([g,key])=>key&&keyText(key)||'Group '+g),
+    effects:foodEffects(list).map(([g,key])=>key&&keyText(key)||'Group '+g),worlds:worlds.map(w=>worldName(world.get(w))),
     names:list.map(x=>lineName(x.row.ItemName)||'')};
 }
 /* a few names are broken into two lines (German "Memchelin-4-Sterne-", "Auszeichnung") */
 const lineName=x=>gameName(x)?.replace(/-\\n/g,'-').replace(/\s*\\n\s*/g,' ');
+/* the world of a readable (BookSeriesWorld) */
+const worldName=w=>lineName(w.BookSeriesWorldTextmapID)||'World '+w.BookSeriesWorld;
 /* a series of readables -> what it is about, or undefined. Many that the game's bookshelf leaves out have a mere "None" or "N/A" there: a
    few letters that three or more of them share, in every language */
 function aboutReader(){
@@ -225,4 +227,4 @@ const itemEnts=()=>need('items');
 const itemById=id=>itemEnts().find(e=>e.id===id);
 function itemData(en){const p=need('item:'+en.piece);return {row:p.rows[en.at],...(p.more[en.at]||{})}}
 
-export {PIECE, STARS, itemsByID, itemRows, itemIndex, categoryNames, itemNames, lineName, aboutReader, itemTexts, wordingReader, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};
+export {PIECE, STARS, itemsByID, itemRows, itemIndex, categoryNames, itemNames, lineName, worldName, aboutReader, itemTexts, wordingReader, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};

@@ -118,21 +118,37 @@ const FIRST=100,MOST=2000;
 const ITEM_SORT=[['name','Name','asc'],['rarity','Rarity','desc'],['max','Max held','desc'],['id','ID','asc']];
 /* how an item fits a search text (lower case): 0 its ID, 1 its name starts with it, 2 name or ID contain it, undefined not at all */
 const fit=(e,q)=>{if(String(e.id)===q)return 0;const l=e.label.toLowerCase();return l.startsWith(q)?1:l.includes(q)||String(e.id).includes(q)?2:undefined};
+/* filters that only some items have: [name in the address and of an item's value, label, the value's name, its place in the line, whether only one can be chosen].
+   Food has an effect (core/items.js foodEffects), a readable a world, and the game's bookshelf lists its series or not (core/books.js) */
+const PARTLY=[['effect','Effect',e=>e.effectName,Number],['world','World',e=>e.worldName,Number],['bookshelf','Bookshelf',e=>e.bookshelf==='yes'?'Yes':'No',v=>v==='yes'?0:1,true]];
+/* whether a filter lets a value through; one without a choice lets everything through */
+const passes=(f,k,v)=>!f[k].length||f[k].includes(String(v));
 /* the filter lines; line, btn and set come from ui/search.js filterBox. Types only of the chosen categories: all are 60 */
 function itemFilter(f,{line,btn,set},sortLine){
   const flip=(k,v)=>({[k]:f[k].includes(v)?f[k].filter(x=>x!==v):[...f[k],v]}),inCats=itemEnts().filter(e=>f.category.includes(e.cat.key));
   /* types with one name go together */
   const types=new Map();for(const e of inCats){if(!types.has(e.typeName))types.set(e.typeName,new Set());types.get(e.typeName).add(e.type)}
-  const typeButton=([label,own])=>{const keys=[...own],on=keys.every(k=>f.type.includes(k));return btn(label,on,()=>{const type=[...f.type.filter(k=>!own.has(k)),...(on?[]:keys)];set({type,effect:left(type)})})};
-  /* food by its effect (core/items.js foodEffects), where the chosen categories and types have any: name -> its groups and how many. A type
-     that has none of the chosen effects drops them, or they would go on filtering without being seen */
-  const effectsOf=types=>{const by=new Map();for(const e of inCats)if(e.effect&&(!types.length||types.includes(e.type))){if(!by.has(e.effectName))by.set(e.effectName,{keys:new Set(),n:0});const x=by.get(e.effectName);x.keys.add(String(e.effect));x.n++}return by};
-  const left=types=>{const has=[...effectsOf(types).values()].flatMap(x=>[...x.keys]);return f.effect.filter(k=>has.includes(k))};
-  const effects=effectsOf(f.type),effectButton=([label,{keys:own,n}])=>{const keys=[...own],on=keys.every(k=>f.effect.includes(k));return btn([label,h('span',{class:'mute'},' '+num(n))],on,()=>set({effect:[...f.effect.filter(k=>!own.has(k)),...(on?[]:keys)]}))};
+  const typeButton=([label,own])=>{const keys=[...own],on=keys.every(k=>f.type.includes(k));return btn(label,on,()=>{const type=[...f.type.filter(k=>!own.has(k)),...(on?[]:keys)];set({type,...left(type)})})};
+  /* a filter of PARTLY where the chosen categories and types have any: name -> its values and how many items, of those that the others let through */
+  const valuesOf=([k,,name],types)=>{
+    const by=new Map();
+    for(const e of inCats)if(e[k]&&(!types.length||types.includes(e.type))){
+      if(!by.has(name(e)))by.set(name(e),{keys:new Set(),n:0});
+      const x=by.get(name(e));x.keys.add(String(e[k]));if(PARTLY.every(([o])=>o===k||passes(f,o,e[o])))x.n++;
+    }
+    return by;
+  };
+  /* a type that has none of the chosen values drops them, or they would go on filtering without being seen */
+  const left=types=>Object.fromEntries(PARTLY.map(p=>{const all=[...valuesOf(p,types).values()].flatMap(x=>[...x.keys]);return [p[0],f[p[0]].filter(v=>all.includes(v))]}));
+  const partLine=p=>{
+    const [k,label,,order,single]=p,values=valuesOf(p,f.type),first=([,x])=>Math.min(...[...x.keys].map(order));if(values.size<2)return null;
+    return line(label,[...values].sort((a,b)=>first(a)-first(b)).map(([name,{keys:own,n}])=>{const keys=[...own],on=keys.every(v=>f[k].includes(v));
+      return btn([name,h('span',{class:'mute'},' '+num(n))],on,()=>set({[k]:[...(single?[]:f[k].filter(v=>!own.has(v))),...(on?[]:keys)]}))}));
+  };
   const stars=[...new Set(itemEnts().map(e=>e.stars))].filter(Boolean).sort((a,b)=>b-a);
-  return [line('Category',itemCats().map(c=>btn([c.label,h('span',{class:'mute'},' '+num(c.count))],f.category.includes(c.key),()=>set({...flip('category',c.key),type:[],effect:[]})))),
+  return [line('Category',itemCats().map(c=>btn([c.label,h('span',{class:'mute'},' '+num(c.count))],f.category.includes(c.key),()=>set({...flip('category',c.key),type:[],effect:[],world:[],bookshelf:[]})))),
     types.size>1?line('Type',[...types].map(typeButton)):null,
-    effects.size>1?line('Effect',[...effects].sort((a,b)=>Math.min(...a[1].keys)-Math.min(...b[1].keys)).map(effectButton)):null,
+    ...PARTLY.map(partLine),
     line('Rarity',stars.map(n=>btn(n+'★',f.rarity.includes(String(n)),()=>set(flip('rarity',String(n)))))),sortLine];
 }
 function itemTable(f,q,sortHead){
@@ -140,8 +156,8 @@ function itemTable(f,q,sortHead){
   /* searched in this order: ID, name, then type and text */
   const found=new Set();if(q)texts.texts.forEach((t,i)=>{if(t.toLowerCase().includes(low))found.add(i+1)});
   const rank=e=>q?fit(e,low)??(e.typeName.toLowerCase().includes(low)||found.has(Math.abs(texts.at[e.n]))?3:undefined):0;
-  const hit=(k,v)=>!f[k].length||f[k].includes(v),sign=f.dir==='asc'?1:-1;
-  const list=itemEnts().filter(e=>hit('category',e.cat.key)&&hit('type',e.type)&&hit('effect',String(e.effect))&&hit('rarity',String(e.stars))).map(e=>({e,rank:rank(e)})).filter(x=>x.rank!==undefined);
+  const sign=f.dir==='asc'?1:-1;
+  const list=itemEnts().filter(e=>passes(f,'category',e.cat.key)&&passes(f,'type',e.type)&&PARTLY.every(([k])=>passes(f,k,e[k]))&&passes(f,'rarity',e.stars)).map(e=>({e,rank:rank(e)})).filter(x=>x.rank!==undefined);
   /* without a value (no name, no rarity) always last; equal ones stay in the order of the categories */
   const words=new Intl.Collator(undefined,{numeric:true}),value={name:e=>e.unnamed?null:e.label,rarity:e=>e.stars||null,max:e=>e.max,id:e=>e.id}[f.sort];
   const order=!value?(a,b)=>a.rank-b.rank:(a,b)=>{const x=value(a.e),y=value(b.e);return (x===null)-(y===null)||(x===null?0:sign*(typeof x==='string'?words.compare(x,y):x-y))};
@@ -158,7 +174,8 @@ function itemTable(f,q,sortHead){
       h('td',{class:'itemtext'},t?h('div',{class:'clamp'+(t.lore?' mute':''),title:t.text.length>160?t.text:null},t.text):'–'),h('td',{class:'mono'},String(e.id)))];
   });
   return h('section',{class:'results itemtable'},h('h3',null,num(list.length)+(list.length===1?' item':' items')),
-    h('div',{class:'small mute'},'Max held (PileLimit): how many of one item an account can have. Grey text: the item has no description, so its lore is shown.'),
+    h('div',{class:'small mute'},'Max held (PileLimit): how many of one item an account can have. Grey text: the item has no description, so its lore is shown.'+
+      (f.category.length&&list.some(x=>x.e.bookshelf)?' Bookshelf (IsShowInBookshelf): whether the game\'s bookshelf lists the series. Where it does not, the World can be wrong.':'')),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,sortHead('name'),sortHead('rarity'),sortHead('max'),h('th',null,'Type'),h('th',null,'Description'),sortHead('id'))),h('tbody',null,body))),
     list.length>shown.length?h('p',{class:'small'},all?h('span',{class:'mute'},'The first '+num(MOST)+' are shown; the filters or a search narrow the list.')
       :h('button',{class:'link',onclick:()=>{S.searchAll.items=true;render()}},'Show '+(list.length>MOST?'the first '+num(MOST):'all '+num(list.length)))):null);

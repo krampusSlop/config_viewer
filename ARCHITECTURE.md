@@ -74,7 +74,8 @@ run of the server reload once it is back.
 `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
 `#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
 `#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
-tab of the game's inventory, or a key in `core/items.js`; `type` and `effect` (food: its ItemGroup, `effect=2000,2003`) count only with a category; `sort` is `name`, `rarity`, `max` or `id`.
+tab of the game's inventory, or a key in `core/items.js`; `type`, `effect` (food: its ItemGroup, `effect=2000,2003`), `world` (readables: the number in BookSeriesWorld, `world=2,5`) and
+`bookshelf` (readables: `yes` or `no`) count only with a category; `sort` is `name`, `rarity`, `max` or `id`.
 A monster opened from a stage adds `stage=STAGEID&wave=N[&group=I]&from=pf-2010`: the stage values are rebuilt from the stage
 data (`ctxFromLink`), `group` picks the monster group in a wave with several (own elite ratio), `from` is the stage page for
 "Back to stage". A link shows a plainer banner title ("Pure Fiction · stage … · wave 2"). "Show without stage" drops the
@@ -350,6 +351,9 @@ The texts of the 1,140 items of that category, books, letters and notices, on th
   it can be wrong. That the field is about the game's bookshelf is concluded from its name.
 - **What it is about:** BookSeriesComments of the series. Left out where it only repeats the title or is a placeholder ("None", "N/A"): fewer than 10 characters that three or more of the
   161 share (`aboutReader` in `core/items.js`). In 11 languages that finds the same 48 series, in Indonesian and Russian 47 of them. Decided once, by the main language.
+- **Filters** of the table of all items (user, 2026-12-22), shown when the chosen categories and types have readables: World, and Bookshelf, Yes for those whose series has
+  `IsShowInBookshelf` (917) and No for the rest (223). The index `items` has both for each (`world`, `bookshelf`). They work like the food's effect (`PARTLY` in `ui/items.js`, one line per
+  such filter); of Bookshelf only one can be chosen. The number on a button counts what the other filters of `PARTLY` let through. Without the series there are neither, without the worlds no World.
 - **Versions:** 28 of the texts have parts that differ by what the player did in the game (`{TEXTJOIN#n}`). The text has the default, or where that is empty (names in "Record of the
   Departed") the first that is not; a box below it lists all. What decides is in no table.
 - **Without a page:** four texts have no item (190418, 190419, 190513, 190623).

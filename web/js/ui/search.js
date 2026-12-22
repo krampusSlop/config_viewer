@@ -23,19 +23,19 @@ const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',
 /* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
    what to show (a group of entries, skills or ability definitions), and for characters and Light Cones type, rarity, Path, element
    (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
-   The items have a table and filters of their own (ui/items.js): category, type, effect (food), rarity, and what to sort by -----*/
-const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],rarity:[],path:[],element:[],sort:'',dir:'desc'};
+   The items have a table and filters of their own (ui/items.js): category, type, effect (food), world and bookshelf (readables), rarity, and what to sort by -----*/
+const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],path:[],element:[],sort:'',dir:'desc'};
 const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
 /* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
-const TYPES=['regular','event','trial'],LISTS=['category','type','effect','rarity','path','element'],ONLY_CHARACTERS=['type','element'];
+const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','path','element'],ONLY_CHARACTERS=['type','element'];
 const narrowing=f=>LISTS.some(k=>f[k].length);
 const searchParams=x=>{const f=x||NO_SEARCH_FILTER;return [f.show!=='all'?'show='+f.show:null,...LISTS.map(k=>f[k].length?k+'='+f[k].join(','):null),f.sort?'sort='+f.sort:null,f.sort&&f.dir==='asc'?'dir=asc':null].filter(Boolean)};
 function readSearchFilter(q){
   const words=s=>[...new Set(String(s||'').split(',').filter(x=>/^\w+$/.test(x)))];
   const show=[...Object.values(SLUG),'skills','definitions'].includes(q.show)&&(q.show!=='items'||hasItems())?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
-  /* the types and effects are those of the chosen categories, so without one there is none to choose */
-  const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[];
-  if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:category.length?words(q.type):[],effect:category.length?words(q.effect):[],rarity:words(q.rarity),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+  /* the types, effects and worlds are those of the chosen categories, so without one there is none to choose */
+  const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[],ofCategory=s=>category.length?words(s):[];
+  if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:ofCategory(q.type),effect:ofCategory(q.effect),world:ofCategory(q.world),bookshelf:ofCategory(q.bookshelf).filter(x=>['yes','no'].includes(x)).slice(0,1),rarity:words(q.rarity),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
   return !stat?{...NO_SEARCH_FILTER,show}:{...NO_SEARCH_FILTER,show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
 }
 /* Enter in the search box, and the sidebar's link. On the search page the filters stay; from elsewhere it starts without them */

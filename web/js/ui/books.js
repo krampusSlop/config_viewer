@@ -1,7 +1,7 @@
 /* What the page of a readable has on top of an item's (core/books.js): its world and series, what the series is about, and the text
    itself, set as the game does (ui/prose.js) */
 import {richText, noTags} from '../core/text.js';
-import {lineName} from '../core/items.js';
+import {lineName, worldName} from '../core/items.js';
 import {h} from './dom.js';
 import {imgEl} from './images.js';
 import {itemLink} from './items.js';
@@ -12,7 +12,7 @@ const bare=t=>noTags(t).replace(/\\n/g,'').replace(/\{NICKNAME\}/g,'Trailblazer'
 /* for the list of facts: [label, value], … */
 function bookFacts({row,series:s,world:w,parts},label){
   const at=(parts||[]).findIndex(p=>p.id===row.BookID),name=p=>lineName(p.name)||'Item '+p.id;
-  return [w&&['World',[imgEl(w.BookSeriesWorldIconPath,'','thumb'),lineName(w.BookSeriesWorldTextmapID)||'World '+w.BookSeriesWorld,s.IsShowInBookshelf?null:h('span',{class:'mute small'},' can be wrong, as the game\'s bookshelf does not list this series')]],
+  return [w&&['World',[imgEl(w.BookSeriesWorldIconPath,'','thumb'),worldName(w),s.IsShowInBookshelf?null:h('span',{class:'mute small'},' can be wrong, as the game\'s bookshelf does not list this series')]],
     s&&['Series',[lineName(s.BookSeries)||'Series '+s.BookSeriesID,h('span',{class:'mute small'},parts.length>1?' part '+(at+1)+' of '+parts.length:' this is its only part'),
       parts.length>1||!same(name(parts[0]),label)?h('div',null,parts.map((p,i)=>[i?h('span',{class:'mute'},' · '):'',i===at?h('b',null,name(p)):itemLink(p.id,name(p))])):null]]].filter(Boolean);
 }
