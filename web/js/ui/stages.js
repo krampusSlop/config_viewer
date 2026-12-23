@@ -5,10 +5,11 @@ import {afterRender, stagePath, openStagePath} from './router.js';
 import {evaluate, val} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows} from '../core/text.js';
+import {keptFrom} from '../core/classify.js';
 import {uniqueBy, gameName} from '../core/entities.js';
 import {paramMap} from '../core/queries.js';
 import {monsterEvents, sharedHP, hpChanges} from '../core/scans.js';
-import {elementName, percent, array} from './format.js';
+import {elementName, percent, array, ownHash, keptNote} from './format.js';
 import {monsterStat, eliteInfo, byKey, warnMark, characterLinks} from './monster.js';
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
@@ -238,10 +239,12 @@ function scheduleOf(g){
   const s=byKey('schedule','ID').get(g.ScheduleDataID)||byKey('scheduleGlobal','ID').get(g.GlobalScheduleID);
   return s?{begin:s.GlobalBeginTime||s.BeginTime,end:s.GlobalEndTime||s.EndTime}:null;
 }
-/* whether a rotation runs now; Anomaly Arbitration's newest always does */
+/* whether a rotation runs now; Anomaly Arbitration's newest always does. One that the current files no longer have is over, whatever its dates
+   say: the game has replaced its mode (user, 2026-12-23: 5.0 does that to Pure Fiction) */
 function isRunning(section,id){
-  if(section==='aa')return id===Math.max(...rows('peakGroup').map(g=>g.ID));
-  const g=rows('chGroup').find(x=>x.GroupID===id),s=g&&scheduleOf(g),now=nowText();
+  const all=rows(section==='aa'?'peakGroup':'chGroup'),g=all.find(x=>(x.GroupID??x.ID)===id);if(!g||keptFrom(g.__file))return false;
+  if(section==='aa')return id===Math.max(...all.map(x=>x.ID));
+  const s=scheduleOf(g),now=nowText();
   return !!s&&s.begin<=now&&now<s.end;
 }
 /* The version whose values a rotation shows (core/endgame.js), laid over the tables from here on: S.old. wanted: from an address, else
@@ -286,15 +289,17 @@ function challengePage(sec){
   const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
   if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
   const now=nowText();
-  /* default, and where the "Current" button leads: the rotation running now; with data too old to have one, the newest that has started */
-  const started=groups.filter(g=>{const s=scheduleOf(g);return s&&s.begin<=now}),running=started.filter(g=>now<scheduleOf(g).end);
+  /* default, and where the button leads: the rotation running now ("Current"); without one, as the data is too old or the mode is no longer in the
+     game, the newest that has started ("Newest") */
+  const started=groups.filter(g=>{const s=scheduleOf(g);return s&&s.begin<=now}),running=started.filter(g=>isRunning(sec.key,g.GroupID));
   const today=running[running.length-1]||started[started.length-1]||groups[groups.length-1];
   let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||today;
   const at=groups.indexOf(g),s=scheduleOf(g),key=sec.key+':'+g.GroupID,version=versionOn(sec.key,g.GroupID,S.stageNav.version[key]);
   if(S.old)g=S.old.row('chGroup',g);
   const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
     {at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
-  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.begin.slice(0,10)+' to '+s.end.slice(0,10)+(s.begin<=now&&now<s.end?' · current':s.begin>now?' · upcoming':''):' · no schedule')));
+  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.begin.slice(0,10)+' to '+s.end.slice(0,10)+(isRunning(sec.key,g.GroupID)?' · current':s.begin>now&&!keptFrom(g.__file)?' · upcoming':''):' · no schedule')));
+  const kept=keptNote(keptFrom(g.__file));if(kept)out.append(kept);
   const named=mazesOf(g,sec),mazes=named.map(x=>x.maze);
   if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
   const m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
@@ -310,24 +315,25 @@ function challengePage(sec){
   if(sec.key==='pf'){
     if((extra.SubMazeBuffList||[]).length)common.append(h('div',{class:'cap'},'Active in all 3 stages (SubMazeBuffList)'),...extra.SubMazeBuffList.map(b=>buffBlock(b)));
   }
-  if(Object.keys(mazeExtra).length>1)common.append(h('div',{class:'small mute'},Object.entries(mazeExtra).filter(([k])=>!/^(ID|__file)$/.test(k)&&!/^MonsterID\d$/.test(k)).map(([k,v])=>k+': '+JSON.stringify(v)).join(' · ')));
+  if(Object.keys(mazeExtra).length>1)common.append(h('div',{class:'small mute'},Object.entries(mazeExtra).filter(([k])=>!/^(ID|__file)$/.test(k)&&!/^MonsterID\d$/.test(k)).map(([k,v])=>k+': '+JSON.stringify(v,ownHash)).join(' · ')));
   out.append(common);
   /* Apocalyptic Shadow lists buffs per node; Pure Fiction has one BuffList, and one of it is picked in each node */
   const nodeBuffs=n=>sec.key==='as'?extra['BuffList'+n]||[]:sec.key==='pf'?extra.BuffList||[]:[];
   const nodes=[1,2].filter(n=>(m['EventIDList'+n]||[]).length).map(n=>({title:'Node '+n,ctxTitle:sec.name+' '+(gameName(m.Name)||'')+' · node '+n,events:m['EventIDList'+n],elements:m['DamageType'+n],buffs:nodeBuffs(n)}));
   if(tierce&&tierce.pre===m.ID)nodes.push({title:'Node 3 · Starward',ctxTitle:sec.name+' '+(gameName(g.GroupName)||'')+' · Starward',events:tierce.events,elements:tierce.elements,buffs:nodeBuffs(3)});
   out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
-  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,groupExtra:extra,maze:m,mazeExtra,tierce:tierce&&tierce.row},(k,v)=>k==='__file'?undefined:v,2))));
+  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,groupExtra:extra,maze:m,mazeExtra,tierce:tierce&&tierce.row},(k,v)=>k==='__file'?undefined:ownHash(k,v),2))));
   return out;
 }
 function peakPage(){
   const groups=[...rows('peakGroup')].sort((a,b)=>a.ID-b.ID);
   if(!groups.length)return h('div',{class:'note'},'No Anomaly Arbitration groups in the data folder. They come from ChallengePeakGroupConfig, ChallengePeakConfig and ChallengePeakBossConfig.');
   /* no schedule table is known, so the highest ID is the default; it is the current one, as each runs for one patch (user, 2026-12-15) */
-  let g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1];const at=groups.indexOf(g);
+  let g=groups.find(x=>x.ID===S.stageNav.group.aa)||groups[groups.length-1];const at=groups.indexOf(g),runs=isRunning('aa',groups[groups.length-1].ID);
   const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.Title)||'Group '+x.ID)+' ('+x.ID+')',x=>{S.stageNav.group.aa=x.ID;render()},
-    {at:groups.length-1,name:'Current',why:'Each runs for one patch, so the newest is the current one'}));
+    {at:groups.length-1,...(runs?{name:'Current',why:'Each runs for one patch, so the newest is the current one'}:{name:'Newest',why:'The files of the current version no longer have this mode; the newest there was'})}));
   out.append(h('h3',null,gameName(g.Title)||'Group '+g.ID),h('div',{class:'small mute'},'Group '+g.ID+' · each runs for one patch; there is no schedule table, so the newest ID is shown first'));
+  const kept=keptNote(keptFrom(g.__file));if(kept)out.append(kept);
   /* in-game names: Knight (I/II/III), King in Check, King in Check: Plight; the normal King is the default */
   const mode=S.stageNav.diff['aa:'+g.ID]||'normal';
   const version=versionOn('aa',g.ID,S.stageNav.version['aa:'+g.ID]);if(S.old)g=S.old.row('peakGroup',g);
@@ -344,7 +350,7 @@ function peakPage(){
   const plight=(boss.HardEventIDList||[]).length?stageModel(boss.HardEventIDList[0]):{},under=rows('hardLevel').filter(r=>r.HardLevelGroup===plight.hardLevelGroup&&r.Level<plight.level).map(r=>r.Level).sort((a,b)=>a-b),top=under[under.length-1];
   out.append(h('div',{class:'small mute'},'Both Kings share the pickable buffs; their stage effects differ (Plight has the stronger “+” versions).'+(top&&plight.level-top>1&&levelRowOf(plight.hardLevelGroup,plight.level)?' Hard level group '+plight.hardLevelGroup+' has levels '+under[0]+'–'+top+' and a single Lv. '+plight.level+' row, which the Plight King uses.':'')));
   out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
-  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:v,2))));
+  out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:ownHash(k,v),2))));
   return out;
 }
 function echoPage(){

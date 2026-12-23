@@ -31,7 +31,7 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
        node tools/update_data.mjs
 
    If it says "WARNING: this upload looks half finished", wait for the next upload, pull and look again.
-3. Do it, about 40 seconds for one version:
+3. Do it, about a minute for one version:
 
        node tools/update_data.mjs --apply
 
@@ -42,6 +42,8 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
 4. Go through its list "To look at" and open those pages. What the lines mean:
    - "New … without “skills”" (or “stats”, …): the game's files do not have them yet; a later upload may.
    - "… that have no “…” any more", "Another name than before", "Rows that are gone, …": often right, but worth a look.
+   - "New tables with the endgame's “Challenge” in their names": maybe a new endgame mode. The site does not show it until
+     it has code for it.
    - "New words in fields that the site uses": the site shows them as they are in the data until its code has a wording.
    - "Fields that the site uses and that no row has any more": the code that reads them needs a change.
    - "Used by abilities, but defined in none of the game's files": nothing to do, the game has no more on them.

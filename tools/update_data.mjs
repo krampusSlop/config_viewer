@@ -14,12 +14,15 @@
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
    are the sources of items (ItemComefrom), which come and go one by one, and the whole tables of Affixes and Seasonal Advantages when an Affix is
-   gone or a season is over, as a season uses the IDs of the one before again. Files that the game no longer has move there too. If versions
-   were left out, each is gone through in turn, so that nothing is lost that was only in one of them.
+   gone or a season is over, as a season uses the IDs of the one before again. Files that the game no longer has move there too. So do the rows
+   that the pages of an endgame rotation read (rotations.mjs: stages, waves, buffs, dates), also while the rotation itself is still there, as a
+   mode that the game replaces can lose them in part. If versions were left out, each is gone through in turn, so that nothing is lost that was
+   only in one of them.
    Then endgame_history.mjs does its part. All of this happens in a copy beside the data folder; only what is different is moved over, at the
    end and in one go, so a stop on the way changes nothing, and a running site rebuilds once.
-   What it also says: entries that have less than before, new ones that lack something, fields and words that are new or gone where the site's code
-   uses them, and whether the newest upload looks half finished (the first one of 4.8 had only a part of the new tables). */
+   What it also says: tables that may be of a new endgame mode, entries that have less than before, new ones that lack something, fields and words
+   that are new or gone where the site's code uses them, and whether the newest upload looks half finished (the first one of 4.8 had only a part of
+   the new tables). */
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFile,execFileSync} from 'node:child_process';
@@ -30,15 +33,18 @@ import {ROOT,config,walk} from './config.mjs';
 import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj,xxh64} from '../web/js/core/decode.js';
 import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
+import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 
 const SELF=fileURLToPath(import.meta.url),JSON_FILE=n=>/\.json$/i.test(n),LAYOUT=n=>/\.layout\.json$/i.test(n),LANG=config.language.toUpperCase();
 const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
 
 /* ---- what the site makes of a folder: in a thread of its own, as its model is one per thread ----
-   entries: {key, group, id, label, rows: [[file, ID]], parts: what the entry has}; tables: file -> {kind, id: the field, rows: ID -> how many,
+   entries: {key, group, id, label, rows: [[file, ID]], parts: what the entry has, reads: [[table, ID]] of the rows that the pages of an endgame
+   rotation read}; tables: file -> {kind, id: the field, rows: ID -> how many,
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name */
-const MODE={ChallengeGroupConfig:'Memory of Chaos',ChallengeStoryGroupConfig:'Pure Fiction',ChallengeBossGroupConfig:'Apocalyptic Shadow',ChallengePeakGroupConfig:'Anomaly Arbitration'};
+/* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode */
+const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?m.name:r.ChallengeGroupType||stem(r.__file)};
 async function readFolder(dir){
   const core=f=>import('../web/js/core/'+f+'.js');
   const state=await core('state'),{addParsed,rebuild,idField}=await core('indexer'),{rows,keyText}=await core('text'),{gameName}=await core('entities'),{skillRows,relicRows}=await core('queries'),items=await core('items');
@@ -73,7 +79,14 @@ async function readFolder(dir){
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
   }
   const more=items.itemMore();for(const {row} of items.itemRows())entry('Items',row.ID,gameName(row.ItemName),[row],filled(more(row)));
-  for(const r of [...rows('chGroup'),...rows('peakGroup')])entry('Endgame rotations',MODE[stem(r.__file)]+' '+(r.GroupID??r.ID),gameName(r.GroupName||r.Title),[r],[]);
+  /* endgame rotations: also the rows that their pages read and that no other entry has, as enemies have theirs: stages, waves, buffs, dates, … */
+  const T=tablesIn([...S.files].map(([f,{d}])=>[f,d])),{rowsOf}=reader(T,new Set(rows('beConfig').map(r=>r.BattleEventID))),idOf=new Map(Object.entries(tables).map(([f,t])=>[stem(f),t.id])),reads=new Map();
+  for(const r of rotationsIn(T)){
+    const list=[...rowsOf(T,r).used].flatMap(([t,m])=>[...m.values()].map(x=>[t,x.row])),dates=scheduleOf(T,r.row);
+    if(dates)list.push(dates);if(r.tierce)list.push([MODE[r.mode].tables+'MazeTierce',r.tierce]);
+    reads.set(MODE[r.mode].name+' '+r.id,list.filter(([t,x])=>x&&!t.startsWith('Monster')).map(([t,x])=>[t,x[idOf.get(t)]]));
+  }
+  for(const r of [...rows('chGroup'),...rows('peakGroup')]){const id=modeName(r)+' '+(r.GroupID??r.ID);entry('Endgame rotations',id,gameName(r.GroupName||r.Title),[r],[]);entries.at(-1).reads=reads.get(id)||[]}
   /* the hashes, found as the build finds them */
   const listed=new Set([...S.files.values()].filter(x=>x.kind==='hashes').flatMap(x=>Object.keys(x.d).map(Number))),hashes=new Map();
   const note=n=>{if(typeof n==='number')hashes.set(n,listed.has(n)?'list':S.names.has(n)?'files':'')},look=o=>{
@@ -156,8 +169,10 @@ function placeFor(p){
   return (([...places].sort((a,b)=>b[1]-a[1])[0]||[d])[0]+'/'+base(p)).replace(/^\/+/,'');
 }
 const KNOWN=new Set([STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
+/* the word that the names of all endgame modes' tables begin with: Challenge */
+const ENDGAME=Object.values(MODE).map(m=>m.tables).reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i)});
 function changes(a,b,A,B,model){
-  const change=[],gone=[],join=new Map(),left=[],why=(p,w)=>{if(!at.has(p)&&!join.has(p))join.set(p,w)};
+  const change=[],gone=[],join=new Map(),left=[],modes=[],why=(p,w)=>{if(!at.has(p)&&!join.has(p))join.set(p,w)};
   for(const [g,l] of at){if(!B.has(g))gone.push(g);else if(B.get(g)!==A.get(g)||a===from&&l.some(f=>own.get(f)!==B.get(g)))change.push(g)}
   /* folders of which every file is here; layout files count for themselves */
   const dirs=new Map();for(const p of A.keys())if(JSON_FILE(p))for(let d=dirOf(p);d;d=dirOf(d)){const x=dirs.get(d)||{files:0,here:0,layouts:0};dirs.set(d,x);if(LAYOUT(p))x.layouts+=at.has(p);else{x.files++;x.here+=at.has(p)}}
@@ -183,15 +198,23 @@ function changes(a,b,A,B,model){
   const has=[...at.keys()].filter(isTable).map(stem),every=[...A.keys()].filter(isTable).map(stem),kinds=new Map(Object.entries(model.tables).filter(([f])=>!versionOf(f)).map(([f,t])=>[stem(f),t.kind]));
   for(const p of B.keys())if(isTable(p)&&KNOWN.has(stem(p)))why(p,'the site knows this table');
   const others=new Map(fresh.filter(p=>isTable(p)&&!join.has(p)).map(p=>[B.get(p),p]));
+  /* the tables of stages and rotations are known by their names alone, as other modes have some that are built the same way. New ones with most fields
+     of one of them are listed; and as a possible new mode those with the endgame's word: that would have announced Anomaly Arbitration (3.6) */
+  const stages=Object.entries(model.tables).filter(([f])=>!versionOf(f)&&Object.hasOwn(STAGE_TABLES,stem(f))).map(([f,t])=>[stem(f),new Set(t.fields)]);
   contents([...others.keys()],(n,bytes)=>{
-    const p=others.get(n),t=stem(p),kind=classify(base(p),parseGame(bytes.toString('utf8')));if(kind==='other')return;
+    const p=others.get(n),t=stem(p),d=parseGame(bytes.toString('utf8')),kind=classify(base(p),d);
+    if(kind==='other'){
+      const own=new Set(Array.isArray(d)?d.flatMap(r=>isObj(r)?Object.keys(r):[]):[]),[most,x]=stages.map(([x,f])=>[[...own].filter(k=>f.has(k)).length/Math.max(own.size,f.size,2),x]).sort((x,y)=>y[0]-x[0])[0]||[0];
+      const name=t+(most>=.6?' (like '+x+')':'');if(t.startsWith(ENDGAME))modes.push(name);else if(most>=.6)left.push(name);
+      return;
+    }
     const family=has.filter(x=>t.startsWith(x)&&kinds.get(x)===kind).sort((x,y)=>x.length-y.length)[0];
     const all=every.filter(x=>x.startsWith(family)),here=all.filter(x=>has.includes(x));
     if(![...kinds.values()].includes(kind))why(p,'the site knows its layout');
     else if(family&&here.length>=all.length*.75&&!/Test/.test(t))why(p,'one more '+family);
     else left.push(t+' (like '+has.find(x=>kinds.get(x)===kind)+')');
   });
-  return {change,gone,join,left};
+  return {change,gone,join,left,modes};
 }
 
 /* the files of an upload that define one of these abilities, modifiers and templates, of those that are not here */
@@ -206,12 +229,18 @@ function defining(u,names){
 }
 
 /* ---- the copy, and going through the uploads ---- */
-if(fs.existsSync(NEXT)){if(!fs.existsSync(MARK))stop('The copy would be made here, but this folder is not from this script: '+NEXT);fs.rmSync(NEXT,{recursive:true})}
+if(fs.existsSync(NEXT)){
+  if(!fs.existsSync(MARK))stop('The copy would be made here, but this folder is not from this script: '+NEXT);
+  /* one left behind can go, but not that of a run that is still at work: the two would mix their files */
+  const pid=Number(fs.readFileSync(MARK,'utf8'));let runs=false;try{runs=pid>0&&process.kill(pid,0)}catch(e){runs=e.code==='EPERM'}
+  if(runs)stop('Another run is at work on this data folder (process '+pid+'). Wait for it; if there is none, delete '+NEXT);
+  fs.rmSync(NEXT,{recursive:true});
+}
 /* nothing stays behind, also after an error or Ctrl+C */
 process.on('exit',()=>{if(fs.existsSync(MARK))fs.rmSync(NEXT,{recursive:true})});process.on('SIGINT',()=>process.exit(130));
 const wrote=new Set(),removed=new Set(),put=(f,b)=>{const p=path.join(NEXT,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b);wrote.add(f);removed.delete(f)};
 progress('copying it, and reading it as the site does');
-const first=reading(DATA,'the data folder as it is');fs.mkdirSync(NEXT);fs.writeFileSync(MARK,'');
+const first=reading(DATA,'the data folder as it is');fs.mkdirSync(NEXT);fs.writeFileSync(MARK,String(process.pid));
 for(const f of walk(DATA,JSON_FILE)){const p=path.join(NEXT,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.copyFileSync(path.join(DATA,f),p)}
 const start=await first;
 
@@ -253,10 +282,10 @@ function rowsOfEntries(gone,A,before,now){
 const WHOLE=Object.keys(OLD_TABLES).filter(t=>/^cw/.test(OLD_TABLES[t])),apart=e=>e.rows.length>0&&e.rows.every(([f])=>WHOLE.includes(stem(f)));
 /* the entries that a model lacks: by their key, or a season that they were in */
 const seasonsOf=e=>e.parts.filter(p=>/^Season /.test(p)),missingIn=(model,list)=>{const m=new Map(model.entries.map(e=>[e.key,new Set(e.parts)]));return list.filter(e=>!m.has(e.key)||seasonsOf(e).some(s=>!m.get(e.key).has(s)))};
-const total={change:new Set(),join:new Map(),gone:[],left:[]},results=[];let a=from,A=mine,before=start,history;
+const total={change:new Set(),join:new Map(),gone:[],left:[],modes:[]},results=[];let a=from,A=mine,before=start,history;
 for(const b of steps){
   progress(a===b?'the newest files':'from '+a.version+' to '+b.version);
-  const B=filesOf(b),{change,gone,join,left}=changes(a,b,A,B,before),saved=new Map(),result={sources:[]};results.push(result);
+  const B=filesOf(b),{change,gone,join,left,modes}=changes(a,b,A,B,before),saved=new Map(),result={sources:[]};results.push(result);
   const bring=list=>{const places=new Map();for(const g of list){if(!at.has(g))at.set(g,[placeFor(g)]);add(places,B.get(g),...at.get(g))}contents([...places.keys()],(n,bytes)=>{for(const f of places.get(n))put(f,bytes)})};
   bring([...change,...join.keys()]);
   /* files that the game no longer has: all rows of a table, others as they are; of a TextMap only the texts that are needed, below */
@@ -264,7 +293,6 @@ for(const b of steps){
     const u=lastWith(a,b,A,g);if(g.startsWith(TABLES))save(u,stem(g),rowsIn(A,stem(g)),saved);
     for(const f of at.get(g)){const p=path.join(NEXT,f);if(!g.startsWith(TABLES)&&!langOf(stem(g)))put(u.version+'/'+f,fs.readFileSync(p));fs.rmSync(p);removed.add(f);wrote.delete(f)}
   }
-  if(APPLY&&b===steps.at(-1))history=rotations(NEXT);
   let now=await reading(NEXT,called(b));
   /* definitions that the new files use and that are in none of them */
   const unknown=m=>[...m.lacking].filter(n=>!before.lacking.has(n)),more=unknown(now).length?defining(b,unknown(now)):new Map();
@@ -289,10 +317,17 @@ for(const b of steps){
   const keys=l=>new Set(l.map(e=>e.key)),had=keys(before.entries),has=keys(now.entries),came=new Set(now.entries.filter(e=>!had.has(e.key)&&e.label).map(e=>e.group+' '+e.label)),less=missingIn(now,before.entries);
   result.moved=less.filter(e=>!apart(e)&&!has.has(e.key)&&came.has(e.group+' '+e.label));const missing=less.filter(e=>!result.moved.includes(e));
   for(const [t,l] of rowsOfEntries(missing.filter(e=>!apart(e)),A,before,now))save(lastWith(a,b,A,TABLE(t)),t,l,saved);
+  /* what the pages of endgame rotations read, too: a mode that the game replaces can lose its stages, waves and buffs while its own tables stay, or
+     are kept as whole files (user, 2026-12-23: 5.0 replaces Pure Fiction) */
+  const there=new Map(),cut=new Map(),isThere=(t,id)=>{if(!there.has(t))there.set(t,new Set(Object.entries(now.tables).filter(([f])=>stem(f)===t).flatMap(([,x])=>[...x.rows.keys()])));return there.get(t).has(id)};
+  result.cut=before.entries.filter(e=>{const l=(e.reads||[]).filter(([t,id])=>!isThere(t,id));for(const [t,id] of l)add(cut,t,id);return l.length});
+  for(const [t,l] of cut){const ids=new Set(l),id=tableOf(before,t)?.id;if(id)save(lastWith(a,b,A,TABLE(t)),t,rowsIn(A,t).filter(r=>ids.has(r[id])),saved)}
   for(const [u,l] of saved)saveTexts(u,l);
+  /* past rotations are compared with what is kept, too */
+  if(APPLY&&b===steps.at(-1))history=rotations(NEXT);
   const after=saved.size?await reading(NEXT,called(b)+' and what was kept'):now;
   result.lost=missingIn(after,missing);result.kept=missing.filter(e=>!result.lost.includes(e));result.folders=[...new Set([...saved.keys()].map(u=>u.version))].join(', ');
-  change.forEach(g=>total.change.add(g));for(const x of join)total.join.set(...x);total.gone.push(...gone);total.left.push(...left);
+  change.forEach(g=>total.change.add(g));for(const x of join)total.join.set(...x);total.gone.push(...gone);total.left.push(...left);total.modes.push(...modes);
   for(const g of gone)at.delete(g);
   before=after;a=b;A=B;
 }
@@ -307,15 +342,17 @@ if(total.gone.length)say('  gone, kept in the folder of their version: '+some(to
 if(total.left.length)say('  new tables that are like others here, not copied: '+some(total.left));
 const old=new Map(start.entries.map(e=>[e.key,e])),fresh=after.entries.filter(e=>!old.has(e.key));
 say('\nNew entries: '+num(fresh.length));lines(fresh.map(e=>[e.group,nameOf(e)]));
-for(const {kept,lost,moved,sources,folders:f,whole,over} of results){
+for(const {kept,lost,moved,sources,folders:f,whole,over,cut} of results){
   if(kept.length||sources.length){
     say('\nNo longer in the files, and kept in the folder '+f+': '+num(kept.length+sources.length));lines([...kept.map(e=>[e.group,nameOf(e)]),...sources.map(id=>['Sources of items',itemName.get(id)||String(id)])]);
     if(whole)say('  (Affixes and Seasonal Advantages with their whole tables, as '+(over?'a new season begins':'some are gone')+')');
   }
+  if(cut.length)say('\nEndgame rotations whose stages, waves, buffs or dates are no longer in the files, and kept in the folder '+f+': '+num(cut.length)+'\n  '+some(cut.map(nameOf),8));
   if(moved.length)say('\nWith a new ID: '+some(moved.map(e=>e.group+' '+nameOf(e))));
   if(lost.length){say('\nNo longer in the files, and not kept: '+num(lost.length));lines(lost.map(e=>[e.group,nameOf(e)]))}
 }
 const todo=[],check=(title,l)=>{if(l.length)todo.push([title,l])};
+check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe of a new mode; the site does not know them',total.modes);
 /* entries that have less than before, and new ones that lack what nearly all others of their group have */
 {const less=new Map(),groups=new Map();for(const e of start.entries)add(groups,e.group,e);
   const usual=new Map([...groups].map(([g,l])=>[g,[...new Set(l.flatMap(e=>e.parts))].filter(p=>!/^Season /.test(p)&&l.filter(e=>e.parts.includes(p)).length>=l.length*.95)]));

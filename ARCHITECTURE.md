@@ -26,7 +26,8 @@
   (the values of then); see "Past versions of endgame rotations".
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and two that are run by hand and read
   the history of the game's files (`history`): `update_data`, which brings the data folder to a new version of the game (see "Updating the data
-  folder"), and `endgame_history`, which it runs as well (see "Past versions of endgame rotations").
+  folder"), and `endgame_history`, which it runs as well (see "Past versions of endgame rotations"). Both take from `rotations` which rows of the
+  game's tables the pages of an endgame rotation read.
 
 ## Loading: Pending
 Code reads data as if it were all there. `rows(kind)`, `def.body`, `S.configs.get(x).d`, `S.names`, `S.enums`, `en.row` and so on
@@ -317,15 +318,19 @@ The steps, and what the lines of its list mean, are in `README.md`, "Updating to
 turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2026-12-23: updates should break nothing by themselves):
 
     node tools/update_data.mjs            # what the update brings and takes away; changes nothing
-    node tools/update_data.mjs --apply    # does it, about 40 s for one version
+    node tools/update_data.mjs --apply    # does it, about a minute for one version
 
 - **What it does:** it copies the files that changed and new ones that belong to those there, saves what is gone in the folder of its last version
-  (see "Older versions" above), and runs `endgame_history.mjs`. If versions were left out, it goes through each, so nothing is lost that only one of
+  (see "Older versions" above), and runs `endgame_history.mjs`. What is gone: entries, and the rows that the pages of endgame rotations read (stages,
+  waves, buffs, dates; `tools/rotations.mjs`), as a mode that the game replaces can lose those while its rotations are still there. If versions were left out, it goes through each, so nothing is lost that only one of
   them had. It works on a copy beside the data folder and moves over what is different at the very end, so a stop on the way changes nothing. By
   which rules it chooses files and rows is at the top of the script. `hashes.json` stays as it is.
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
   new entries that lack what others have (skills, stats, effects), entries that have less than before or another name, words and fields the
-  site's code does not know, hashes without a name, names of abilities and modifiers that no file defines. An upload that looks half finished gets
+  site's code does not know, hashes without a name, names of abilities and modifiers that no file defines. New tables whose names begin like those of
+  all endgame modes ("Challenge…") are there too, as they may be of a new mode: of the 19 versions from 2.7 to 4.8 four had some, one of them
+  3.6 with Anomaly Arbitration. A new mode that shares a table with one the site knows shows as "Endgame rotations: <its type> <ID>", and the
+  pages of the known mode leave it out (`ChallengeGroupType`). An upload that looks half finished gets
   a warning: of the tables that every update changes, 10 % or more are as before (the first upload of 4.8: 12 of 77; the finished ones none).
 - **What it cannot do:** write code for something new. A new table that no rule knows is only listed, and a new word of the game (an item's
   `UseMethod`) shows as it is until it has a wording. If the site's code fails with the new files, the script says where and changes nothing.
@@ -333,6 +338,10 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
 - **How it was tested** (2026-12-23): 4.7 to 4.8 gave the same 5,702 files as the update by hand; 4.6 to 4.7 the same but for two more; 4.6 to 4.8 in
   one go the same as in two steps; a half-finished upload first and the finished one later the same as the finished one at once; 4.2 to 4.6 all but
   the files of a kind of folder that was new then (`ConfigCommonSkillPool`). A made-up version that lacks a table, an ability file and a language: all kept.
+  A made-up 5.0 without Pure Fiction, once with all its tables gone and once with only its stages, waves and buffs gone: its 293 pages (every rotation,
+  difficulty and version) are the same as with everything still there, but for the note and the button of 5.0, and so are all other rotations' and enemies'.
+  The same with a made-up new mode in tables of its own or in Pure Fiction's.
+- **One run at a time:** a second one on the same data folder stops, as both would use the same copy (`.made-by-update_data` in it has the process number).
 - **Something the game announces early** can be in the tables without a content: relic set 135 has names in 4.8, but no effect. `noEffect` in `ui/text.js`
   says so in place of the keys of texts that do not exist.
 
@@ -343,6 +352,11 @@ that there is a difference, there should be a toggle between the versions during
 states has a button for each ("4.6", "4.6 v2"); versions with the same differences share one ("3.4 – 3.5"). A rotation without differences
 has no buttons.
 
+Not to be mixed up with the button beside the picker of rotations: "Current" leads to the rotation that runs now, by the dates in the schedule tables
+and the visitor's clock (Anomaly Arbitration has none, its newest runs). Without one it is "Newest" and leads to the newest that has started,
+which is also the one shown first: when the data folder is too old, and when the game has replaced the mode, as 5.0 does with Pure Fiction (user,
+2026-12-23). A rotation that is only there from the folder of an older version never runs, whatever its dates say (`isRunning` in `ui/stages.js`).
+
 A rotation that ended before the oldest files there are is compared with those: "2.6, oldest files". That is the nearest to what it had, but
 not known to be it, and the page says so. The number is that of the oldest upload in the history, so it follows by itself if older ones are added.
 - **The files:** `Endgame/<mode>-<ID>.json` in the data folder, made by `node tools/endgame_history.mjs`: it reads the uploads of the game's
@@ -351,7 +365,8 @@ not known to be it, and the page says so. The number is that of the oldest uploa
   `{Rotation:"pf-2027", Versions:[{Label:"4.6 v2", From:"2026-10-19 15:55", Files:[…], Tables:{StageInfiniteWaveConfig:[{InfiniteWaveID, MaxMonsterCount, Where}]}}]}`.
   `null` is a field that a row did not have then; a changed name or description is in place, in every language (`{"Text":{"EN":…}}`), and only
   comes with other numbers: a new wording alone is no difference. `NoFilesBefore`: the rotation began before the oldest upload.
-  `EndedBefore`: it was over by then, so its only version is that upload.
+  `EndedBefore`: it was over by then, so its only version is that upload. An upload that lacks the rotation's group or a stage does not count, as
+  the game had taken it out. Rows kept from older versions (`4.8/`) count as current, as on the site.
 - **After an update of the data folder** the script has to run again, as the differences are to the current tables (`update_data.mjs` does that). `compared_with.json` has
   the git hash of each table it compared with. The build compares them with the tables it reads: where they differ it logs a warning, and the
   endgame pages say so (`boot.endgameTables`). Without the folder there are no buttons, and everything else is as before.

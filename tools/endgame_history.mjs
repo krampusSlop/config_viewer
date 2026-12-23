@@ -11,7 +11,9 @@
    it begins and all until it ends. Its dates: the schedule tables. Anomaly Arbitration has none: each runs from the first upload in which
    its ID is the highest until the next one's.
    A rotation that ended before the oldest upload gets that one, as the nearest there is: "2.6, oldest files", or 2.5 once the history
-   begins with an upload of 2.5.
+   begins with an upload of 2.5. An upload that lacks the rotation's group or one of its stages does not count: the game had taken it out.
+   What only an older version has, in its folder in the data folder ("4.8", update_data.mjs), counts as current, as on the site: when the game
+   replaces a mode, that can be all of its rotations.
    What counts as different: the fields in TABLE. A changed wording does not, but a buff or skill with other numbers also gets its name
    and description of then. Left out are fields that a version's files did not have or had not filled in yet.
    Versions with the same differences are one ("3.4 – 3.5"); a second state within a version is "4.6 v2". */
@@ -21,6 +23,7 @@ import {walk} from './config.mjs';
 import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj} from '../web/js/core/decode.js';
 import {versionOf} from '../web/js/core/classify.js';
+import {RATIOS,TABLE,MODE,keyOf,indexed,currentFirst,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 
 /* ---- the two folders ---- */
 const args=process.argv.slice(2);
@@ -29,38 +32,6 @@ const [DATA,REPO]=folders(args),{git,uploads}=openHistory(REPO);
 
 const OUT=path.join(DATA,'Endgame'),HOUR=36e5,val=v=>isObj(v)&&'Value' in v?v.Value:v;
 
-/* ---- the tables: the field that tells rows apart, and the fields that the site's pages show or calculate with ---- */
-const RATIOS=['HPRatio','AttackRatio','DefenceRatio','SpeedRatio','StanceRatio'];
-const GROUP={key:'GroupID',fields:['TierceID']},MAZE={key:'ID',fields:['MazeBuffID','EventIDList1','EventIDList2','DamageType1','DamageType2']},
-  GROUP_EXTRA={key:'GroupID',fields:['SubMazeBuffList','BuffList','BuffList1','BuffList2','BuffList3']},MAZE_EXTRA={key:'ID',fields:['TurnLimit','ClearScore','BattleTargetID']},SCHEDULE={key:'ID',fields:[]};
-const TABLE={
-  StageConfig:{key:'StageID',fields:['Level','HardLevelGroup','EliteGroup','MonsterList','StageConfigData']},
-  StageInfiniteGroup:{key:'WaveGroupID',fields:['WaveIDList']},
-  StageInfiniteWaveConfig:{key:'InfiniteWaveID',fields:['MaxMonsterCount','MaxTeammateCount','Ability','ParamList','MonsterGroupIDList']},
-  StageInfiniteMonsterGroup:{key:'InfiniteMonsterGroupID',fields:['MonsterList','EliteGroup']},
-  EliteGroup:{key:'EliteGroup',fields:RATIOS},InfiniteEliteGroup:{key:'EliteGroup',fields:RATIOS},
-  HardLevelGroup:{key:['HardLevelGroup','Level'],fields:[...RATIOS,'StatusProbability','StatusResistance']},
-  MonsterConfig:{key:'MonsterID',fields:['HPModifyRatio','AttackModifyRatio','DefenceModifyRatio','SpeedModifyRatio','StanceModifyRatio','SpeedModifyValue','StanceModifyValue','EliteGroup','StanceWeakList','DamageTypeResistance','DebuffResist','SkillList','OverrideSkillParams','SummonIDList','CustomValues']},
-  MonsterTemplateConfig:{key:'MonsterTemplateID',fields:['HPBase','AttackBase','DefenceBase','SpeedBase','StanceBase','StanceCount','CriticalDamageBase','StatusResistanceBase','InitialDelayRatio','SpeedModifyValue','StanceModifyValue','Rank']},
-  MonsterSkillConfig:{key:'SkillID',fields:['ParamList','DamageType','SPHitBase','DelayRatio'],texts:['SkillName','SkillDesc']},
-  MazeBuff:{key:'ID',fields:['ParamList'],texts:['BuffName','BuffDesc']},
-  ChallengeGroupConfig:GROUP,ChallengeStoryGroupConfig:GROUP,ChallengeBossGroupConfig:GROUP,ChallengeMazeConfig:MAZE,ChallengeStoryMazeConfig:MAZE,ChallengeBossMazeConfig:MAZE,
-  ChallengeStoryGroupExtra:GROUP_EXTRA,ChallengeBossGroupExtra:GROUP_EXTRA,ChallengeStoryMazeExtra:MAZE_EXTRA,ChallengeBossMazeExtra:MAZE_EXTRA,
-  /* the third node (Starward) of a rotation: scrambled field names, one of the values is the group's TierceID */
-  ChallengeMazeTierce:{key:null},ChallengeStoryMazeTierce:{key:null},ChallengeBossMazeTierce:{key:null},
-  ChallengePeakGroupConfig:{key:'ID',fields:['PreLevelIDList','BossLevelID']},ChallengePeakConfig:{key:'ID',fields:['EventIDList','DamageType','TagList']},ChallengePeakBossConfig:{key:'ID',fields:['HardEventIDList','HardTagList','BuffList']},
-  StageInvasionConfig:{key:'StageID',fields:['InvasionID','MonsterInvasionList']},StageMonsterInvasionParam:{key:'InvasionID',fields:['ParamList']},
-  ScheduleDataChallengeMaze:SCHEDULE,ScheduleDataChallengeStory:SCHEDULE,ScheduleDataChallengeBoss:SCHEDULE,ScheduleDataGlobal:SCHEDULE,
-};
-const MODE={moc:{name:'Memory of Chaos',tables:'Challenge',floor:'Floor'},pf:{name:'Pure Fiction',tables:'ChallengeStory',floor:'Difficulty'},as:{name:'Apocalyptic Shadow',tables:'ChallengeBoss',floor:'Difficulty'},aa:{name:'Anomaly Arbitration'}};
-
-/* rows by their key, the first one of each */
-const keyOf=(table,row)=>{const k=TABLE[table].key;return Array.isArray(k)?k.map(f=>row[f]).join('|'):row[k]};
-function indexed(table,rows){
-  if(TABLE[table].key===null)return rows;
-  const m=new Map();for(const r of rows){const k=keyOf(table,r);if(!m.has(k))m.set(k,r)}
-  return m;
-}
 /* the field names a table has in at least one row */
 const fieldNames=new WeakMap();
 function known(rows,field){
@@ -70,17 +41,16 @@ function known(rows,field){
 }
 
 /* ---- the current tables and texts, from the data folder ---- */
-/* found as the build finds them: any folder layout, but not in a folder of an older version (4.6/…) */
-const byName=new Map(walk(DATA,n=>/\.json$/i.test(n)&&!/\.layout\.json$/i.test(n)).filter(f=>!versionOf(f)).map(f=>[stem(f),f]));
-const NOW={},comparedWith={};
+/* found as the build finds them, in any folder layout, and with what only an older version has (4.8/…), as on the site: of a mode that the game
+   has replaced, that can be everything */
+const files=walk(DATA,n=>/\.json$/i.test(n)&&!/\.layout\.json$/i.test(n)).filter(f=>!f.startsWith('Endgame/')).sort(currentFirst),read=f=>fs.readFileSync(path.join(DATA,f)),tables=[],comparedWith={};
 for(const t in TABLE){
-  const f=byName.get(t);if(!f){if(t!=='ScheduleDataGlobal')console.log('not in the data folder: '+t);continue}
-  const raw=fs.readFileSync(path.join(DATA,f));NOW[t]=indexed(t,parseGame(raw.toString()));
-  /* as git names a file's content, so that it can be looked up in the history */
-  comparedWith[t]=contentName(raw);
+  const list=files.filter(f=>stem(f)===t);if(!list.length&&t!=='ScheduleDataGlobal')console.log('not in the data folder: '+t);
+  /* the current one as git names a file's content, so that it can be looked up in the history */
+  for(const f of list){const raw=read(f);tables.push([f,parseGame(raw.toString())]);if(!versionOf(f))comparedWith[t]=contentName(raw)}
 }
-const EVENTS=new Set(byName.has('BattleEventConfig')?parseGame(fs.readFileSync(path.join(DATA,byName.get('BattleEventConfig')),'utf8')).map(r=>r.BattleEventID):[]);
-const currentText=new Map();for(const [n,f] of byName){const l=langOf(n);if(l)currentText.set(l,[...(currentText.get(l)||[]),fs.readFileSync(path.join(DATA,f))])}
+const NOW=tablesIn(tables),EVENTS=new Set(files.filter(f=>stem(f)==='BattleEventConfig').flatMap(f=>parseGame(read(f).toString()).map(r=>r.BattleEventID))),{stageData,rowsOf}=reader(NOW,EVENTS);
+const currentText=new Map();for(const f of files){const l=langOf(stem(f));if(l&&(!versionOf(f)||currentText.has(l)))currentText.set(l,[...(currentText.get(l)||[]),read(f)])}
 const LANGS=[...currentText.keys()].sort(),MAIN=LANGS.includes('EN')?'EN':LANGS[0];
 /* the text with a hash, straight from the files' bytes: reading a whole TextMap for a few texts takes long */
 function textIn(buffers,hash){
@@ -115,11 +85,10 @@ function tablesOf(u){
 
 /* ---- the rotations with their dates, and the uploads of each run ---- */
 const rotations=[];
-for(const [mode,{tables}] of Object.entries(MODE))if(tables)for(const g of (NOW[tables+'GroupConfig']||new Map()).values()){
-  if(mode==='moc'&&g.ChallengeGroupType!=='Memory')continue;
-  const s=['ScheduleDataChallengeMaze','ScheduleDataChallengeStory','ScheduleDataChallengeBoss'].map(t=>NOW[t]&&NOW[t].get(g.ScheduleDataID)).find(Boolean)||NOW.ScheduleDataGlobal&&NOW.ScheduleDataGlobal.get(g.GlobalScheduleID);
+for(const {mode,id,row} of rotationsIn(NOW)){
+  const s=mode!=='aa'&&scheduleOf(NOW,row)?.[1];
   /* Global…: one moment for all servers (an update); else each server's own time */
-  if(s)rotations.push({mode,id:g.GroupID,name:g.GroupName,begin:s.GlobalBeginTime||s.BeginTime,end:s.GlobalEndTime||s.EndTime});
+  if(s)rotations.push({mode,id,name:row.GroupName,begin:s.GlobalBeginTime||s.BeginTime,end:s.GlobalEndTime||s.EndTime});
 }
 {const top=new Map();
   for(const u of uploads)if(u.tables.ChallengePeakGroupConfig){const id=Math.max(...tablesOf({tables:{ChallengePeakGroupConfig:u.tables.ChallengePeakGroupConfig}}).ChallengePeakGroupConfig.keys());if(!top.has(id))top.set(id,u.from)}
@@ -131,65 +100,6 @@ for(const r of rotations){
   const before=uploads.filter(u=>u.from<=r.from).pop();
   r.past=r.to<=uploads[0].from;r.older=!r.past&&r.from<uploads[0].from;
   r.uploads=r.past?[uploads[0]]:[...(before?[before]:[]),...uploads.filter(u=>u.from>r.from&&u.from<r.to)];
-}
-
-/* ---- the rows that a rotation's pages read, each with where: [floor, node, wave] ---- */
-/* StageConfigData: {key, value} pairs under scrambled field names; the key starts with "_". As the site reads it (stageData in
-   ui/stages.js): a Battle Event that does not exist, with the ID of a wave group, in a stage without waves: those are its waves */
-const isWaves=v=>EVENTS.size&&!EVENTS.has(+v)&&NOW.StageInfiniteGroup&&NOW.StageInfiniteGroup.has(+v);
-function stageData(s){
-  const o={},pairs=(s.StageConfigData||[]).map(x=>{const v=Object.values(x),k=v.find(y=>typeof y==='string'&&y.startsWith('_'));return [k,v.find(y=>y!==k)]}).filter(([k])=>k);
-  const moved=pairs.some(([k])=>k==='_StageInfiniteGroup')?null:pairs.find(([k,v])=>k==='_CreateBattleEvent'&&isWaves(v));
-  for(const p of pairs)o[p===moved?'_StageInfiniteGroup':p[0]]=p[1];
-  return o;
-}
-function rowsOf(t,r){
-  const used=new Map(),missing=[];
-  const add=(table,key,at)=>{
-    if(!used.has(table))used.set(table,new Map());const m=used.get(table);
-    if(!m.has(key)){const row=t[table]&&t[table].get(key);if(!row)missing.push(table+' '+key);m.set(key,{row,at:new Map()})}
-    if(at)m.get(key).at.set(at.join('|'),at);
-    return m.get(key).row;
-  };
-  const has=(table,key)=>!!(t[table]&&t[table].has(key)),each=(list,f)=>(list||[]).forEach(f);
-  const buff=(id,at)=>{if(id)add('MazeBuff',id,at)};
-  const elite=(id,at)=>{if(id!==undefined&&id!==null)add(!has('EliteGroup',id)&&has('InfiniteEliteGroup',id)?'InfiniteEliteGroup':'EliteGroup',id,at)};
-  const monster=(id,at)=>{
-    const m=add('MonsterConfig',id,at);if(!m)return;
-    elite(m.EliteGroup,at);add('MonsterTemplateConfig',m.MonsterTemplateID,at);each(m.SkillList,s=>add('MonsterSkillConfig',s,at));
-    /* the summons were not in the files before 3.2: then the current ones */
-    const now=NOW.MonsterConfig.get(id);each((m.SummonIDList||[]).length?m.SummonIDList:now&&now.SummonIDList,s=>{if(s!==id)monster(s,at)});
-  };
-  const stage=(id,at)=>{
-    const s=add('StageConfig',id,at);if(!s)return;
-    const c=stageData(s);buff(+c._BindingMazeBuff,at);add('HardLevelGroup',s.HardLevelGroup+'|'+s.Level,at);elite(s.EliteGroup,at);
-    if(has('StageInvasionConfig',id))add('StageMonsterInvasionParam',add('StageInvasionConfig',id,at).InvasionID,at);
-    /* infinite waves (Pure Fiction, Anomaly Arbitration) replace the stage's own list of enemies */
-    const g=c._StageInfiniteGroup&&add('StageInfiniteGroup',+c._StageInfiniteGroup,at);
-    if(g)each(g.WaveIDList,(w,i)=>{
-      const wave=[...at,'wave '+(i+1)],x=add('StageInfiniteWaveConfig',w,wave);
-      each(x&&x.MonsterGroupIDList,y=>{const z=add('StageInfiniteMonsterGroup',y,wave);if(z){elite(z.EliteGroup,at);each(z.MonsterList,m=>monster(m,at))}});
-    });else each(s.MonsterList,w=>each(Object.values(w),m=>{if(typeof m==='number')monster(m,at)}));
-  };
-  if(r.mode==='aa'){
-    const g=add('ChallengePeakGroupConfig',r.id);if(!g)return {used,missing};
-    each([...(g.PreLevelIDList||[]),g.BossLevelID],(id,i)=>{const at=[id===g.BossLevelID?'King':'Knight '+(i+1)],l=add('ChallengePeakConfig',id,at);if(l){each(l.TagList,b=>buff(b,at));each(l.EventIDList,s=>stage(s,at))}});
-    const b=add('ChallengePeakBossConfig',g.BossLevelID);if(b){each(b.BuffList,x=>buff(x,['King']));each(b.HardTagList,x=>buff(x,['King: Plight']));each(b.HardEventIDList,s=>stage(s,['King: Plight']))}
-    return {used,missing};
-  }
-  const T=MODE[r.mode].tables,g=add(T+'GroupConfig',r.id);if(!g)return {used,missing};
-  const x=has(T+'GroupExtra',r.id)&&add(T+'GroupExtra',r.id);
-  if(x){each([...(x.SubMazeBuffList||[]),...(x.BuffList||[])],b=>buff(b));for(const n of [1,2,3])each(x['BuffList'+n],b=>buff(b,['','Node '+n]))}
-  const mazes=[...t[T+'MazeConfig'].values()].filter(m=>m.GroupID===r.id).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID);
-  mazes.forEach((m,i)=>{
-    const floor=String(m.Floor??i+1);add(T+'MazeConfig',m.ID,[floor]);if(has(T+'MazeExtra',m.ID))add(T+'MazeExtra',m.ID,[floor]);buff(m.MazeBuffID,[floor]);
-    for(const n of [1,2])each(m['EventIDList'+n],s=>stage(s,[floor,'Node '+n]));
-  });
-  if(g.TierceID){
-    const row=(t[T+'MazeTierce']||[]).find(y=>Object.values(y).includes(g.TierceID)),lists=row?Object.values(row).filter(a=>Array.isArray(a)&&a.length&&a.every(y=>typeof y==='number')):[];
-    r.tierce=row;each(lists.find(a=>a.every(y=>has('StageConfig',y)&&!has('MonsterTemplateConfig',y))),s=>stage(s,['','Node 3']));
-  }
-  return {used,missing};
 }
 
 /* ---- what is different ---- */
@@ -242,9 +152,11 @@ function placeText(r,at){
   const groups=new Map();for(const [k,l] of by){const f=r.mode==='aa'?l.join(', '):l[0]===''?'':MODE[r.mode].floor+(l.length>1&&r.mode==='moc'?'s ':' ')+span(l);groups.set(f,[...(groups.get(f)||[]),k].filter(Boolean))}
   return [...groups].map(([f,l])=>[f,l.join(', ')].filter(Boolean).join(' · ')).join('; ');
 }
-/* a rotation's rows in one upload that are not as they are now: table -> [the key, what was different, where] */
+/* a rotation's rows in one upload that are not as they are now: table -> [the key, what was different, where]; null: the upload lacks it */
 function differences(r,t,notes){
   const {used,missing}=rowsOf(t,r),out={};
+  /* its group, a floor or a stage is not there: the game had already taken the rotation out, so it did not run in this upload */
+  if(missing.some(m=>/^(Challenge\w*Config|StageConfig) /.test(m)))return null;
   for(const m of missing)notes.add(m+' is not in the files');
   for(const [table,rows] of used)for(const [key,{row,at}] of rows){
     if(!row)continue;
@@ -266,7 +178,7 @@ for(const u of uploads){
   for(const r of running){
     const last=r.states[r.states.length-1];
     if(!last||last.tables!==same){
-      const rows=differences(r,t=t||tablesOf(u),r.notes),is=JSON.stringify(rows);
+      const rows=differences(r,t=t||tablesOf(u),r.notes),is=JSON.stringify(rows);if(!rows)continue;
       if(!last||last.is!==is){r.states.push({is,rows,tables:same,first:u,last:u,versions:[u.version]});continue}
     }
     Object.assign(last,{tables:same,last:u});if(!last.versions.includes(u.version))last.versions.push(u.version);
