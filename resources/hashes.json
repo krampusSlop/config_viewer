@@ -32,6 +32,9 @@
  "-2145677874": [
   "MDF_OriMaxHp"
  ],
+ "-2145439349": [
+  "Ellen_ChargePoint"
+ ],
  "-2145132734": [
   "#Skill01_P1_BPRecover"
  ],
@@ -614,8 +617,14 @@
  "-2101224331": [
   "_RemoveFlag"
  ],
+ "-2101154178": [
+  "MDF_Rank01TempDamage"
+ ],
  "-2101032080": [
   "#Skill21_P5_BreakDamagePercentage"
+ ],
+ "-2100865791": [
+  "_PointB2_DeltaEP"
  ],
  "-2100862118": [
   "#SkillRelic_125_4_P2_DamageAddRatio"
@@ -1178,6 +1187,9 @@
  "-2055748148": [
   "CasterMaxHP"
  ],
+ "-2055711696": [
+  "MDF_Rank01AttackDamage"
+ ],
  "-2055632914": [
   "#Skill13_P2_DelayRatio"
  ],
@@ -1553,6 +1565,9 @@
  "-2023664309": [
   "#SkillRank_Rank06_P1_CriticalDamageRatio"
  ],
+ "-2023505673": [
+  "Temp_Acheron_DmgRatio"
+ ],
  "-2023453051": [
   "#SkillMaze_P1_BigElationRatio"
  ],
@@ -1888,6 +1903,9 @@
  ],
  "-1995558891": [
   "#SkillPC02_P1_ExThreshold1"
+ ],
+ "-1995500972": [
+  "_FinalMergeMDF"
  ],
  "-1995165069": [
   "#Skill16_P1_DamagePercentage"
@@ -2641,6 +2659,9 @@
  ],
  "-1940584894": [
   "Scoring_AttackType_Maze_40140"
+ ],
+ "-1940127914": [
+  "_PointB2_ThisOverflow"
  ],
  "-1940068029": [
   "#ADF_19"
@@ -3586,6 +3607,9 @@
  ],
  "-1868444446": [
   "MDF_TotalDamageRatio"
+ ],
+ "-1868363396": [
+  "Scoring_HasTriggeredZeroLink_40152"
  ],
  "-1868338530": [
   "Burn_Flag"
@@ -8720,6 +8744,9 @@
  "-1458178960": [
   "WindowFinish_2"
  ],
+ "-1458161927": [
+  "_AttackStep"
+ ],
  "-1457270158": [
   "#SkillPC01_P6_DanHengPT_ShieldUp"
  ],
@@ -11711,6 +11738,9 @@
  "-1215361428": [
   "#SkillEquip_P2_ShieldRatio"
  ],
+ "-1215150917": [
+  "Ellen_SkillP02_BounceTimes"
+ ],
  "-1214975471": [
   "MDF_TriggerRatio"
  ],
@@ -13184,6 +13214,9 @@
  "-1091947055": [
   "AB_Extra_Train"
  ],
+ "-1091591321": [
+  "MDF_DmgRatio"
+ ],
  "-1091495116": [
   "#Skill02_P1_ShieldPercentage"
  ],
@@ -14320,6 +14353,9 @@
  ],
  "-1008919655": [
   "MDF_Rank02_SPAdd"
+ ],
+ "-1008844768": [
+  "W5_Fallen_00_FS"
  ],
  "-1008291810": [
   "MDF_DamageUp2"
@@ -17876,6 +17912,9 @@
  "-716465292": [
   "#SkillEquip_P2_CriticalDamage"
  ],
+ "-716456256": [
+  "_SP_Lent"
+ ],
  "-716278753": [
   "#SkillP01_P1_ElaDamagePercentageSingle"
  ],
@@ -20561,6 +20600,9 @@
  "-501050326": [
   "W2_Huanlong"
  ],
+ "-500762761": [
+  "Scoring_ZeroLinkCharacterCount_40152"
+ ],
  "-500426377": [
   "#PassiveSkill04_P10_AccDamageRatio"
  ],
@@ -20800,6 +20842,9 @@
  ],
  "-481663768": [
   "ADF_612327_2"
+ ],
+ "-481398004": [
+  "MDF_MaxPropertyValue"
  ],
  "-481277871": [
   "TutorialFlag_EvolvePropCardItem_BE_3106903"
@@ -22000,6 +22045,9 @@
  ],
  "-378753937": [
   "_BattleEvent_Elation_00_BaseSpeedValue"
+ ],
+ "-378511695": [
+  "MDF_ChargePointCountTemp"
  ],
  "-378499215": [
   "MDF_PhaseKeepRatio"
@@ -23716,6 +23764,9 @@
  ],
  "-242637872": [
   "Scoring_Count_40145_Skill11"
+ ],
+ "-242532674": [
+  "_RatioAttack"
  ],
  "-242219886": [
   "DarkTeamRecord"
@@ -25693,6 +25744,9 @@
  ],
  "-89114745": [
   "CanOpenBack"
+ ],
+ "-88691265": [
+  "Scoring_MusicNoteMaxLayer_40154"
  ],
  "-88646052": [
   "MDF_ImaginaryResistance"
@@ -28171,6 +28225,9 @@
  ],
  "105444080": [
   "Skill03_P3_LifeTime"
+ ],
+ "105868140": [
+  "MDF_CritDamageAdd"
  ],
  "106288867": [
   "#SkillRank_Rank06_P1_DirtyHPMinRatio"
@@ -32561,8 +32618,14 @@
  "447247795": [
   "#SkillCY09_P1_DamageIncrease"
  ],
+ "447448836": [
+  "#SkillRank_Rank06_P2_UltraSP"
+ ],
  "447471814": [
   "#SkillP02_P5_Phase2LoseHPRatio"
+ ],
+ "447656948": [
+  "_Streamer_Pending"
  ],
  "447844149": [
   "#Skill02_P1_AttackAddRatioPercentagePerLayer"
@@ -32791,6 +32854,9 @@
  ],
  "467823198": [
   "Skill04ShieldAddValue"
+ ],
+ "468216494": [
+  "_CurrentScore"
  ],
  "468333274": [
   "#Skill04_P1_Frozen_Chance"
@@ -33604,6 +33670,9 @@
  ],
  "533062259": [
   "#PassiveSkill02_P2_ShieldRatio"
+ ],
+ "533142556": [
+  "ZZZCombo_EllenToAstraVoiceGroup"
  ],
  "533171262": [
   "MDF_Times"
@@ -34754,6 +34823,9 @@
  "626122981": [
   "EnemyEventCount"
  ],
+ "626358598": [
+  "ZZZCombo_AstraToEllenVoiceGroup"
+ ],
  "626767498": [
   "MDF_SPADD"
  ],
@@ -34882,6 +34954,9 @@
  ],
  "636737335": [
   "CharacterNum_50006"
+ ],
+ "636789723": [
+  "Scoring_SharkAttackActive_40151"
  ],
  "638515713": [
   "MDF_LastEntityScore"
@@ -35194,6 +35269,9 @@
  ],
  "662578885": [
   "#Skill02_P5_DefenceDown_Lifetime"
+ ],
+ "662839267": [
+  "Ellen_ChargePointTemp"
  ],
  "662890763": [
   "_Trigger"
@@ -35825,6 +35903,9 @@
  "710036265": [
   "S11_P7_Ratio"
  ],
+ "710131665": [
+  "_Buff5_Given"
+ ],
  "710543026": [
   "#SkillEquip_P3_HealRatio"
  ],
@@ -36380,6 +36461,9 @@
  "754545879": [
   "Heal_Percentage"
  ],
+ "754882059": [
+  "MDF_Rank02_CriticalDamageMax"
+ ],
  "755290244": [
   "Weather_HeatCountDown"
  ],
@@ -36478,6 +36562,9 @@
  ],
  "764368463": [
   "#SkillP01_P2_DamageAddedRatio"
+ ],
+ "764390530": [
+  "_PointB2_ThisPullCount"
  ],
  "764573275": [
   "Vibrate_Count"
@@ -37864,6 +37951,9 @@
  ],
  "869859176": [
   "ChangeStance_616930"
+ ],
+ "869905365": [
+  "Modified"
  ],
  "869991832": [
   "MDF_Value1"
@@ -39812,6 +39902,9 @@
  "1024760928": [
   "_Tot_SP_Used"
  ],
+ "1024873001": [
+  "MDF_Rank02_CriticalDamagePerMusicNote"
+ ],
  "1025137966": [
   "#PassiveSkill04_P8_Phase03StanceRatio"
  ],
@@ -41096,6 +41189,9 @@
  "1119956325": [
   "#SkillTree_PointB1_P3_EAddedValue"
  ],
+ "1120038868": [
+  "_PointB2_ActionDelayCount"
+ ],
  "1120063369": [
   "ADF_ShiledCount_634120"
  ],
@@ -41464,6 +41560,9 @@
  ],
  "1154206311": [
   "_AhaTimeStartTriggered"
+ ],
+ "1154877959": [
+  "Scoring_MusicNoteLayer_40154"
  ],
  "1155014689": [
   "#SkillEquip_P3_Point"
@@ -44447,6 +44546,9 @@
  "1390401089": [
   "#SkillTree_PointB1_P1_BaseRatio"
  ],
+ "1390980405": [
+  "Ellen_Skill11_BounceTimes"
+ ],
  "1391053087": [
   "Damage_Count"
  ],
@@ -44743,6 +44845,9 @@
  ],
  "1416436914": [
   "HeliLoad_1"
+ ],
+ "1416514216": [
+  "Ellen_SkillChange01Lock"
  ],
  "1416577633": [
   "#Skill02_P4_AttackDownLifeTime"
@@ -49424,6 +49529,9 @@
  "1774278506": [
   "_ItemCount_Lv4"
  ],
+ "1775211630": [
+  "TryMergeMDF"
+ ],
  "1775407177": [
   "#Skill07_P1_SleepChance"
  ],
@@ -50029,6 +50137,9 @@
  ],
  "1823302328": [
   "MDF_GridFight_BPCost"
+ ],
+ "1823410422": [
+  "Scoring_SharkAttackActive_40151_IsAttacking"
  ],
  "1823466857": [
   "MDF_DebuffAddDamageTime"
@@ -52190,6 +52301,9 @@
  "1999627240": [
   "Temp_MDF_Layer"
  ],
+ "1999754819": [
+  "ChallengePeakBattle_Plugins_0032_ADF_1"
+ ],
  "1999788452": [
   "ChallengePeakBattle_Plugins_0022_ADF_1"
  ],
@@ -52873,6 +52987,9 @@
  ],
  "2052664108": [
   "_MDF_DOTChance_Copy"
+ ],
+ "2052767418": [
+  "Ellen_PointB1_TeammateCount"
  ],
  "2052990150": [
   "#Skill03_P3_EnhanceInsertCost"
