@@ -17,24 +17,15 @@
    Versions with the same differences are one ("3.4 – 3.5"); a second state within a version is "4.6 v2". */
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import {execFileSync} from 'node:child_process';
-import {config,walk,needData} from './config.mjs';
+import {walk} from './config.mjs';
+import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj} from '../web/js/core/decode.js';
 import {versionOf} from '../web/js/core/classify.js';
 
 /* ---- the two folders ---- */
-const stop=message=>{console.error(message);process.exit(1)},args=process.argv.slice(2);
+const args=process.argv.slice(2);
 if(args.some(a=>a.startsWith('-')))stop('node tools/endgame_history.mjs [data folder] [history folder]\nWithout them: dataDir and historyDir in settings.ini.');
-const [DATA,REPO]=[config.dataDir,config.historyDir].map((dir,i)=>args[i]?path.resolve(args[i]):dir);
-if(!args[0])try{needData()}catch(e){stop(e.message)}
-if(!REPO)stop('settings.ini has no historyDir: set it to a full git clone of turnbasedgamedata (see settings.example.ini).');
-for(const dir of [DATA,REPO])if(!fs.existsSync(dir))stop('This folder does not exist: '+dir);
-const git=(...a)=>execFileSync('git',a,{cwd:REPO,env:{...process.env,GIT_NO_LAZY_FETCH:'1'},maxBuffer:2**30});
-let shallow;
-try{shallow=git('rev-parse','--is-shallow-repository').toString().trim()==='true'}catch(e){stop(e.code==='ENOENT'?'This needs git, which was not found.':'This folder is not a git clone: '+REPO)}
-/* it would find no old values, and remove the files there are */
-if(shallow)stop('This clone has only the newest uploads, but the older ones are needed ("git fetch --unshallow" gets them): '+REPO);
+const [DATA,REPO]=folders(args),{git,uploads}=openHistory(REPO);
 
 const OUT=path.join(DATA,'Endgame'),HOUR=36e5,val=v=>isObj(v)&&'Value' in v?v.Value:v;
 
@@ -86,11 +77,9 @@ for(const t in TABLE){
   const f=byName.get(t);if(!f){if(t!=='ScheduleDataGlobal')console.log('not in the data folder: '+t);continue}
   const raw=fs.readFileSync(path.join(DATA,f));NOW[t]=indexed(t,parseGame(raw.toString()));
   /* as git names a file's content, so that it can be looked up in the history */
-  comparedWith[t]=crypto.createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex');
+  comparedWith[t]=contentName(raw);
 }
 const EVENTS=new Set(byName.has('BattleEventConfig')?parseGame(fs.readFileSync(path.join(DATA,byName.get('BattleEventConfig')),'utf8')).map(r=>r.BattleEventID):[]);
-/* TextMapEN, TextMapMainEN, TextMapKR_0: the language, or null */
-const langOf=name=>(/^TextMap(?:Main)?([A-Za-z]+?)(?:_\d+)?$/.exec(name)||[])[1]?.toUpperCase()||null;
 const currentText=new Map();for(const [n,f] of byName){const l=langOf(n);if(l)currentText.set(l,[...(currentText.get(l)||[]),fs.readFileSync(path.join(DATA,f))])}
 const LANGS=[...currentText.keys()].sort(),MAIN=LANGS.includes('EN')?'EN':LANGS[0];
 /* the text with a hash, straight from the files' bytes: reading a whole TextMap for a few texts takes long */
@@ -103,9 +92,7 @@ function textIn(buffers,hash){
 }
 
 /* ---- the uploads: version, time, and the content of each table (git's name for it) ---- */
-const uploads=git('log','--reverse','--format=%h %aI %s').toString().trim().split('\n').map(l=>{const [,id,at,subject]=/^(\S+) (\S+) (.*)$/.exec(l)||[],v=/Win(\d+\.\d+)\./.exec(subject||'');return v&&{id,at:Date.parse(at),version:v[1]}}).filter(Boolean);
-if(!uploads.length)stop('There is no upload of the game (a commit "OSPRODWin4.6.0_D…") in the history of '+REPO);
-const timeText=ms=>new Date(ms+8*HOUR).toISOString().slice(0,16).replace('T',' '),day=ms=>timeText(ms).slice(0,10),moment=t=>Date.parse(t.replace(' ','T')+'+08:00');
+const day=ms=>timeText(ms).slice(0,10),moment=t=>Date.parse(t.replace(' ','T')+'+08:00');
 {const first=new Map();
   for(const u of uploads){
     const isFirst=!first.has(u.version);if(isFirst)first.set(u.version,moment(day(u.at)+' 06:00:00')+(Number(u.version)<3.4?48*HOUR:0));

@@ -183,6 +183,8 @@ function seriesBlock(id,en){
   return out;
 }
 function openTrace(e,sid){S.tab='text';openEntity(e);afterRender(()=>{const a=document.querySelector('article[data-skill="'+sid+'"]');if(a)a.scrollIntoView({block:'start'})})}
+/* a set can be in the tables before what it does is (Loyal Dreamward Empressguard, in 4.8): its effect then has a text key without a text, and nothing else */
+const noEffect=x=>S.textmap&&keyText(x.SkillDesc)===undefined&&!x.AbilityName&&!(x.PropertyList||[]).length&&!(x.AbilityParamList||[]).length;
 function textTab(en){
   if(en.group==='Monsters')return monsterText(en);
   const sr=skillRows(en);
@@ -190,7 +192,7 @@ function textTab(en){
   if(en.group==='Relics'){
     const effects=relicRows(en);
     if(!effects.length)return h('div',{class:'note'},'RelicSetSkillConfig has no rows for this set.');
-    return h('div',null,S.textmap?null:h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as keys.'),effects.map(x=>h('article',{class:'skill'},h('h3',null,x.RequireNum+'-piece effect'),
+    return h('div',null,S.textmap?null:h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as keys.'),effects.map(x=>noEffect(x)?h('article',{class:'skill'},h('h3',null,x.RequireNum+'-piece effect'),h('p',null,'No effect in the data yet: the game’s files have no text, no values and no ability for it.')):h('article',{class:'skill'},h('h3',null,x.RequireNum+'-piece effect'),
       keyBlock('Description',x.SkillDesc,x.AbilityParamList),
       (x.PropertyList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'Stat bonuses: '),h('span',{class:'mono'},'{ '+properties(x).join(', ')+' }')):null,
       paramLine(x.AbilityParamList||[]),

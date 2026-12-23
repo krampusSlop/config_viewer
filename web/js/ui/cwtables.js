@@ -111,7 +111,7 @@ function modifications(en){
     c==='Summon'&&link?h('div',{class:'small mute'},name(link.ID)+' becomes '+link.EnhanceConvert.map(name).join(', ')+' as '+link.ValidEnhanceList.map(name).join(', ')+' are added (GridFightClaraLinkRelation).'):null,
     simpleTable(['Name','Cost','Effect','Battle ability','ID'],l.filter(r=>(r.Category||'')===c).map(r=>{const b=buffs.get(r.BuffID),a=b&&b.InBattleBindingKey;
       return [plainText(r.EnhanceName),r.CostCoin?h('td',{class:'nw'},fmt(r.CostCoin)+' Gold Coin'+(r.CostCoin>1?'s':'')):h('span',{class:'mute'},'–'),small(description(r.EnhanceDesc,r.ParamList||[])),small(a&&bond?abilityLink(bond,a):null),id(r.ID)]}))]),
-    h('p',{class:'small mute'},'GridFightClaraEnhance; cost: CostCoin. Each can be taken once (Limit 1), except Combat Readiness Upgrade.'));
+    h('p',{class:'small mute'},'GridFightClaraEnhance; cost: CostCoin. Each can be taken once (Limit 1)'+(x=>x.length?', except '+x.map(r=>plainText(r.EnhanceName)).join(', '):'')(l.filter(r=>r.Limit!==1))+'.'));
 }
 const abilityLink=(e,name)=>h('button',{class:'link mono',title:'Open it on the Abilities tab of '+e.label,onclick:()=>openAbility(e,name)},name);
 /* --- Jade (Season 2): her black market (GridFightJadeUniqueTrait). The effect of her Bond names three pools, 1, 2 and 3,

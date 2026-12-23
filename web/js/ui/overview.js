@@ -1,12 +1,12 @@
 import {stem, val} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
-import {uniqueBy} from '../core/entities.js';
+import {uniqueBy, piecesOf} from '../core/entities.js';
 import {abilityGroups, linkedEntities, entityLink, stats} from '../core/queries.js';
 import {eventCreators, characterGivers} from '../core/scans.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {imageRefs} from './images.js';
-import {pathName, elementName} from './format.js';
+import {pathName, elementName, ownHash} from './format.js';
 import {monsterOverview} from './monster.js';
 import {poolSkills, ref} from './ability.js';
 import {keyBlock, textBody} from './text.js';
@@ -86,13 +86,13 @@ function overview(en){
     }
   }
   if(en.group==='Relics'){
-    const pieces=uniqueBy(rows('relicPiece').filter(x=>x.SetID===en.id),x=>x.Type);
+    const pieces=piecesOf(en.id);
     if(pieces.length)out.append(h('h3',null,'Pieces (RelicDataInfo)'),h('dl',{class:'facts'},pieces.flatMap(p=>[h('dt',null,p.Type),h('dd',null,keyText(p.RelicName)||p.RelicName)])));
     if(!rows('relicSet').length||!rows('relicSkill').length)out.append(h('div',{class:'note'},'RelicSetConfig or RelicSetSkillConfig is not in the data folder, so set names or effects are missing.'));
   }
   const gallery=imageRefs(r);if(gallery)out.append(gallery);
   const clean=Object.assign({},r);delete clean.__file;
-  out.append(h('details',null,h('summary',null,'Raw table data'),h('pre',null,JSON.stringify(clean,null,2))));
+  out.append(h('details',null,h('summary',null,'Raw table data'),h('pre',null,JSON.stringify(clean,ownHash,2))));
   return out;
 }
 

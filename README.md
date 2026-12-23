@@ -8,8 +8,8 @@ Set up once per computer:
 3. Optionally set `imageDir` to the folder with the game images.
 4. For more languages, put more TextMap files (`TextMapJP.json`, …) in the data folder; the site gets a language menu.
    Each language adds about 1.5 s to every data build; `languages` in `settings.ini` limits which are built.
-5. Optionally set `historyDir` to a full git clone of turnbasedgamedata and run `node tools/endgame_history.mjs`, again after
-   every update of the game data. It makes the files for the version buttons of past endgame rotations.
+5. Optionally set `historyDir` to a full git clone of turnbasedgamedata, for updates (below) and for the version buttons of
+   past endgame rotations, whose files `node tools/endgame_history.mjs` makes.
 
 Then:
 
@@ -20,6 +20,40 @@ Then:
 
 Needs Node 20 or newer and nothing else: no packages to install. `settings.ini` is your own and is not shared (it is
 in `.gitignore`); `settings.example.ini` explains every setting. The `PORT` environment variable overrides the port.
+
+## Updating to a new version of the game
+
+Needs `historyDir` (step 5 above) and a data folder that is already filled: the script updates one, it does not make one.
+
+1. Get the new files of the game: `git pull` in the clone.
+2. See what the update brings and takes away. This changes nothing:
+
+       node tools/update_data.mjs
+
+   If it says "WARNING: this upload looks half finished", wait for the next upload, pull and look again.
+3. Do it, about 40 seconds for one version:
+
+       node tools/update_data.mjs --apply
+
+   It copies the changed and the new files to `dataDir`, keeps what the game removed in a folder of its last version
+   (`4.7/`), which the site still shows with a note, and redoes the version buttons of past endgame rotations. If versions
+   were left out, it goes through each of them. A running `npm run dev` rebuilds the site by itself, otherwise its next
+   start does. For the static site, run `npm run build` again.
+4. Go through its list "To look at" and open those pages. What the lines mean:
+   - "New … without “skills”" (or “stats”, …): the game's files do not have them yet; a later upload may.
+   - "… that have no “…” any more", "Another name than before", "Rows that are gone, …": often right, but worth a look.
+   - "New words in fields that the site uses": the site shows them as they are in the data until its code has a wording.
+   - "Fields that the site uses and that no row has any more": the code that reads them needs a change.
+   - "Used by abilities, but defined in none of the game's files": nothing to do, the game has no more on them.
+5. "New tables that are like others here, not copied" are used by nothing on the site yet. Copy one by hand if it should be.
+6. New hashes without a name stay numbers on the site. When a name is found, it goes into `hashes.json` in `dataDir` and
+   into `resources/hashes.json`, which have to stay the same.
+
+If it says that the site's code fails with the new files, nothing was changed, and the code needs a fix first: the message
+says where. `--full` lists everything instead of the first few of each kind. How it decides and what it cannot do:
+"Updating the data folder" in `ARCHITECTURE.md`.
+
+## Images
 
 `imageDir` may be the folder that holds `SpriteOutput`, anything above it, or `SpriteOutput` itself. Keep the original
 names. PNG, WebP and JPG work, in any letter case. See `ARCHITECTURE.md` for how it all works.

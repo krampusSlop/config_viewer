@@ -5,7 +5,7 @@ import {S} from '../core/state.js';
 import {rows, text, richText} from '../core/text.js';
 import {val, stem} from '../core/decode.js';
 import {isLoaded, need, load, Pending, mapAll} from '../core/remote.js';
-import {ALL_SEASONS, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
+import {ALL_SEASONS, tabOf, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
 import {skillRows, levelsOf, rowAtLevel, pickRow, linkedEntities, entityLink} from '../core/queries.js';
 import {h, $, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
@@ -91,7 +91,7 @@ const GROUP_TABS={chars:COST_TABS,...Object.fromEntries(KINDS.map(k=>[k,KIND[k].
 const GROUP_LABEL={chars:'Cost',bond:'Bond Index',strategy:'Quality',item:'Type',goods:'Store',advantage:'Layout'};
 const groupsOf=(f,k)=>(f.groups||[]).filter(t=>GROUP_TABS[k].some(([x])=>x===t)),planesOf=(f,k)=>k==='strategy'?f.splane||[]:[];
 const groupFiltering=(f,k)=>groupsOf(f,k).length+planesOf(f,k).length;
-const groupKeep=(f,k)=>{const g=groupsOf(f,k),planes=planesOf(f,k);return e=>(!g.length||g.includes(e.cw.tab))&&(!planes.length||planes.some(p=>e.cw.planes.includes(p)))};
+const groupKeep=(f,k)=>{const g=groupsOf(f,k),planes=planesOf(f,k);return e=>(!g.length||g.includes(tabOf(e)))&&(!planes.length||planes.some(p=>e.cw.planes.includes(p)))};
 /* whether anything narrows the list; "match" only says how two or more tags combine */
 const filtering=f=>f.show!=='all'||equipFiltering(f)||plotFiltering(f)||Object.keys(GROUP_TABS).some(k=>groupFiltering(f,k)>0);
 const filterParams=f=>[f.show!=='all'?'show='+f.show:null,f.index.length?'index='+f.index.join(','):null,f.etags.length?'etags='+f.etags.join(','):null,
@@ -124,7 +124,7 @@ function filterBy(f){
 
 /* ----- sidebar ----- */
 /* a tab is open while searching, when opened by hand, or (until closed by hand) when it holds the entry on screen */
-const tabOpen=(tab,q)=>!!q||(S.cwOpen[tab]??(S.mode==='cw'&&!!S.sel&&!!S.sel.cw&&(S.sel.cw.tab===tab||!!S.sel.cw.family&&!S.sel.cw.main&&mainOf(S.sel).cw.tab===tab)));
+const tabOpen=(tab,q)=>!!q||(S.cwOpen[tab]??(S.mode==='cw'&&!!S.sel&&!!S.sel.cw&&(tabOf(S.sel)===tab||!!S.sel.cw.family&&!S.sel.cw.main&&mainOf(S.sel).cw.tab===tab)));
 /* the version of a character the index lists */
 const mainOf=en=>en.cw.family?en.cw.family.map(roleById).find(x=>x&&x.cw.main)||en:en;
 function renderCwList(){
@@ -137,7 +137,7 @@ function renderCwList(){
   /* a kind's groups (equipment tabs, character costs), each opening like the others */
   const groups=(list,tabs,order)=>{
     for(const [tab,name] of tabs){
-      const items=list.filter(e=>e.cw.tab===tab).sort(order);if(!items.length)continue;
+      const items=list.filter(e=>tabOf(e)===tab).sort(order);if(!items.length)continue;
       let was=tabOpen(tab,q);
       const sec=h('details',{class:'grp cwgrp',id:'cwgrp-'+tab,open:was},h('summary',{class:'cap'},name+' ('+items.length+')'));
       /* only a change counts: a section made open also fires "toggle" */
@@ -218,7 +218,7 @@ function cwHome(){
   const sidebar=tab=>h('button',{class:'link small',onclick:()=>showGroup(tab)},'Show all in the sidebar');
   /* one card per group of a category (a cost, an index tab), or per category */
   const group=([tab,name],list,order)=>{const l=list.filter(e=>e.cw.tab===tab).sort(order);return l.length?h('section',{class:'card'},h('h3',null,name),h('div',{class:'mute small'},plural(l.length,'entry','entries')),sample(l),sidebar(tab)):null};
-  const category=(view,name,list,tab)=>h('section',{class:'card'},title(view,name),h('div',{class:'mute small'},plural(list.length,'entry','entries')),sample(list.filter(e=>tab==='plot'||e.cw.tab===tab)),sidebar(tab));
+  const category=(view,name,list,tab)=>h('section',{class:'card'},title(view,name),h('div',{class:'mute small'},plural(list.length,'entry','entries')),sample(list.filter(e=>tab==='plot'||tabOf(e)===tab)),sidebar(tab));
   return h('div',null,h('h2',null,'Currency Wars'),
     h('nav',{class:'chips cwcats','aria-label':'Categories'},categories.map(([view,name,l])=>h('button',{title:'All '+name+' of '+seasonName(season),onclick:go(view)},name,h('span',{class:'mute'},' '+l.length))),
       PAGES.map(p=>h('button',{title:PAGE[p].hint,onclick:go(p)},PAGE[p].title))),
@@ -227,7 +227,7 @@ function cwHome(){
     all.length?[title('equipment','Equipment',all.length),h('div',{class:'cards'},CW_TABS.map(t=>group(t,all,cwOrder)))]:null,
     h('h3',{class:'plothead'},'More'),
     h('div',{class:'cards'},plots.length?category('plot','Plot Armor',plots,'plot'):null,
-      kinds.map(([k,name,l])=>category(k,name,l,KIND[k].tabs.find(([t])=>l.some(e=>e.cw.tab===t))[0])),
+      kinds.map(([k,name,l])=>category(k,name,l,KIND[k].tabs.find(([t])=>l.some(e=>tabOf(e)===t))[0])),
       PAGES.map(p=>h('section',{class:'card'},title(p,PAGE[p].title),h('div',{class:'mute small'},PAGE[p].hint)))));
 }
 /* the equipment's landing page: the tabs of the game's Equipment Index with their entries (user, 2026-12-12) */
@@ -870,10 +870,10 @@ function filterBox(f,equip,plots,chars,kinds){
     /* every other category: its groups (costs, index tabs, qualities, types, stores) where there are several to choose
        from; Investment Strategies also have Plane of Appearance */
     Object.keys(GROUP_TABS).map(k=>{
-      const l=k==='chars'?chars:kinds[k],groups=GROUP_TABS[k].filter(([t])=>l.some(e=>e.cw.tab===t)||f.groups.includes(t)),label=GROUP_LABEL[k]||'Index';
+      const l=k==='chars'?chars:kinds[k],groups=GROUP_TABS[k].filter(([t])=>l.some(e=>tabOf(e)===t)||f.groups.includes(t)),label=GROUP_LABEL[k]||'Index';
       if(f.show!=='all'&&f.show!==k||groups.length<2&&!groupFiltering(f,k))return null;
       return section(k,(k==='chars'?'Character':KIND[k].one)+' filters',groupFiltering(f,k),[h('div',{class:'cap'},label),
-        h('div',{class:'chips',role:'group','aria-label':label},groups.map(([t,name])=>btn([name,count(l,e=>e.cw.tab===t)],f.groups.includes(t),()=>set({groups:toggle(f.groups,t)}),'Only this group of the sidebar; several chosen: any of them'))),
+        h('div',{class:'chips',role:'group','aria-label':label},groups.map(([t,name])=>btn([name,count(l,e=>tabOf(e)===t)],f.groups.includes(t),()=>set({groups:toggle(f.groups,t)}),'Only this group of the sidebar; several chosen: any of them'))),
         k==='strategy'?planeChips():null]);
     }),
     filtering(f)?h('button',{class:'link small',title:'The season stays',onclick:()=>set({...NO_FILTER})},'Clear filters'):null);
@@ -933,7 +933,7 @@ function cwSearchPage(){
     const listK=(f.show==='all'||f.show===k)&&(q||f.show===k||groupFiltering(f,k)>0);if(!listK)return [k,[]];
     const keep=groupKeep(f,k),tabs=KIND[k].tabs.map(([t])=>t);
     return [k,mapAll(kindsAll[k].filter(keep),e=>{const why=kindWhy(e,q,has,inner,plainDesc);return why!==null&&{e,why,exact:isId(e),rank:q?rank(e):2}})
-      .filter(Boolean).sort((a,b)=>a.rank-b.rank||tabs.indexOf(a.e.cw.tab)-tabs.indexOf(b.e.cw.tab)||kindOrder(a.e,b.e))];
+      .filter(Boolean).sort((a,b)=>a.rank-b.rank||tabs.indexOf(tabOf(a.e))-tabs.indexOf(tabOf(b.e))||kindOrder(a.e,b.e))];
   });
   /* the pages that are not lists of entries, by title */
   const pages=q&&f.show==='all'?PAGES.filter(p=>has(PAGE[p].title)):[];

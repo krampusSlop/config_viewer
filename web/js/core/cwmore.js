@@ -33,7 +33,8 @@ const plain=h=>{const t=text(h);return t===undefined?undefined:String(t).replace
 /* the kinds: their group, address, names and the index's tabs (the sidebar's groups). Tab names are the game's where
    it has them: Faction Bond, School Bond, Prismatic, Golden, Silver, All Investment Environments, Voyage Companion Index,
    All Affixes (TextMap); "Opponent Index" names the game's screen (it has no tabs); the "Other …" / "Not in the index"
-   groups are the site's, for entries the index leaves out */
+   groups are the site's, for entries the index leaves out, and so is "Not in pool" (user, 2026-12-23), for Affixes that an
+   update took out in the middle of a season */
 const KIND={
   /* characters' memosprites, called Servants as in the Viewer. They stand next to the characters, and their pages are like
      the characters' (model: core/cw.js servantEntities; pages: ui/cwservants.js) */
@@ -50,7 +51,7 @@ const KIND={
   opponent:{group:'Currency Wars Opponents',path:'opponent',landing:'opponents',title:'Opponents',one:'Opponent',many:'Opponents',
     tabs:[['opp','Opponent Index'],['oppreward','Reward Nodes']]},
   affix:{group:'Currency Wars Affixes',path:'affix',landing:'affixes',title:'Affixes',one:'Affix',many:'Affixes',
-    tabs:[['affix','All Affixes']]},
+    tabs:[['affix','All Affixes'],['affixgone','Not in pool']]},
   /* not an index of the game. The first four tabs are the items' types (GridFightForge ForgeTypeDesc) */
   item:{group:'Currency Wars Items',path:'item',landing:'items',title:'Items',one:'Item',many:'Items',
     tabs:[['weaponbox','Weapon Box'],['contract','Employment Contract'],['codex','Codex'],['invitation','Invitation'],['resource','Resources']]},
@@ -58,6 +59,9 @@ const KIND={
      store", "Cyrene's Poems" */
   goods:{group:'Currency Wars Store Items',path:'store-item',landing:'store-items',title:'Store Items',one:'Store Item',many:'Store Items',
     tabs:[['miracles','Aha’s Miracles'],['miracles7','Aha’s ascended Miracles'],['trail','Trailblaze Store'],['market','Jade’s black market'],['poems','Cyrene’s Poems']]},
+  /* not an index: the members of a squad that are not characters (GridFightNpcConfig). One group, like the Affixes (user) */
+  npc:{group:'Currency Wars NPCs',path:'npc',landing:'npcs',title:'NPCs',one:'NPC',many:'NPCs',
+    tabs:[['npc','All NPCs']]},
   /* not an index: the game's Advantage Layout screen, with its two tabs */
   advantage:{group:'Currency Wars Advantages',path:'advantage',landing:'advantage-layout',title:'Advantage Layout',one:'Advantage',many:'Advantages',
     tabs:[['permanent','Permanent Advantage'],['seasonal','Seasonal Advantage']]},
@@ -242,7 +246,7 @@ function bonusItems(ids){
       else if(!t&&b.BonusID===1)out.push({t:'gold',n,bonus:id});
       else if(t==='RandomAvatar'&&p.length)out.push({t:'random',cost:p[0],star:p[1],n,bonus:id});
       else if(BONUS_RESOURCE[t])out.push({t:'res',id:BONUS_RESOURCE[t],n,bonus:id});
-      /* numbered as in GridFightEquipCategoryInfo, from 1 (2 Advanced, 3 Emblem, 7 Privileged) */
+      /* numbered as in GridFightEquipCategoryInfo, from 1 (2 Advanced, 3 Emblem, 7 Privileged; its order: WORD_ORDER in indexer.js) */
       else if(t==='RandomEquipByCategory'&&p.length)out.push({t:'equipcat',cat:p[0],n,bonus:id});
       /* a crystal ore: what is in it, with the ore's color */
       else if(t==='Orb')for(const o of p){const r=rows('cwOrb').find(x=>x.OrbID===o),l=r?bonusItems([r.BonusID]):undefined;
@@ -338,10 +342,12 @@ function companionEntities(){
    one with a name of its own is listed with the bosses. Tier 4: three Trotters of two Reward Node opponents.
    Seasons: GridFightCampSeason, but for three it still has Season 2 rows of although they are Season 1's only (user,
    2026-12-12: "they were only available as opponents in season 1"): they had IfRandomEnabled in every version of
-   GridFightCamp from 3.7 to 4.6 and lost it in 4.7, which brought Season 2 (history of turnbasedgamedata).
-   Reward Nodes: the other five never had IfRandomEnabled in any version. Inferred (no table names the enemies of a node,
+   GridFightCamp from 3.7 to 4.6 and lost it in 4.7, which brought Season 2 (history of turnbasedgamedata). An opponent that
+   loses it with a later season is likewise one of the seasons before.
+   Reward Nodes: five others never had IfRandomEnabled in any version up to 4.8. Inferred (no table names the enemies of a node,
    the server picks them): they are who you meet in Reward Nodes ("Low-difficulty Node … Enemies will randomly drop loot
-   crystal ore"). These five share InitialRandomCode 9, and the Reward Nodes of GridFightNodeTemplate (NodeType Monster)
+   crystal ore"). They are those without it that have InitialRandomCode 9 (in every version since 3.7; in 4.0 and 4.1 four
+   opponents with it had that code too), and the Reward Nodes of GridFightNodeTemplate (NodeType Monster)
    are the five whose ParamList starts with 9 (900 to 904). Two are lists of Trotters, and two Investment Environments
    replace all Reward Nodes with Trotters: Economic Overheat (105, "a Warp Trotter theme") and Economic Hyperheat (119, "a
    Super Warp Trotter theme … they run super fast"); Updraft Ventures' are the fast ones (Sequence Trotter SPD 166 against
@@ -349,9 +355,10 @@ function companionEntities(){
 const SEASON1_CAMPS=new Set([11,16,23]),REWARD_PORTAL={21:105,22:119};
 function opponentEntities(){
   const list=rows('cwCamp');if(!list.length)return [];
-  const seasons=seasonsOf('cwCampSeason','CampID');
+  const seasons=seasonsOf('cwCampSeason','CampID'),last=Math.max(...[...seasons.values()].flat()),node=r=>!r.IfRandomEnabled&&r.InitialRandomCode===9;
+  const own=r=>{const l=seasons.get(r.ID)||[];return SEASON1_CAMPS.has(r.ID)?[1]:r.IfRandomEnabled||node(r)||l.length<2?l:l.filter(s=>s!==last)};
   return firstRows(list).map(r=>({group:KIND.opponent.group,id:r.ID,label:plain(r.CampName)||'Opponent '+r.ID,sub:'',row:r,
-    cw:{kind:'opponent',tab:r.IfRandomEnabled||SEASON1_CAMPS.has(r.ID)?'opp':'oppreward',seasons:SEASON1_CAMPS.has(r.ID)?[1]:seasons.get(r.ID)||[],portal:REWARD_PORTAL[r.ID]},icon:r.ShowPicPath||r.IconPath||undefined,search:(r.MonsterList||[]).join(' ')}));
+    cw:{kind:'opponent',tab:node(r)?'oppreward':'opp',seasons:own(r),portal:REWARD_PORTAL[r.ID]},icon:r.ShowPicPath||r.IconPath||undefined,search:(r.MonsterList||[]).join(' ')}));
 }
 const TIER_ROLE={6:'boss',5:'boss5',4:'tier4',3:'elite',2:'normal',1:'normal'};
 /* an opponent's enemies in a season (its GridFightCampSeason row, else its own MonsterList), by role */
@@ -367,11 +374,14 @@ function opponentEnemies(en,season){
   return out;
 }
 /* ----- Affixes (GridFightAffixConfig) -----
-   53, the user's count, in one tab, All Affixes. No season in the data. Season 2's are the current table's; Season 1's are
-   those of version 4.6, the last of that season (cwAffixOld: the data folder's 4.6/GridFightAffixConfig.json; user,
-   2026-12-12: "pull the 4.6 affixes"): 55, of which 14 are in the current table no more, and 4 had other values. That file
-   is optional (user: "make sure this doesn't fall apart if old files are not included"): without it Season 1 has the
-   current ones that did not come with 4.7, with today's values.
+   In the game one tab, All Affixes: 53 in version 4.7 and 52 in 4.8 (the user's counts), as many as the table has rows. No season
+   in the data. A season's are those of the last table of it that there is: the current one, or for a past season that of an older
+   version (cwAffixOld: the data folder's 4.6/GridFightAffixConfig.json; user, 2026-12-12: "pull the 4.6 affixes": 55 in Season 1).
+   One that only an earlier table of the same season has is out of its pool: Blazing Vengeance (2004), gone with 4.8 (user,
+   2026-12-23: "i still want it to be shown … with 4.7 version files in a 4.7 folder and there can be a new category called not in
+   pool"). A version's season is that of its own GridFightSeasonTalent, which only ever has the season it is from. All these files are
+   optional (user: "make sure this doesn't fall apart if old files are not included"): a version without one of the two is left out,
+   and without a past season's Season 1 has the current Affixes that did not come with 4.7, with today's values.
    Its stage buff (GridFightAffixMazebuff, whose InBattleBindingKey is the ability): no table names it. RuleParamList looks like it,
    but is a number of an early version (right for 1001 to 1005 and 4041 only). What adds the buff is the Affix's level config
    (JsonPath), which no version of the game data has: other level configs get the ID of the buff they add as a parameter (53
@@ -389,7 +399,7 @@ function opponentEnemies(en,season){
    Only buffs whose ability is in the files count: 15 name one that is not. An Affix that no rule finds one for does nothing in
    battle (4018, 4019, 4020, 4039, 4040: the Store, squad HP).
    -> Affix ID -> {buffs, by, status, statusName, modifier, icon (the status has the Affix's icon, too), values: whose values the buff has
-   ('now', 'then' those of 4.6, else none), order: which of two alike it is goes by the order} */
+   ('now': its latest; else the older version that had them, "4.6"; else none), order: which of two alike it is goes by the order} */
 function affixBuffs(versions){
   const out=new Map(),taken=new Set();if(!S.index)return out;
   const names=new Set(S.index.abilities.map(d=>d.name)),buffs=firstRows(rows('cwAffixBuff')).filter(b=>names.has(b.InBattleBindingKey)).sort((a,b)=>a.ID-b.ID);
@@ -400,7 +410,7 @@ function affixBuffs(versions){
   const statusesOf=new Map(buffs.map(b=>{const k=b.InBattleBindingKey.replace(/^StageAbility_/,'')+'_';return [b,statuses.filter(([n])=>n.startsWith(k)).map(([,r])=>r)]}));
   const link=(id,list,by,st,order)=>{
     const now=nums(versions.get(id)[0].EffectParamList),all=list.flatMap(b=>nums(b.ParamList));list.forEach(b=>taken.add(b));
-    out.set(id,{buffs:list,by,status:st&&st.StatusID,statusName:st&&st.StatusName,modifier:st&&st.ModifierName,icon:st&&st.StatusIconPath&&st.StatusIconPath===versions.get(id)[0].IconPath||undefined,values:same(now,all)?'now':valuesOf.get(id).some(v=>same(v,all))?'then':undefined,order});
+    out.set(id,{buffs:list,by,status:st&&st.StatusID,statusName:st&&st.StatusName,modifier:st&&st.ModifierName,icon:st&&st.StatusIconPath&&st.StatusIconPath===versions.get(id)[0].IconPath||undefined,values:same(now,all)?'now':versionOf((versions.get(id).find((r,i)=>same(valuesOf.get(id)[i],all))||{}).__file),order});
   };
   const open=()=>ids.filter(id=>!out.has(id)),free=()=>buffs.filter(b=>!taken.has(b)),one=l=>l.length===1?l[0]:undefined;
   const byStatus=(by,fits,pool)=>{for(const id of open()){const n=name(id);if(!n)continue;
@@ -422,15 +432,29 @@ function affixBuffs(versions){
   }
   return out;
 }
+/* the ones that came with Season 2 (version 4.7), for a data folder without Season 1's table */
 const SEASON2_AFFIXES=new Set([4029,4030,4031,4032,4033,4034,4035,4036,4037,4039,4040,4041]);
+/* the versions whose Affixes there are, the newest first: {v (none: the current tables), season, rows} */
+function affixVersions(){
+  const at=(kind,v)=>rows(kind).filter(r=>versionOf(r.__file)===v),season=l=>l.length?Math.max(...l.map(r=>r.SeasonID)):undefined,number=v=>v.split('.').reduce((a,x)=>a*1000+Number(x),0);
+  return [{season:season(rows('cwSeasonTalent'))??season(rows('cwSeasonItem')),rows:rows('cwAffix')},
+    ...[...new Set(rows('cwAffixOld').map(r=>versionOf(r.__file)))].sort((a,b)=>number(b)-number(a)).map(v=>({v,season:season(at('cwSeasonTalentOld',v)),rows:at('cwAffixOld',v)})).filter(x=>x.season!==undefined)];
+}
 function affixEntities(){
-  const list=rows('cwAffix'),old=rows('cwAffixOld');if(!list.length)return [];
-  const versions=new Map();for(const r of [...list,...old]){if(!versions.has(r.ID))versions.set(r.ID,[]);versions.get(r.ID).push(r)}
+  const all=affixVersions();if(!all[0].rows.length)return [];
+  const versions=new Map();for(const r of all.flatMap(x=>x.rows)){if(!versions.has(r.ID))versions.set(r.ID,[]);versions.get(r.ID).push(r)}
   const buffs=affixBuffs(versions),linkOf=id=>{const f=buffs.get(id);if(!f)return undefined;const {buffs:_,...why}=f;return why};
-  const now=new Set(list.map(r=>r.ID)),then=new Set(old.map(r=>r.ID));
-  return firstRows([...list,...old]).map(r=>({group:KIND.affix.group,id:r.ID,label:plain(r.AffixName)||'Affix '+r.ID,sub:'',row:r,
-    cw:{kind:'affix',tab:'affix',seasons:old.length?[...(then.has(r.ID)?[1]:[]),...(now.has(r.ID)?[2]:[])]:SEASON2_AFFIXES.has(r.ID)?[2]:[],abilities:stageAbilities((buffs.get(r.ID)||{buffs:[]}).buffs),link:linkOf(r.ID)},
-    icon:r.IconPath||undefined,search:r.JsonPath?stem(r.JsonPath):''}));
+  const seasons=[...new Set(all.map(x=>x.season))].sort((a,b)=>a-b),tables=new Map(seasons.map(s=>[s,all.filter(x=>x.season===s)]));
+  return [...versions.values()].map(([r])=>{
+    /* per season it was in: the older version its row is from (rowOf; none: the current one), and its group */
+    const rowOf={},tabIn={};
+    for(const s of seasons){const l=tables.get(s),at=l.findIndex(x=>x.rows.some(y=>y.ID===r.ID));if(at<0)continue;tabIn[s]=at?'affixgone':'affix';if(l[at].v)rowOf[s]=l[at].v}
+    if(!tables.has(1)&&!SEASON2_AFFIXES.has(r.ID))tabIn[1]='affix';
+    const own=Object.keys(tabIn).map(Number),tab=tabIn[own[own.length-1]];
+    return {group:KIND.affix.group,id:r.ID,label:plain(r.AffixName)||'Affix '+r.ID,sub:'',row:r,
+      cw:{kind:'affix',tab,tabIn:own.some(s=>tabIn[s]!==tab)?tabIn:undefined,rowOf:Object.keys(rowOf).length?rowOf:undefined,seasons:own,abilities:stageAbilities((buffs.get(r.ID)||{buffs:[]}).buffs),link:linkOf(r.ID)},
+      icon:r.IconPath||undefined,search:r.JsonPath?stem(r.JsonPath):''};
+  });
 }
 /* the stage buffs that are no Affix's: [those with an ability in the files, those without]. has: is there such an ability */
 function affixBuffsLeft(ents,has){
@@ -438,7 +462,7 @@ function affixBuffsLeft(ents,has){
   return [left.filter(b=>has(b.InBattleBindingKey)),left.filter(b=>!has(b.InBattleBindingKey))];
 }
 /* an Affix's row in a season: its values can differ */
-const affixRow=(en,season)=>season===1&&rows('cwAffixOld').find(r=>r.ID===en.id)||en.row;
+const affixRow=(en,season)=>{const v=(en.cw.rowOf||{})[season];return v&&rows('cwAffixOld').find(r=>r.ID===en.id&&versionOf(r.__file)===v)||en.row};
 /* ----- Items (GridFightForge) -----
    GridFightItems names 269 things: 240 equipment, 18 consumables and 11 that are neither, which the game's Equipment Index
    leaves out (user, 2026-12-12: "Basic Weapons Box and various invitations": they want them in the viewer). Those 11 are
@@ -452,7 +476,7 @@ const affixRow=(en,season)=>season===1&&rows('cwAffixOld').find(r=>r.ID===en.id)
 const SEASON2_RESOURCES=new Set(['SpotLightResetPoint','SpotLightRefreshPoint','TrailblazeShopCoin']);
 const ITEM_TAB={Role:'contract',Expert:'invitation'},COIN=281031;
 function itemEntities(){
-  const forge=firstRows(rows('cwForge')),res=rows('cwResource');if(!forge.length&&!res.length)return [];
+  const forge=firstRows(rows('cwForge')),res=rows('cwResource').slice().sort((a,b)=>String(a.Name).localeCompare(String(b.Name),'en',{numeric:true}));if(!forge.length&&!res.length)return [];
   /* build only: the Gold Coin's ItemConfig row, as a table of its own */
   const coin=rows('item').find(r=>r.ID===COIN);if(coin&&!S.tables.cwCoin)S.tables.cwCoin=[{...coin}];
   const items=new Map(rows('cwItem').map(r=>[r.ID,r])),seasons=seasonsOf('cwSeasonItem','ConfigID'),uses=itemUses(forge.map(r=>[r.ID,plain((items.get(r.ID)||{}).ItemName)]));
@@ -524,6 +548,58 @@ function goodsAbility(r){
   const fits=rows('cwGoodsBuff').filter(b=>Math.fround(b.ID)===Math.fround(ref)&&nums(b.ParamList).every((x,i)=>Math.abs(x-rest[i])<1e-6)).sort((a,b)=>b.ParamList.length-a.ParamList.length);
   return fits.length?stageAbilities([fits[0]]):undefined;
 }
+/* ----- NPCs (GridFightNpcConfig) -----
+   User, 2026-12-23: "make an NPC section in CW", above the Advantage Layout. Their table says nothing of where they come from, so
+   that is put together here (cw.from: [{kind, id, how, effect, why}]):
+   - list: an Investment Environment's ShowNpcIDList has the NPC
+   - effect: the first parameter of a Voyage Companion's effect is the ID of an NPC with the companion's name
+   - name: an Investment Strategy's title or text has the NPC's name, and no other NPC, character or Voyage Companion is called that
+     ("Bruce Furlee"; the same in all 13 languages)
+   - text: NPC_OF, by hand: the strategy and the NPC's description tell of the same thing. What creates the NPC is in the strategy's
+     level config, which no version of the game data has
+   - copy: NPC_COPY, by hand: the strategy duplicates the one the player has, along with all its equipment (user, in game, 2026-12-23)
+   A strategy that names several NPCs' common name, and is in neither list, brings a Peppy, but the data does not say which: cw.maybe.
+   Nothing in 3.7 to 4.7 fits NPC 3, a Peppy with two Emblems. Seasons: those of what brings the NPC, copies aside; every one if nothing known does.
+   NpcType: 1 is Peppy, 2 a furbo or a Voyage Companion, 9 Owlbert. Two quests count NPCs by it (npcQuests). Build only */
+const NPC_OF={103401:[[1],'both raise the squad’s On-Field and Off-Field Strength'],103402:[[1],'both raise the squad’s On-Field and Off-Field Strength'],
+  231101:[[2],'both are about the diamond Peppy brings, the Wealth Gem'],350601:[[4],'both have three Emblems; the strategy’s are permanently attached, so it is not NPC 7, whose Emblems might fall off'],
+  103501:[[5],'both give Gold Coins after a battle won well'],331001:[[6],'both come with advanced equipment for battles won perfectly, which is yours in the end'],203801:[[8],'both are Asta’s Hellhound'],
+  203901:[[101],'the strategy is called Mystery of Furbosin Village'],204001:[[102],'both resign and leave their equipment behind'],
+  204101:[[112],'both refresh the Store, buy characters and fight by themselves; the other Gemibo has an Emblem instead'],
+  304201:[[104,105,106,107,110,111,113],'the strategy brings 7 furbos and gives them Emblems, and in version 4.7 exactly seven NPCs had the line about the Emblem pinned to their chest'],
+  303201:[[901],'both throw out Gold Coins'],303301:[[902],'both throw out Emblems'],305201:[[902],'both throw out Emblems'],332401:[[903],'both throw out Golden Trash Bags']};
+const NPC_COPY=new Set([302501]);
+/* the quests that count NPCs, with the seasons whose Expected Profit has them (cwseason.js profitData): "Have 3 Peppys when clearing
+   a run" (7300141: type 1, 3 of them), "Encountered a total of 10 different furbos" (7300190: type 2). A table of its own, as
+   QuestData and FinishWay are too large for the browser */
+const NPC_FINISH={GridFightSettleWithNpcCnt:'ParamInt2',GridFightAddDiffNpc:'ParamInt1'};
+function npcQuests(){
+  if(S.tables.cwNpcQuest)return;
+  const by=(kind,key)=>new Map(rows(kind).map(r=>[r[key],r])),finish=new Map(rows('finishWay').filter(r=>NPC_FINISH[r.FinishType]).map(r=>[r.ID,r])),list=rows('quest').filter(q=>finish.has(q.FinishWayID));if(!list.length)return;
+  const cfg=by('questRewardConfig','ActivityRewardID'),groups=by('questTabGroup','QuestTabGroupID'),tabs=by('questTab','QuestTabID'),l=(m,id,field)=>(m.get(id)||{})[field]||[];
+  const has=(m,id)=>l(cfg,m.ActivityQuestConfigID,'QuestTabGroupList').some(g=>l(groups,g,'QuestTabList').some(t=>l(tabs,t,'QuestList').includes(id)));
+  S.tables.cwNpcQuest=list.map(q=>{const f=finish.get(q.FinishWayID);return {__file:q.__file,QuestID:q.QuestID,NpcType:f[NPC_FINISH[f.FinishType]],QuestTitle:q.QuestTitle,Params:[f.ParamInt1,f.ParamInt2,f.ParamInt3,f.Progress].map(v=>v??null),
+    Seasons:[...new Set(rows('cwSeasonModule').filter(m=>has(m,q.QuestID)).map(m=>m.SeasonID))].sort((a,b)=>a-b)}});
+}
+function npcEntities(others,prev){
+  const list=firstRows(rows('cwNpc'));if(!list.length)return [];
+  npcQuests();
+  const of=k=>others.filter(e=>e.cw.kind===k),name=new Map(list.map(r=>[r.ID,plain(r.NpcName)||''])),same=n=>list.filter(r=>name.get(r.ID)===n).length,from=new Map(list.map(r=>[r.ID,[]])),maybe=new Map();
+  const taken=new Set([...prev.filter(e=>e.cw&&e.cw.char),...of('companion')].map(e=>e.label));
+  const add=(id,e,more)=>{if(from.has(id))from.get(id).push({kind:e.cw.kind,id:e.id,...more,seasons:e.cw.seasons})};
+  for(const e of of('environment'))for(const id of e.row.ShowNpcIDList||[])add(id,e,{how:'list'});
+  for(const e of of('strategy')){
+    const [ids,why]=NPC_OF[e.id]||[],said=e.label+'\n'+(plain(e.row.HexDesc)||'');
+    if(ids)for(const id of ids)add(id,e,{how:'text',why});
+    else for(const [id,n] of name)if(n&&!taken.has(n)&&said.includes(n)){if(same(n)===1)add(id,e,{how:'name'});else if(NPC_COPY.has(e.id))add(id,e,{how:'copy'});else maybe.set(id,[...maybe.get(id)||[],e.id])}
+  }
+  const effs=new Map(rows('cwPalEff').map(r=>[r.ID,r]));
+  for(const e of of('companion'))for(const effect of e.row.EffIDList||[]){const id=Number(val(((effs.get(effect)||{}).EffectParamList||[])[0]));if(name.get(id)===e.label)add(id,e,{how:'effect',effect})}
+  /* copies last: they need the NPC to be there already */
+  return list.map(r=>{const n=name.get(r.ID),all=from.get(r.ID),l=all.filter(x=>x.how!=='copy');
+    return {group:KIND.npc.group,id:r.ID,label:n||'NPC '+r.ID,sub:same(n)>1?String(r.ID):'',row:r,
+      cw:{kind:'npc',tab:'npc',seasons:l.every(x=>x.seasons.length)?[...new Set(l.flatMap(x=>x.seasons))].sort((a,b)=>a-b):[],from:[...l,...all.filter(x=>x.how==='copy')].map(({seasons,...x})=>x),maybe:maybe.get(r.ID)},icon:r.RoundIcon||r.Icon||undefined,search:''}});
+}
 /* ----- Advantage Layout (GridFightTalent, GridFightSeasonTalent) -----
    User, 2026-12-20: "add an Advantage Layout section to CW, there is a Permanent Advantage and Seasonal Advantage". The 13
    permanent ones stay from season to season; a season's 40 can be deployed once all of those are ("Please complete the layout
@@ -591,9 +667,10 @@ function modifyTable(){
       Indexs:r.ModifySkillIndexs||[],Ops:r.ModifyOps||[],Values:(r.ModifyValues||[]).map(val),Key:r.MultipleValueKey||undefined,Rank:r.ConditionType==='AvatarRank'?(r.ParamList||[])[0]:undefined});
     by.get(key).SkillIDs.push(r.ModifySkillID);
   }
-  S.tables.cwModify=[...by.values()];
+  for(const r of by.values())r.SkillIDs.sort((a,b)=>a-b);
+  S.tables.cwModify=[...by.values()].sort((a,b)=>a.Role-b.Role||a.SkillIDs[0]-b.SkillIDs[0]||(a.Indexs[0]||0)-(b.Indexs[0]||0));
 }
-function moreEntities(prev){modifyTable();givesTable();suppliesTable();return [...bondEntities(),...strategyEntities(),...environmentEntities(),...companionEntities(),...opponentEntities(),...affixEntities(),...itemEntities(),...goodsEntities(prev),...advantageEntities()]}
+function moreEntities(prev){modifyTable();givesTable();suppliesTable();const l=[...bondEntities(),...strategyEntities(),...environmentEntities(),...companionEntities(),...opponentEntities(),...affixEntities(),...itemEntities(),...goodsEntities(prev)];return [...l,...npcEntities(l,prev||[]),...advantageEntities()]}
 /* why the Abilities tab shows these abilities (queries.js abilityGroups) */
 function kindAbilityBasis(en){
   if(en.cw.kind==='strategy')return strategyAbilityBasis(en);
@@ -611,7 +688,7 @@ function kindAbilityBasis(en){
 function affixBasis(en,own){
   const w=en.cw.link||{},buffs=own.flatMap(a=>a.buffs),one=buffs.length===1,config=en.row&&en.row.JsonPath?stem(en.row.JsonPath)+'.json':null;
   const status='the in-battle status of its ability’s modifier '+w.modifier+' (StatusConfig '+w.status+(plain(w.statusName)?', “'+plain(w.statusName)+'”':'')+')';
-  const values=w.values==='now'?'its ParamList has the Affix’s values':w.values==='then'?'its ParamList has the values the Affix had in version 4.6':'its ParamList has other values than the Affix';
+  const values=w.values==='now'?'its ParamList has the Affix’s values':w.values?'its ParamList has the values the Affix had in version '+w.values:'its ParamList has other values than the Affix';
   const why={name:()=>status+' has the Affix’s name'+(w.icon?' and icon':'')+', and '+values,part:()=>status+' has a name that is part of the Affix’s'+(w.icon?', and its icon':'')+'; '+values,
     values:()=>values+', and no other buff that is left does',parts:()=>'their ParamLists, one after the other, are the Affix’s values'+(w.order?'. Another Affix has the same values and two buffs like these: which are whose is by their order, so assumed':''),
     order:()=>values+', and of the buffs that do it is the one between those of the Affixes before and after this one'}[w.by];

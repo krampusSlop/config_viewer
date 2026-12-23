@@ -125,7 +125,7 @@ function guidePage(view){
       h('div',null,sumRewards(all.map(q=>q.reward)).items.map(y=>h('div',null,rewardItem(y))))];
   };
   return h('div',null,title,
-    h('p',{class:'mute'},own?'The quests that explain the mode, in chapters. They belong to no season, and are the same since version 3.7. ':'The season’s own quests: Season 2’s are about what it brought. In game: “Unlocks after completing Chapter 2 of "Startup Guide"”. ','The last quest of a chapter is the chapter’s own: it is done with all the others, and gives the chapter’s reward.'),
+    h('p',{class:'mute'},own?'The quests that explain the mode, in chapters. They belong to no season, and were the same in every version from 3.7 to 4.8. ':'The season’s own quests: Season 2’s are about what it brought. In game: “Unlocks after completing Chapter 2 of "Startup Guide"”. ','The last quest of a chapter is the chapter’s own: it is done with all the others, and gives the chapter’s reward.'),
     seasons.map(s=>[seasons.length>1?h('h3',null,'Season '+s):null,part(own?x.startup:x.season.filter(c=>c.season===s))]),
     h('p',{class:'small mute'},(own?'GridFightGuideQuest':'GridFightSeasonGuideQuest')+' (QuestList; ChapterAimQuest is the chapter’s own quest) → QuestData → FinishWay, RewardData. What a FinishType counts is game code; only its name and parameters are data.'));
 }
@@ -197,7 +197,7 @@ function gambitPage(mode){
   const seasons=shownSeasons(x.ranks.map(r=>r.season)),season=seasons[0]??latestSeason(),ranks=x.ranks.filter(r=>r.season===season);
   const rank=ranks.find(r=>r.level===S.cwRank)||ranks[ranks.length-1],id=rank&&rank.route[mode],routeOf=n=>x.routes.find(r=>r.ids.includes(n)),route=routeOf(id);
   const out=h('div',null,title,h('p',{class:'mute'},standard?'The long mode: '+(route?route.nodes.length+' nodes on '+new Set(route.nodes.map(n=>n.c)).size+' planes. ':'')+'A win raises the rank; a loss does not lower it. ':'The short mode: '+(route?route.nodes.length+' nodes on '+new Set(route.nodes.map(n=>n.c)).size+' planes, ':'')+'with more Gold and EXP per node and no Interest. It can be played at any rank reached in a Standard Gambit, and does not change the rank. ',
-    'The nodes are the same in every season; the ranks’ levels differ.'));
+    (l=>l.length>1&&new Set(l.map(s=>x.ranks.filter(r=>r.season===s).map(r=>r.route[mode]).join())).size===1?'The nodes are the same in every season; the ranks’ levels differ.':'')([...new Set(x.ranks.map(r=>r.season))])));
   /* the nodes of the chosen rank */
   if(route){
     const same=ranks.filter(r=>route.ids.includes(r.route[mode])),ores=[...new Set(route.nodes.flatMap(n=>(n.drops||[]).map(d=>d.ore)).filter(o=>o!==undefined))].sort((a,b)=>a-b),interest=x.interest[mode];

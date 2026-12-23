@@ -1,6 +1,6 @@
 import {stableHash, stem, isObj, xxh64} from './decode.js';
 import {S} from './state.js';
-import {OLD_TABLES, classify, versionOf} from './classify.js';
+import {OLD_TABLES, classify, versionOf, newestFirst} from './classify.js';
 import {exRank, buildEntities} from './entities.js';
 import {wordings} from './text.js';
 
@@ -37,6 +37,47 @@ function fillIn(map){
 const withOldTexts=(o,v)=>Array.isArray(o)?o.map(x=>withOldTexts(x,v)):!isObj(o)?o:
   Object.fromEntries(Object.entries(o).map(([k,x])=>[k,k==='Hash'&&S.textmap&&Object.hasOwn(S.textmap,v+'|'+x)?v+'|'+x:withOldTexts(x,v)]));
 
+/* The rows of a table by its ID. Their order in the file means nothing: it changes with nearly every update of the game (37 of 302 tables with
+   4.8), and pages that took a skill's first level, or the first row that names an item, then showed something else. The ID: the leading number
+   fields, as many as tell every row from the others; words between them (a skill's category) are passed over. A table without such an ID goes by
+   the numbers before its first word (a relic set's pieces: by set). Rows alike in that, and tables that begin with a word (stats), keep the order
+   of the file, but where pages show the rows in their order or count them, it is written down here; words of a later version come after these */
+const WORD_ORDER={cwRoleTag:['DPS','Healer','Shield','Assist'],cwNodeType:['Monster','CampMonster','EliteBranch','Boss','Supply'],cwNodePlugIn:['Hex','Bonfire'],
+  cwCategory:['Basic','Craftable','Emblem','Crown','TraitSpecial','Artifacts','Radiant','Support','Other','Material','Trash','GoldTrash','Hack','FateEquip','Intrinsic','Food','Trailblaze','SpotLightEquip']};
+function inOrder(rows,kind){
+  if(rows.length<2||!rows.every(isObj))return rows;
+  const type=new Map();let numbers=[],id;
+  for(const f of fieldsOf(rows)){const r=rows.find(r=>r[f]!==undefined&&r[f]!==null);if(r&&/^(number|string)$/.test(typeof r[f]))type.set(f,typeof r[f])}
+  const fields=[...type.keys()],value=(r,f)=>r[f]??0;
+  if(type.get(fields[0])!=='number'){
+    const words=WORD_ORDER[kind],at=r=>{const i=words.indexOf(r[fields[0]]);return i<0?words.length:i};
+    return words?[...rows].sort((a,b)=>at(a)-at(b)):rows;
+  }
+  for(const f of fields)if(type.get(f)==='number'&&numbers.length<5&&!id){numbers.push(f);if(new Set(rows.map(r=>numbers.map(k=>value(r,k)).join('|'))).size===rows.length)id=numbers}
+  id=id||fields.slice(0,Math.max(1,fields.findIndex(f=>type.get(f)==='string')));
+  return [...rows].sort((a,b)=>{for(const f of id){const d=value(a,f)-value(b,f);if(d)return d}return 0});
+}
+/* the fields of a table in the order they have in its rows, each of which leaves out what is 0 or empty */
+function fieldsOf(rows){
+  const out=Object.keys(rows.reduce((a,b)=>Object.keys(b).length>Object.keys(a).length?b:a)),known=new Set(out);
+  for(const r of rows){let next;for(const f of Object.keys(r).reverse()){if(!known.has(f)){known.add(f);out.splice(next?out.indexOf(next):out.length,0,f)}next=f}}
+  return out;
+}
+/* the field that says what a row is about: its first with a number or a word (rows for each level of a skill share it) */
+const idField=rows=>fieldsOf(rows).find(f=>rows.some(r=>/^(number|string)$/.test(typeof r[f])));
+/* What only an older version has (its folder, classify.js): the rows of its tables whose ID no current one of that kind has, with the texts of
+   their time. The newest version first, so that each is as it was last */
+function addKept(){
+  const old=[...S.files].filter(([path,{kind}])=>versionOf(path)&&/^(kept|itemOld)$/.test(kind)).sort(([a],[b])=>newestFirst(versionOf(a),versionOf(b)));
+  const kindOf=new Map();for(const [path,{kind}] of S.files)if(!versionOf(path))kindOf.set(stem(path),kind);
+  for(const [path,{d}] of old){
+    const kind=kindOf.get(stem(path))||classify(stem(path)+'.json',d),id=idField(d);
+    if(kind==='other')continue;
+    const list=S.tables[kind]=S.tables[kind]||[],have=new Set(list.map(r=>r[id]));
+    list.push(...inOrder(d,kind).filter(r=>!have.has(r[id])).map(r=>withOldTexts({...r,__file:path},versionOf(path))));
+  }
+}
+
 function rebuild(){
   S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
@@ -54,9 +95,12 @@ function rebuild(){
     else if(isObj(o))for(const k in o){strings.add(k);if(/^-?\d{5,}$/.test(k))note(Number(k));gather(o[k])}
   };
   const resolved=new Map();
+  const current=new Set([...S.files.keys()].filter(p=>!versionOf(p)).map(stem));
   const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
   for(const [path,{kind,d}] of S.files){
     if(kind==='textmap'){S.textmap=addTexts(S.textmap||{},path,d);continue}
+    /* of an older version's folder: its tables come later (addKept), other files only where no current one has their name */
+    if(kind==='kept'||versionOf(path)&&!Array.isArray(d)&&current.has(stem(path)))continue;
     if(kind==='hashes'){for(const [k,v] of Object.entries(d))resolved.set(Number(k),[...(resolved.get(Number(k))||[]),...v]);continue}
     if(kind==='config'){S.configs.set(stem(path),{path,d});gather(d);continue}
     if(kind==='enums'){for(const [n,e] of Object.entries(d.ConfigList))S.enums.set(n,new Map(Object.entries(e.Values||{}).map(([k,v])=>[v,k])));continue}
@@ -72,8 +116,9 @@ function rebuild(){
       continue;
     }
     /* a table, or a file that is one row (skillPreset) */
-    (S.tables[kind]=S.tables[kind]||[]).push(...(Array.isArray(d)?d:[d]).map(r=>Object.assign({},r,{__file:path})));
+    (S.tables[kind]=S.tables[kind]||[]).push(...inOrder(Array.isArray(d)?d:[d],kind).map(r=>Object.assign({},r,{__file:path})));
   }
+  addKept();
   if(S.textmap)S.joined=fillIn(S.textmap);
   for(const k of Object.values(OLD_TABLES))if(S.tables[k])S.tables[k]=S.tables[k].map(r=>withOldTexts(r,versionOf(r.__file)));
   /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
@@ -112,4 +157,4 @@ function rebuild(){
   buildEntities();
 }
 
-export {addParsed, addTexts, fillIn, rebuild};
+export {addParsed, addTexts, fillIn, idField, rebuild};

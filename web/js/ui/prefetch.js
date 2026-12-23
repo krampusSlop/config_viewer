@@ -33,12 +33,13 @@ const BY_GROUP={
   'Currency Wars Opponents':{overview:T('cwCamp cwCampSeason cwMonster monster')},
   'Currency Wars Affixes':{overview:T('cwAffix cwAffixOld cwAffixBuff cwItem cwProperty avatarProperty'),abilities:T('cwAffix cwAffixBuff')},
   'Currency Wars Items':{overview:T('cwForge cwResource cwCoin cwItem cwRole')},
+  'Currency Wars NPCs':{overview:T('cwNpc cwNpcQuest cwAugment cwPortal cwPal cwPalEff cwItem cwProperty avatarProperty')},
   'Currency Wars Advantages':{overview:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem'),abilities:T('cwTalent cwSeasonTalent cwSeasonTalentOld')},
   'Currency Wars Store Items':{overview:T('cwGoods cwTrailGoods cwJadeGoods cwTrait cwItem cwCategory cwProperty avatarProperty cwRole'),abilities:T('cwGoods cwTrailGoods')},
 };
 /* the landing pages of Currency Wars' other indexes (ui/cwmore.js), and the pages of ui/cwseason.js */
 const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwTag cwCraft cwSeasonCraft cwProperty avatarProperty'),bond:T('cwTrait cwTraitShow cwRole'),strategy:T('cwAugment cwItem cwProperty avatarProperty'),environment:T('cwPortal cwSupplies cwNpc cwItem cwEquip cwConsumable cwRole'),
-  companion:T('cwPal'),opponent:T('cwCamp cwCampSeason cwMonster monster'),affix:T('cwAffix cwAffixOld cwAffixBuff cwItem cwProperty avatarProperty'),item:T('cwForge cwResource cwCoin'),goods:T('cwGoods cwTrailGoods cwJadeGoods cwItem cwCategory cwProperty avatarProperty'),advantage:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem cwConst'),...Object.fromEntries(PAGES.map(p=>[p,['cwpage:'+PAGE[p].data,...(p==='profit'?T('cwTorch'):[])]]))};
+  companion:T('cwPal'),opponent:T('cwCamp cwCampSeason cwMonster monster'),affix:T('cwAffix cwAffixOld cwAffixBuff cwItem cwProperty avatarProperty'),item:T('cwForge cwResource cwCoin'),goods:T('cwGoods cwTrailGoods cwJadeGoods cwItem cwCategory cwProperty avatarProperty'),npc:T('cwNpc'),advantage:T('cwTalent cwSeasonTalent cwSeasonTalentOld cwTalentItem cwConst'),...Object.fromEntries(PAGES.map(p=>[p,['cwpage:'+PAGE[p].data,...(p==='profit'?T('cwTorch'):[])]]))};
 /* the special tables of characters, Bonds and a Voyage Companion (ui/cwtables.js), by cw.table */
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',
   chimeras:'cwChimera cwChimeraPool',evolutions:'cwTraitBonus cwEvolution',trials:'cwTrial cwGives',rewards:'cwGives cwSubTrait',assignments:'cwTrial cwGives cwPal cwPalEff'};
@@ -51,7 +52,7 @@ function prefetchFor(){
   if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(show==='all'&&S.query&&hasItems()?['items']:[]))}
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['eow','aa'].includes(S.stageNav.section)?[]:CHALLENGE));
   /* with a search text, also what descriptions and related characters are searched in */
-  else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
+  else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&S.tab==='table'&&S.sel.cw.table)keys.push(...T('cwRole cwTrait cwItem cwProperty avatarProperty '+TABLE_READS[S.sel.cw.table]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw)keys.push(...BY_GROUP[S.sel.group][S.tab]||BY_GROUP[S.sel.group].overview);
   else if(S.mode==='cw'&&S.cwView==='plot')keys.push(...T('cwPlotTag cwPlotBuff'));

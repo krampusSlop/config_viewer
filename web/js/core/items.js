@@ -8,12 +8,13 @@
      item/<n>                   the rows, PIECE items each, with what belongs to them: where to get them, a relic's set, what a gift holds
      book/<n>                   the texts of readables, with their series (core/books.js)
    Other tables, by name (classify.js ITEM_TABLES): ItemPurpose (itemPurpose: the game's label of an item, "Rare currency"), InventoryTabData (itemTab: the
-   tabs of the game's inventory), ItemComefrom (itemFrom), RelicConfig (relicItem: a relic's set), PlayerLevelConfig (playerLevel),
+   tabs of the game's inventory), ItemComefrom (itemFrom; itemFromOld: rows an update removed, from the version folders), RelicConfig (relicItem: a relic's set), PlayerLevelConfig (playerLevel),
    StaminaSaleConfig (staminaSale: the refills of Trailblaze Power), TextJoinConfig and TextJoinItem (textJoin, textJoinItem: wordings
    the player chooses, see indexer.js fillIn), ItemUseData and ItemGiftPackData (itemUse, giftPack: what using an item gives), ItemComposeConfig
    and ItemComposeTag (compose, composeTag: the names of the kinds of food), and those of core/books.js. All of them are read by the build only (build-data.mjs BUILD_ONLY). */
 import {S} from './state.js';
 import {rows, text, keyText, wordings, noTags} from './text.js';
+import {versionOf, newestFirst} from './classify.js';
 import {gameName} from './entities.js';
 import {need} from './remote.js';
 import {questReader} from './cwseason.js';
@@ -62,7 +63,9 @@ const TYPE_NAME={Virtual:'Currency or points',Fiat:'Currency',AvatarCard:'Charac
   PlayerOutfit:'Trailblaze Fashion',AvatarSkin:'Character outfit',PamSkin:'Pom-Pom outfit',TravelBrochurePaster:'Dreamtour Handbook sticker',TrainPartyDiyMaterial:'Room decoration',
   RogueMedal:'Divergent Universe medal',ChessRogueDiceSurface:'Dice Face',Gift:'Gift',ForceOpitonalGift:'Gift of your choice',PlatformBoundGift:'Gift',NormalPet:'Pet',BlindBoxPet:'Pet from a mystery box',
   RelicSetShowOnly:'Any piece of a relic set',RelicRarityShowOnly:'Any Planar Ornament'};
-const typeName=sub=>TYPE_NAME[sub]||String(sub||'').replace(/([a-z\d])([A-Z])/g,'$1 $2');
+/* a name of the game's code in words: "PlanetFesItem" -> "Planet Fes Item" */
+const inWords=name=>String(name||'').replace(/([a-z\d])([A-Z])/g,'$1 $2');
+const typeName=sub=>TYPE_NAME[sub]||inWords(sub);
 const typeKey=r=>r.PurposeType?'p'+r.PurposeType:String(r.ItemSubType||r.ItemMainType||'');
 
 /* ----- food by its effect ----- (user, 2026-12-22: "yeah add it as a filter")
@@ -193,7 +196,7 @@ function wordingReader(){
   const join=new Map(rows('textJoin').map(r=>[r.TextJoinID,r])),part=new Map(rows('textJoinItem').map(r=>[r.TextJoinItemID,r.TextJoinText]));
   return texts=>[...new Set(texts.flatMap(t=>t&&S.joined?.get(String(t.Hash))||[]))].map(id=>wordings(join.get(id),x=>text(part.get(x))).map(x=>part.get(x)).filter(Boolean));
 }
-/* what belongs to an item beside its row: where to get it (ItemComefrom), what using or salvaging it gives, its other rarities, the tab that shows a currency, a relic's set, the character whose Eidolons it unlocks
+/* what belongs to an item beside its row: where to get it (ItemComefrom; past: where it once was), what using or salvaging it gives, its other rarities, the tab that shows a currency, a relic's set, the character whose Eidolons it unlocks
    (AvatarRankConfig UnlockCost, and AvatarExRankConfig, whose field names are scrambled), the refills of Trailblaze Power (StaminaSaleConfig), and the wordings the player can choose from
    where its texts have one ({TEXTJOIN#n}). POWER is the one ID written here: no table says which item StaminaSaleConfig refills */
 const POWER=11;
@@ -201,16 +204,24 @@ function itemMore(){
   const from=new Map(),avatar=new Map(),gives=giftReader(),salvage=salvageReader(),family=familyReader(),list=tabs(),sale=rows('staminaSale').map(({__file,...x})=>x).sort((a,b)=>a.Times-b.Times),
     set=new Map(rows('relicItem').map(r=>[r.ID,r.SetID])),vary=wordingReader();
   for(const r of rows('itemFrom')){if(!from.has(r.ID))from.set(r.ID,[]);from.get(r.ID).push(r)}
-  /* the first row counts: trial characters, whose rows come later, name the same items */
-  const unlocks=(id,who)=>{if(!avatar.has(id))avatar.set(id,who)};
+  /* updates also take sources out of the table (4.8: that of the Phantasia Showstage event): from the folders of older versions, each text once,
+     with the last version that had it (classify.js OLD_TABLES) */
+  const past=new Map(),said=r=>text(r.Desc)??JSON.stringify(r.Desc);
+  for(const r of rows('itemFromOld').slice().sort((a,b)=>newestFirst(versionOf(a.__file),versionOf(b.__file)))){
+    if(!past.has(r.ID))past.set(r.ID,[]);
+    if(![...(from.get(r.ID)||[]),...past.get(r.ID)].some(x=>said(x)===said(r)))past.get(r.ID).push(r);
+  }
+  /* the first row of a character counts: trial characters, whose rows come later, name the same items, and the IDs of Novaflare's ranks
+     (1121701) are of no character */
+  const known=new Set(rows('avatar').map(k=>k.AvatarID)),unlocks=(id,who)=>{if(!avatar.has(id)&&known.has(who))avatar.set(id,who)};
   for(const k of rows('avatarRank'))for(const x of k.UnlockCost||[])unlocks(x.ItemID,Math.floor(k.RankID/100));
   for(const k of rows('avatarExRank'))for(const x of Object.values(k.__raw||{}))if(x&&x.ItemID)unlocks(x.ItemID,k.AvatarID);
   return r=>{
-    const f=(from.get(r.ID)||[]).slice().sort((a,b)=>a.Sort-b.Sort).map(({__file,...x})=>x);
+    const f=(from.get(r.ID)||[]).slice().sort((a,b)=>a.Sort-b.Sort).map(({__file,...x})=>x),gone=(past.get(r.ID)||[]).map(({__file,...x})=>({until:versionOf(__file),row:x}));
     const chosen=vary([r.ItemName,r.ItemDesc,r.ItemBGDesc]);
     /* the category of all others is their tab */
     const tab=r.isVisible&&categoryOf(r,list)==='currencies'?tabOf(r,list):undefined;
-    const more={from:f.length?f:undefined,gives:gives(r),salvage:salvage(r),family:family(r),tab:tab&&'tab'+tab.ID,set:r.ItemMainType==='Relic'?set.get(r.ID):undefined,avatar:avatar.get(r.ID),sale:r.ID===POWER&&sale.length?sale:undefined,choices:chosen.length?chosen:undefined};
+    const more={from:f.length?f:undefined,past:gone.length?gone:undefined,gives:gives(r),salvage:salvage(r),family:family(r),tab:tab&&'tab'+tab.ID,set:r.ItemMainType==='Relic'?set.get(r.ID):undefined,avatar:avatar.get(r.ID),sale:r.ID===POWER&&sale.length?sale:undefined,choices:chosen.length?chosen:undefined};
     return Object.values(more).some(x=>x!==undefined)?more:undefined;
   };
 }
@@ -229,4 +240,4 @@ const itemEnts=()=>need('items');
 const itemById=id=>itemEnts().find(e=>e.id===id);
 function itemData(en){const p=need('item:'+en.piece);return {row:p.rows[en.at],...(p.more[en.at]||{})}}
 
-export {PIECE, STARS, itemsByID, itemRows, itemIndex, categoryNames, itemNames, lineName, worldName, aboutReader, itemTexts, wordingReader, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};
+export {PIECE, STARS, inWords, itemsByID, itemRows, itemIndex, categoryNames, itemNames, lineName, worldName, aboutReader, itemTexts, wordingReader, itemMore, playerLevels, hasItems, itemCats, itemEnts, itemById, itemData};

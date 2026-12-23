@@ -90,12 +90,20 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
   GridFightBonfireEvent:'cwTeaEvent',GridFightBonfireEventOption:'cwTeaOption',GridFightTreasuryInfo:'cwTreasury'};
 /* A folder at the top of the data folder named after a game version ("4.6") holds files of that version, for what the
    current one no longer has (user, 2026-12-12: "any files that are not from current version put them in a separate folder
-   … with the version name"). Its tables are kept apart from the current ones of the same name, and only these are read;
-   its TextMaps fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first), and
-   its tables' texts come from them (indexer.js addTexts). ItemConfig: only the rows whose name or icon was another then.
+   … with the version name"; tools/update_data.mjs makes them). Nothing in it takes the place of something current:
+     tables       only the rows whose ID no current row has join the current ones (indexer.js addKept), and the page of what is shown
+                  from there says so (ui/app.js). OLD_TABLES are also kept apart, for pages of their own that need more than that:
+                  the Affixes and Seasonal Advantages of a season, whose IDs a later one uses again; items whose name or icon was
+                  another then; and the sources of items, which come and go one by one
+     other files  (configs, abilities, skill pools) are read if no current file has their name
+     TextMaps     fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first), and the
+                  folder's tables have their texts from them (indexer.js addTexts)
    Deeper folders named like this (Config/ConfigAbility/GridFight/4.7) are the game's own */
-const OLD_TABLES={GridFightAffixConfig:'cwAffixOld',GridFightSeasonTalent:'cwSeasonTalentOld',ItemConfig:'itemOld'};
-const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1];
+const OLD_TABLES={GridFightAffixConfig:'cwAffixOld',GridFightSeasonTalent:'cwSeasonTalentOld',ItemConfig:'itemOld',ItemComefrom:'itemFromOld'};
+const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1],newestFirst=(a,b)=>b.split('.').map(Number).reduce((n,x,i)=>n||x-a.split('.')[i],0);
+/* the version from whose folder a row or a file is shown because the current files lack it; the Currency Wars tables above explain
+   themselves on their pages */
+const keptFrom=path=>/^cw/.test(OLD_TABLES[stem(path||'')]||'')?undefined:versionOf(path);
 /* tables that only tell the build which parameters a stage ability gets (#ADF_n, see build-data.mjs): the buffs of
    Simulated Universe and other modes, raid targets, … Several share AvatarMazeBuff's shape, so they go by name */
 const PARAM_TABLES=new Set(['RogueMazeBuff','RogueMagicMazeBuff','FateMazeBuff','EvoBdSCMazeBuff','EvolveBuildMazeBuff','RaidTargetConfig','AetherDividePassiveSkill','BattleActionEventConfig',
@@ -105,7 +113,7 @@ const PARAM_TABLES=new Set(['RogueMazeBuff','RogueMagicMazeBuff','FateMazeBuff',
 const oldRotationKind=d=>!isObj(d)?null:typeof d.Rotation==='string'&&Array.isArray(d.Versions)?'oldRotation':isObj(d.ComparedWith)?'oldRotationTables':null;
 function classify(name,d){
   if(oldRotationKind(d))return oldRotationKind(d);
-  if(versionOf(name)&&!/^TextMap/i.test(stem(name)))return OLD_TABLES[stem(name)]||'other';
+  if(versionOf(name)&&Array.isArray(d))return OLD_TABLES[stem(name)]||'kept';
   if(Array.isArray(d)&&PARAM_TABLES.has(stem(name)))return 'abilityParams';
   if(/\.layout$/i.test(stem(name)))return 'layout';
   if(isObj(d)){
@@ -192,4 +200,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, OLD_TABLES, versionOf, classify};
+export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};

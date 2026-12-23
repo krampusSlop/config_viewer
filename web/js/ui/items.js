@@ -6,11 +6,12 @@ import {need, isLoaded, load, getBoot} from '../core/remote.js';
 import {richText} from '../core/text.js';
 import {gameName} from '../core/entities.js';
 import {stem} from '../core/decode.js';
-import {hasItems, itemCats, itemEnts, itemById, itemData} from '../core/items.js';
+import {keptFrom} from '../core/classify.js';
+import {hasItems, itemCats, itemEnts, itemById, itemData, inWords} from '../core/items.js';
 import {h, $} from './dom.js';
 import {imgEl, imageFor} from './images.js';
 import {textBody, openEntity} from './text.js';
-import {tableData} from './format.js';
+import {tableData, keptNote} from './format.js';
 import {prose} from './prose.js';
 import {hasBook, bookOf} from '../core/books.js';
 import {same, bookFacts, bookAbout, bookText} from './books.js';
@@ -39,7 +40,7 @@ const rewardItem=x=>h('span',{class:'nw'},itemLink(x.id,gameName(x.name),x.icon)
 
 /* ----- an item's page ----- */
 /* What "Use" does, by UseMethod (core/items.js). In words where the items' descriptions, the method's name or a table say it (each item with
-   TreasureMap has a page with a picture in ItemCureInfoData); a method without a line here, such as those of a single item, is shown by its name */
+   TreasureMap has a page with a picture in ItemCureInfoData); a method without a line here, such as those of a single item, is shown by its name, in words */
 const USES={FixedRewardGift:'Gives what is inside',PlayerSelectedReward:'Gives one thing of your choice',PlayerSelectedRewardPack:'Gives what is inside, part of it your choice',RandomRewardGift:'Gives something at random',
   TeamSpecificFoodBenefit:'Acts on one ally of your choice',ExternalSystemFoodBenefit:'Acts without choosing an ally',Recipe:'Unlocks its recipe',FindChest:'Shows treasure on the map',TreasureMap:'Opens its picture',
   PetSummonRecall:'Summons the pet or sends it back',ClientGoto:'Leads to another page of the game',TravelBrochurePasterUse:'In the Dreamtour Handbook',AutoConversionItem:'Unlocked as soon as you get it'};
@@ -63,9 +64,10 @@ function gift(g){
   return [h('h3',null,'What it gives'),part];
 }
 function itemPage(en){
-  const {row:r,from,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),book=hasBook(en)?bookOf(en):null,c=en.cat,tab=/^tab\d/.test(c.key);
+  const {row:r,from,past,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),book=hasBook(en)?bookOf(en):null,c=en.cat,tab=/^tab\d/.test(c.key);
   const pic=[r.ItemFigureIconPath,r.ItemIconPath].find(imageFor);
   const out=h('div',{class:'itempage'},h('div',{class:'head'},pic?imgEl(pic,en.label,'portrait'):null,h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},['Items',en.typeName,en.sub].filter(Boolean).join(' · ')))));
+  const kept=keptNote(keptFrom(r.__file));if(kept)out.append(kept);
   const facts=[],f=(k,v)=>facts.push(h('dt',null,k),h('dd',null,v)),raw=v=>h('span',{class:'mute small'},' '+v);
   f('ID',en.id);
   f('Rarity',[en.sub||'–',raw(r.Rarity)]);
@@ -74,7 +76,7 @@ function itemPage(en){
   if(book)for(const [k,v] of bookFacts(book,en.label))f(k,v);
   f('Max held',en.max===null?'–':[num(en.max),c.limit?raw('of each one; this tab of the inventory holds '+num(c.limit)+' in all'):null]);
   if(tab&&r.isVisible||r.SellType)f('Salvage or destroy',salvage?['Salvaging gives ',salvage.map((l,i)=>[i?' or ':'',l.map((x,k)=>[k?' + ':'',rewardItem(x)])]),raw(r.SellType)]:r.SellType==='Destroy'?['Can be destroyed, which gives nothing',raw(r.SellType)]:r.SellType?raw(r.SellType):'Not possible');
-  if(r.UseMethod)f('Use',[USES[r.UseMethod],raw(r.UseMethod)]);
+  if(r.UseMethod)f('Use',USES[r.UseMethod]?[USES[r.UseMethod],raw(r.UseMethod)]:h('span',{class:'tip',title:'UseMethod '+r.UseMethod},inWords(r.UseMethod)));
   if(family)f('Other rarities',family.map((x,i)=>[i?', ':'',h('span',{class:'nw'},itemLink(x.id,gameName(x.name),x.icon),h('span',{class:'mute'},' '+x.stars+'★'))]));
   /* the entry it stands for: a Light Cone and a character have the ID of their item, a relic piece belongs to a set */
   const other=(group,id,label)=>{const e=id!==undefined&&S.ents.find(x=>x.group===group&&x.id===id);if(e)f(label,h('button',{class:'link',title:e.group+' '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))};
@@ -93,12 +95,12 @@ function itemPage(en){
   if(book)out.append(h('div',null,bookText(book)));
   if(gives)out.append(h('div',null,gift(gives)));
   out.append(h('h3',null,'Where to get it'));
-  if(from)out.append(h('ul',{class:'sources'},from.map(x=>h('li',null,textBody(x.Desc)))));
-  else out.append(h('p',{class:'mute'},Object.hasOwn(getBoot().counts,'itemFrom')?'The data names no source for it (ItemComefrom).':'ItemComefrom is not in the data folder, so there are no sources.'));
+  if(!from)out.append(h('p',{class:'mute'},Object.hasOwn(getBoot().counts,'itemFrom')?'The data names '+(past?'no source for it any more':'no source for it')+' (ItemComefrom).':'ItemComefrom is not in the data folder, so there are no sources.'));
+  if(from||past)out.append(h('ul',{class:'sources'},(from||[]).map(x=>h('li',null,textBody(x.Desc))),(past||[]).map(x=>h('li',null,textBody(x.row.Desc),h('span',{class:'small mute'},' (in the data until version '+x.until+')')))));
   if(sale)out.append(refills(sale));
   const {__file,...row}=r;
   const each=(l,name)=>(l||[]).map((x,i)=>[name+' row'+(l.length>1?' '+(i+1):''),x]);
-  out.append(tableData([[stem(__file||'')+' row',row],...each(from,'ItemComefrom'),...each(gives&&gives.raw,gives&&gives.how==='groups'?'ItemGiftPackData':'ItemUseData'),
+  out.append(tableData([[stem(__file||'')+' row',row],...each(from,'ItemComefrom'),...(past||[]).map(x=>['ItemComefrom row of version '+x.until,x.row]),...each(gives&&gives.raw,gives&&gives.how==='groups'?'ItemGiftPackData':'ItemUseData'),
     ...(book?[['LocalbookConfig row',book.row],['BookSeriesConfig row',book.series],['BookSeriesWorld row',book.world]]:[])]));
   return out;
 }

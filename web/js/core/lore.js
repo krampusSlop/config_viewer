@@ -13,6 +13,7 @@
    Light Cones: ItemBGDesc of the item with the Light Cone's ID. Relics: RelicDataInfo (relicPiece), a row per piece. */
 import {rows, text, keyText} from './text.js';
 import {itemsByID} from './items.js';
+import {piecesOf} from './entities.js';
 import {need} from './remote.js';
 
 /* ----- made by the build ----- */
@@ -20,7 +21,7 @@ import {need} from './remote.js';
 function loreReader(){
   const by=(kind,key)=>new Map(rows(kind).map(r=>[r[key],r])),groups=(kind,key)=>{const m=new Map();for(const r of rows(kind)){if(!m.has(r[key]))m.set(r[key],[]);m.get(r[key]).push(r)}return m};
   const stories=groups('story','AvatarID'),names=by('storyName','StoryID'),unlockTexts=by('storyUnlockText','UnlockID'),unlocks=by('storyUnlock','UnlockID'),missions=by('mission','MainMissionID'),
-    paths=by('pathAvatar','AvatarID'),shown=by('pathAtlas','AvatarID'),items=itemsByID(),pieces=groups('relicPiece','SetID');
+    paths=by('pathAvatar','AvatarID'),shown=by('pathAtlas','AvatarID'),items=itemsByID();
   /* the game's words, and what #1 in them stands for */
   const unlock=id=>{
     const t=unlockTexts.get(id);if(!t)return undefined;
@@ -39,7 +40,7 @@ function loreReader(){
   const cone=id=>{const r=items.get(id);return r&&r.ItemMainType==='Equipment'&&text(r.ItemBGDesc)!==undefined?{text:r.ItemBGDesc}:null};
   /* a story's title is the piece's name again; one that is not is kept */
   const relics=id=>{
-    const seen=new Set(),list=(pieces.get(id)||[]).filter(p=>!seen.has(p.Type)&&seen.add(p.Type)).filter(p=>[p.ItemBGDesc,p.BGStoryContent].some(k=>keyText(k)!==undefined))
+    const list=piecesOf(id).filter(p=>[p.ItemBGDesc,p.BGStoryContent].some(k=>keyText(k)!==undefined))
       .map(p=>({type:p.Type,name:p.RelicName,icon:p.IconPath,text:p.ItemBGDesc,title:keyText(p.BGStoryTitle)!==keyText(p.RelicName)?p.BGStoryTitle:undefined,story:p.BGStoryContent}));
     return list.length?{pieces:list}:null;
   };

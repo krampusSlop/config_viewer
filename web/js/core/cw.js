@@ -393,6 +393,9 @@ const cwSeason=()=>{const s=cwSeasons();return S.cwSeason===ALL_SEASONS||s.inclu
 const seasonName=s=>s===ALL_SEASONS?'all seasons':'Season '+s;
 /* an entry without a season row is listed in every season */
 const inSeason=(en,season)=>season===ALL_SEASONS||!en.cw.seasons.length||en.cw.seasons.includes(season);
+/* the group of the sidebar an entry is in: its tab, which can be another one in the chosen season (tabIn: an Affix that is out of
+   the pool in one season and was in it in another) */
+const tabOf=en=>en.cw.tabIn?en.cw.tabIn[cwSeason()]??en.cw.tab:en.cw.tab;
 /* the season an entry's page shows, always a number: the chosen one if the entry is in it, otherwise (and with all
    seasons) the entry's latest */
 const seasonOf=en=>{const s=cwSeason();return s!==ALL_SEASONS&&inSeason(en,s)?s:en.cw.seasons[en.cw.seasons.length-1]??latestSeason()};
@@ -408,4 +411,4 @@ const inRecipeSeason=(r,season)=>season===undefined||!r.seasons.length||r.season
 const madeBy=(id,season)=>cwRecipes().filter(r=>r.out===id&&inRecipeSeason(r,season));
 const usedIn=(id,season)=>cwRecipes().filter(r=>r.cost.includes(id)&&inRecipeSeason(r,season));
 
-export {ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, isServantEntry, hasVersions, servantEntities, servantView, cwView, servantOf, linkedView, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};
+export {tabOf, ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, isServantEntry, hasVersions, servantEntities, servantView, cwView, servantOf, linkedView, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};

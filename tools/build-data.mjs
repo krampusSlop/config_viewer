@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{versionOf}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{versionOf,keptFrom}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -82,6 +82,8 @@ async function build(id,tmp,log){
     if(l){if(!textFiles.has(l))textFiles.set(l,[]);textFiles.get(l).push(f);if(l!==config.language)continue}
     read(f);
   }
+  /* a language of which only an older version's folder has texts is none of the site's */
+  for(const [l,files] of textFiles)if(files.every(versionOf))textFiles.delete(l);
   /* without the default language's TextMap, the first language found becomes the default */
   let lang=config.language;
   if(!textFiles.has(lang)&&textFiles.size){lang=[...textFiles.keys()].sort()[0];log(`warning: no TextMap for language "${config.language}"; using "${lang}"`);textFiles.get(lang).forEach(read)}
@@ -129,7 +131,7 @@ async function build(id,tmp,log){
   /* tables only the build reads (the browser gets what is made from them): not written */
   const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
-    'itemPurpose','itemTab','itemFrom','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
+    'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
@@ -379,7 +381,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e)};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}

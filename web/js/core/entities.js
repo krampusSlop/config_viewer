@@ -20,6 +20,10 @@ function exRank(r){
 }
 const uniqueBy=(list,f)=>[...new Map(list.map(x=>[f(x),x])).values()];
 
+/* the pieces of a relic set (RelicDataInfo), one of each type, in the order the game shows them */
+const PIECES=['HEAD','HAND','BODY','FOOT','NECK','OBJECT'];
+const piecesOf=set=>uniqueBy(rows('relicPiece').filter(x=>x.SetID===set),x=>x.Type).sort((a,b)=>PIECES.indexOf(a.Type)-PIECES.indexOf(b.Type));
+
 /* which Light Cone or relic set an ability belongs to */
 const readInfos=body=>Object.values(((body.DynamicValues||{}).Floats)||{}).map(x=>x.ReadInfo||{});
 function relicInfo(d){
@@ -143,4 +147,4 @@ function namedValues(list){
   return (list||[]).map(x=>{const v=Object.values(x),i=v.findIndex(y=>typeof y==='string'),other=v.find((y,j)=>j!==i);return [v[i],val(other)]});
 }
 
-export {characterOrder, exRank, uniqueBy, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};
+export {characterOrder, exRank, uniqueBy, piecesOf, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};

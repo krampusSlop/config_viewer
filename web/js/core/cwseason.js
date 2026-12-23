@@ -183,6 +183,8 @@ function gambitData(){
   const routes=[],add=id=>{if(!routeRows.has(id)||routes.some(x=>x.ids.includes(id)))return;const nodes=nodesOf(id),k=JSON.stringify(nodes),same=routes.find(x=>JSON.stringify(x.nodes)===k);if(same)same.ids.push(id);else routes.push({ids:[id],nodes})};
 
   const stage=mapOf('cwRankStage','DivisionID'),ranks=[],adds=rows('cwBranchAdd'),strategies=rows('cwAugmentAdd');
+  /* the qualities of Investment Strategies from the lowest; one that a later version adds comes last */
+  const QUALITIES=['Silver','Gold','Prismatic'],quality=x=>(QUALITIES.indexOf(x.Quality)+4)%4;
   for(const name of rows('cwRankName')){
     const levels=rows('cwRankInfo').filter(r=>r.SeasonID===name.SeasonID&&r.DivisionLevel===name.DivisionLevel).sort((a,b)=>a.ID-b.ID).map(r=>[r,stage.get(r.ID)||{}]);if(!name.DivisionLevel||!levels.length)continue;
     const first=levels[0][1],keys=f=>[...new Set(levels.flatMap(([,s])=>s[f]||[]))],route={standard:ROUTE(first.ScoreRule,name.DivisionLevel),overclock:ROUTE(first.OCScoreRule,name.DivisionLevel)};
@@ -190,7 +192,7 @@ function gambitData(){
     ranks.push({season:name.SeasonID,level:name.DivisionLevel,name:name.DivisionName,abbr:name.DivisionAbbr,icon:name.DivisionIcon,route,rule:{standard:first.ScoreRule,overclock:first.OCScoreRule},
       levels:levels.map(([r,s])=>({difficulty:s.EnemyDifficultyLevel,points:s.ExpModify,weekly:s.WeeklyScoreModify,promotion:r.IsPromotion||undefined})),affixes:(first.AffixChooseNumList||[]).reduce((n,x)=>n+num(x),0),
       news:keys('UniqueEnvironmentDescList'),notes:keys('EnvironmentDescList'),encounter:adds.filter(x=>x.ID===first.BinaryNodeDiffAddRule).sort((a,b)=>a.Quality-b.Quality).map(x=>x.EnemyDifficultyAddValue||0),
-      strategies:Object.fromEntries(strategies.filter(x=>x.DivisionLevel===name.DivisionLevel&&x.EnemyDiffLvAdd).map(x=>[x.Quality,x.EnemyDiffLvAdd])),
+      strategies:Object.fromEntries(strategies.filter(x=>x.DivisionLevel===name.DivisionLevel&&x.EnemyDiffLvAdd).sort((a,b)=>quality(a)-quality(b)).map(x=>[x.Quality,x.EnemyDiffLvAdd])),
       reward:questReward(name.DivisionRewardQuest),special:questReward(name.DivisionSPRewardQuest)});
   }
   ranks.sort((a,b)=>a.season-b.season||a.level-b.level);

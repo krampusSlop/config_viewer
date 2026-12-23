@@ -1,10 +1,12 @@
 import {S} from '../core/state.js';
 import {text} from '../core/text.js';
 import {gameName, monsterView} from '../core/entities.js';
+import {keptFrom} from '../core/classify.js';
 import {hasNova, novaView} from '../core/queries.js';
 import {h, $} from './dom.js';
 import {renderList} from './sidebar.js';
 import {imgEl} from './images.js';
+import {keptNote} from './format.js';
 import {overview} from './overview.js';
 import {abilitiesTab} from './ability.js';
 import {fitList, keepList} from './deflist.js';
@@ -53,7 +55,7 @@ function render(){
     if(mine!==turn)return;
     /* the current values, unless the page shows a past version of an endgame rotation (core/endgame.js) */
     let page;S.old=null;
-    try{page=[crumbs(),...buildPage()].filter(Boolean)}
+    try{page=[crumbs(),keptEntry(),...buildPage()].filter(Boolean)}
     catch(e){
       if(e instanceof Pending){document.body.classList.add('waiting');loadAll(e.keys).then(attempt,fail);return}
       fail(e);return;
@@ -81,6 +83,8 @@ function render(){
   attempt();
 }
 /* the elements of the page; reads data freely and changes nothing on screen, so it can be repeated */
+/* the note of an entry that the current files lack; a variant of a monster (below) and an item (ui/items.js) have their own */
+const keptEntry=()=>S.sel&&!S.notFound&&S.sel.group!=='Monsters'&&(S.mode==='viewer'||S.mode==='cw'&&S.sel.cw)?keptNote(S.sel.kept):null;
 function buildPage(){
   if(S.notFound)return [h('h2',null,'Nothing here'),h('p',null,'No page for ',h('span',{class:'mono'},S.notFound),'.')];
   if(S.mode==='stages')return [stagesPage()];
@@ -109,7 +113,7 @@ function buildPage(){
   const picker=monster&&en.variants.length>1?h('div',{class:'row versions'},h('label',null,'Variant ',h('select',{id:'variant',onchange:e=>{S.variant[en.key]=+e.target.value;render()}},
     en.variants.map(r=>h('option',{value:r.MonsterID,selected:r.MonsterID===v.row.MonsterID},r.MonsterID+' · '+(gameName(r.MonsterName)||'unnamed'))))),h('span',{class:'mute small'},en.variants.length+' variants')):null;
   if(!monster)S.stageCtx=null;
-  return [head,...[versions,picker,monster?stageBanner(version,mv):null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):textTab(v)];
+  return [head,...[versions,picker,monster?keptNote(keptFrom(mv.row.__file)):null,monster?stageBanner(version,mv):null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):textTab(v)];
 }
 
 export {render, rememberBox};

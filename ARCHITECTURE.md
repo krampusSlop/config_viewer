@@ -24,8 +24,9 @@
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
   (the values of then); see "Past versions of endgame rotations".
-- `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and `endgame_history`, which
-  is run by hand after an update of the game data; see "Past versions of endgame rotations".
+- `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and two that are run by hand and read
+  the history of the game's files (`history`): `update_data`, which brings the data folder to a new version of the game (see "Updating the data
+  folder"), and `endgame_history`, which it runs as well (see "Past versions of endgame rotations").
 
 ## Loading: Pending
 Code reads data as if it were all there. `rows(kind)`, `def.body`, `S.configs.get(x).d`, `S.names`, `S.enums`, `en.row` and so on
@@ -101,7 +102,7 @@ the characters' servants (ID: the character's),
 `#/cw/investment-strategy/ID?tab=abilities`, `#/cw/investment-environment/ID`, `#/cw/voyage-companion/ID?tab=abilities`,
 `#/cw/opponent/ID`, `#/cw/affix/ID?tab=abilities` their entries, `#/cw/items` and `#/cw/item/ID` the items no index lists
 (resources have words for IDs: `#/cw/item/Exp`), `#/cw/store-items` and `#/cw/store-item/ID?tab=abilities` the Store Items
-(`#/cw/store-item/320`, `#/cw/store-item/trailblaze-101`), `#/cw/advantage-layout` and `#/cw/advantage/ID?tab=abilities` the
+(`#/cw/store-item/320`, `#/cw/store-item/trailblaze-101`), `#/cw/npcs` and `#/cw/npc/ID` the NPCs, `#/cw/advantage-layout` and `#/cw/advantage/ID?tab=abilities` the
 Advantage Layout (`#/cw/advantage/1031`; a season's: `#/cw/advantage/s2-2011`) (`KIND` in `core/cwmore.js`), `#/cw/standard-gambit` and
 `#/cw/overclock-gambit` (`rank=3`: the nodes of that rank, 1 to 9; without it those of the highest), `#/cw/ascension-levels`,
 `#/cw/startup-guide`, `#/cw/season-guide` and `#/cw/expected-profit` the pages that are not lists of entries (`PAGE` in
@@ -146,6 +147,8 @@ Known cost: a new data build changes every file's address, so after an update re
   when it was shortened, also inside longer text ("0.001%", "[0.001, 2]"); `h` turns it into the hover text, adds "Full value: …"
   to an element that has one already, and writes the full value where the text is itself a hover text. For another
   rounding use `brief(text, number)`; text that is not put on the page by `h` needs `withFull` (as in `gameText`).
+- A sentence with a count or a name in it: take it from the data, or say which version it is from ("in version 4.7 the user counted 11 there").
+  Updates change them, and a page that states an old one as today's is wrong (user, 2026-12-23).
 - An ID field: `ID_FIELDS` in `ui/ability.js` names the fields of abilities whose set number is linked to its entry, `ID_TASKS`
   the tasks a field counts in where its name means other things elsewhere. CustomValues that are a monster's ID are linked by
   `customLink`, whatever their name.
@@ -190,9 +193,9 @@ folder changes nothing, with these exceptions:
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
-  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js` and `core/lore.js` read). Five tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
-  what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give, and
-  `cwSupplies`, what every run starts with. `AvatarConfigEnhanced`
+  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js` and `core/lore.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give,
+  `cwSupplies`, what every run starts with, and `cwNpcQuest`, the quests that count NPCs. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
   "AvatarSkill" and "Avatar" in a name tell some skill and source tables apart. So keep the game's file names (an
   8-character hash prefix such as `0a1b2c3d-` is ignored).
@@ -214,15 +217,31 @@ folder changes nothing, with these exceptions:
   (`PARAM_TABLES` in `classify.js`, build only, all optional).
 - **Configs** of characters, monsters, servants and Battle Events are found by the file name their table row points to
   (`JsonPath`, `JsonConfig`, `Config`): they keep their names too, in any folder.
-- **Older versions:** a folder at the top of the data folder named after a game version (`4.6`) holds files of that version,
-  for what the current one no longer has (user, 2026-12-12). It is optional. Its tables are kept apart from the current
-  ones of the same name, and only those in `OLD_TABLES` (`classify.js`) are read: `GridFightAffixConfig` as `cwAffixOld`,
-  Season 1's Affixes, `GridFightSeasonTalent` as `cwSeasonTalentOld`, Season 1's Seasonal Advantages, and `ItemConfig` as
-  `itemOld`, just the row of the item they cost, which had another name and icon. Its TextMaps fill in texts the current ones
-  lack (they are read first, so the current ones win) and may hold just those. The game also gives a text key another text in a
-  later version (Season 2's Advantages took over the keys of Season 1's), so each text of an older version is also filed under
-  "4.6|<hash>", and the rows of its tables refer to it so (`addTexts`, `withOldTexts` in `core/indexer.js`); a row's raw data on
-  a page shows the plain hash. Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
+- **Older versions:** a folder at the top of the data folder named after a game version (`4.6`, `4.7`) holds what that version was the last to have
+  (user, 2026-12-12; for everything since 2026-12-23, `tools/update_data.mjs` makes them). Each is optional. Nothing in it takes the place of
+  something current:
+  - *Tables:* the rows whose ID no current row has join the current ones, from the newest version first (`addKept` in `core/indexer.js`). Their page
+    begins with "The files of the current version no longer have this. It is shown as it was in version 4.7, the last one that had it."
+    (`kept` of an entity in `boot`, `keptFrom` in `classify.js`, `keptNote` in `ui/format.js`).
+  - `OLD_TABLES` (`classify.js`) are kept apart, for pages of their own that need more than that: `GridFightAffixConfig` as `cwAffixOld`,
+    Season 1's Affixes (`4.6`) and those that Season 2's table lost since (`4.7`); `GridFightSeasonTalent` as `cwSeasonTalentOld`,
+    Season 1's Seasonal Advantages, and in every folder with Affixes what tells the version's season (the table only ever has the
+    season it is from); `ItemConfig` as `itemOld`, for the item they cost, which had another name and icon (a row that is gone joins as above); and
+    `ItemComefrom` as `itemFromOld`, the sources of items, which come and go one by one ("in the data until version 4.7" on the item's page).
+  - *Other files* (configs, abilities, skill pools) are read if no current file has their name.
+  - *TextMaps* fill in texts the current ones lack (they are read first, so the current ones win) and may hold just those. A language of which only
+    such a folder has texts is none of the site's. The game also gives a text key another text in a
+    later version (Season 2's Advantages took over the keys of Season 1's), so each text of an older version is also filed under
+    "4.6|<hash>", and the rows of its tables refer to it so (`addTexts`, `withOldTexts` in `core/indexer.js`); a row's raw data on
+    a page shows the plain hash.
+
+  Deeper folders named like that (`Config/ConfigAbility/GridFight/4.7`) are the game's own.
+- **The order of a table's rows** means nothing. It changes with nearly every update (37 of the 302 tables with 4.8), and pages that took the first row
+  of something then showed something else: the items of six characters' Eidolons lost their link that way. So the rows of every table are put in
+  the order of their IDs when they are read (`inOrder` in `core/indexer.js`), and code may rely on that order, never on the file's. Tables that begin
+  with a word (`Monster`, `Boss`, …) have no such ID; where pages show their rows in order, the order is written down in `WORD_ORDER`. Tested
+  (2026-12-23) with all rows of all tables reversed: of 21,235 pages 8 were different, and those only in the order of a Bond's remarks or a special
+  table's rows, which have no ID.
 - **`Endgame/`** (optional): what was different in past endgame rotations while they ran, a file per rotation, made by
   `tools/endgame_history.mjs` from the history of the game's files; not files of the game. See "Past versions of endgame rotations".
 - **Folder names** only show in the site: an Ability file's address is its path inside the data folder
@@ -293,6 +312,30 @@ The site was built and tested with a hand-picked data folder (tables, the config
 TextMaps of 13 languages). Pointing `dataDir` at a whole game data dump has not been tried: it would bring thousands of
 files the site does not use.
 
+## Updating the data folder
+The steps, and what the lines of its list mean, are in `README.md`, "Updating to a new version of the game". In short: pull the clone of
+turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2026-12-23: updates should break nothing by themselves):
+
+    node tools/update_data.mjs            # what the update brings and takes away; changes nothing
+    node tools/update_data.mjs --apply    # does it, about 40 s for one version
+
+- **What it does:** it copies the files that changed and new ones that belong to those there, saves what is gone in the folder of its last version
+  (see "Older versions" above), and runs `endgame_history.mjs`. If versions were left out, it goes through each, so nothing is lost that only one of
+  them had. It works on a copy beside the data folder and moves over what is different at the very end, so a stop on the way changes nothing. By
+  which rules it chooses files and rows is at the top of the script. `hashes.json` stays as it is.
+- **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
+  new entries that lack what others have (skills, stats, effects), entries that have less than before or another name, words and fields the
+  site's code does not know, hashes without a name, names of abilities and modifiers that no file defines. An upload that looks half finished gets
+  a warning: of the tables that every update changes, 10 % or more are as before (the first upload of 4.8: 12 of 77; the finished ones none).
+- **What it cannot do:** write code for something new. A new table that no rule knows is only listed, and a new word of the game (an item's
+  `UseMethod`) shows as it is until it has a wording. If the site's code fails with the new files, the script says where and changes nothing.
+- **Known limits:** the site's code reads the files of version 4.2 and later; older ones have Currency Wars tables with other fields.
+- **How it was tested** (2026-12-23): 4.7 to 4.8 gave the same 5,702 files as the update by hand; 4.6 to 4.7 the same but for two more; 4.6 to 4.8 in
+  one go the same as in two steps; a half-finished upload first and the finished one later the same as the finished one at once; 4.2 to 4.6 all but
+  the files of a kind of folder that was new then (`ConfigCommonSkillPool`). A made-up version that lacks a table, an ability file and a language: all kept.
+- **Something the game announces early** can be in the tables without a content: relic set 135 has names in 4.8, but no effect. `noEffect` in `ui/text.js`
+  says so in place of the keys of texts that do not exist.
+
 ## Past versions of endgame rotations
 The game has one row per enemy, skill, buff and wave, so an update that changes one also changes the rotations that had it before. A past
 rotation in which something was different has buttons under its dates: each version it ran in, and "Current" (user, 2026-12-22: "for each one
@@ -309,7 +352,7 @@ not known to be it, and the page says so. The number is that of the oldest uploa
   `null` is a field that a row did not have then; a changed name or description is in place, in every language (`{"Text":{"EN":…}}`), and only
   comes with other numbers: a new wording alone is no difference. `NoFilesBefore`: the rotation began before the oldest upload.
   `EndedBefore`: it was over by then, so its only version is that upload.
-- **After an update of the data folder** the script has to run again, as the differences are to the current tables. `compared_with.json` has
+- **After an update of the data folder** the script has to run again, as the differences are to the current tables (`update_data.mjs` does that). `compared_with.json` has
   the git hash of each table it compared with. The build compares them with the tables it reads: where they differ it logs a warning, and the
   endgame pages say so (`boot.endgameTables`). Without the folder there are no buttons, and everything else is as before.
 - **The values of then** are laid over the tables while a page is built: `S.old` (`oldValues` in `core/endgame.js`), set anew by each build of a
@@ -349,7 +392,8 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
   the game's terms), one that is not in that list as its own name with spaces.
 - **Texts:** the page shows description (`ItemDesc`) and lore (`ItemBGDesc`), the table the description or, in grey, the lore; for readables, whose description repeats
   the title, that of their series.
-- **Where to get it:** `ItemComefrom`, in the order of its `Sort`; 1,492 items have rows there.
+- **Where to get it:** `ItemComefrom`, in the order of its `Sort`; 1,492 items have rows there. The game takes some out with most updates (13 of the 19
+  from 2.6 to 4.8). Those that went since 4.6 are in the version folders and stay on the page, with the last version that had them (`past` in `itemMore`).
 - **What it gives** (user, 2026-12-22; `giftReader`): `ItemUseData` has a row with the item's ID, and the item's `UseMethod` says what its UseParam is. `GIVES`, by hand,
   has the four methods that give something, 78 items: FixedRewardGift (every `RewardData` row, 21), PlayerSelectedReward (one of them, 25),
   PlayerSelectedRewardPack (named groups in `ItemGiftPackData`, 4) and RandomRewardGift (28: only the number of a pool, which is in no table). That all
@@ -374,7 +418,8 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
 - **Links to items** elsewhere: `itemLink` and `rewardItem` in `ui/items.js` (rewards of Currency Wars and of Trailblaze Levels, the Phantasmal Orb, the Gold Coin).
 - **Links:** Light Cones and characters have the ID of their item, a relic piece's set is in `RelicConfig` (that of "any piece of a set", RelicSetShowOnly, in the
   item's CustomDataList: all 256 name the same set), whose Eidolons an item unlocks in `AvatarRankConfig`
-  (UnlockCost) and `AvatarExRankConfig` (scrambled field names, so found by an object with an ItemID).
+  (UnlockCost) and `AvatarExRankConfig` (scrambled field names, so found by an object with an ItemID); only characters that exist count, as
+  Novaflare's ranks have IDs of their own (1121701, which would be a character 11217).
 - **Refills** on Trailblaze Power's page: `StaminaSaleConfig`. That it belongs to item 11 is the one fixed ID here (`POWER`): no table says so.
   That the prices start over each day is from the game's message "Today's Trailblaze Power purchase limit reached!" (TextMap 11064846692494174881).
 - **By hand:** the names of the categories that are no inventory tab and `TYPE_NAME`, both in English in every language. A type that is in neither list still
@@ -672,7 +717,7 @@ home cards and search page; links to them (`openEntity`) open the section.
 - **Other indexes** (user, 2026-12-12; model `core/cwmore.js`, pages `ui/cwmore.js`): entities with `cw: {kind, tab,
   seasons, …}` of groups "Currency Wars Bonds", "… Investment Strategies", "… Investment Environments", "… Voyage
   Companions", "… Opponents", "… Affixes". Each has a landing page (a table per tab) and a sidebar entry with the
-  index's tabs as groups (`KIND[k].tabs`; the game's names where it has them; "Other Bonds" / "Not in the index" are the
+  index's tabs as groups (`KIND[k].tabs`; the game's names where it has them; "Other Bonds" / "Not in the index" / "Not in pool" are the
   site's), the section's landing page a card each, and the search page a table each.
   - Bonds (`GridFightTraitBasicInfo`): tabs Faction Bond and School Bond (user). `GridFightSeasonTraitShow` lists the
     index's Bonds per season: TraitType Class = School Bond, none = Faction Bond (inferred; Season 2: 12 and 11). Order
@@ -708,7 +753,7 @@ home cards and search page; links to them (`openEntity`) open the section.
     [cost, star]: a random character; BonusID 1: Gold Coins, as the quest "Claim the 99 Gold Coins" grants 99 of
     it) or
     `GridFightCombinationBonus` (BonusNumberList / 10000 of each: Scent of Gunpowder shows 2 Basic Weapon Box, its #1);
-    the build resolves them (`cw.supplies`, `cw.later`), and `ShowNpcIDList` (`GridFightNpcConfig`: Peppy).
+    the build resolves them (`cw.supplies`, `cw.later`), and `ShowNpcIDList` (Peppy; see NPCs below).
     Starting supplies (user, 2026-12-20), on each environment's page and in every row of the table: what it gives itself, the
     normal supplies, and the wrench of the rank; not what the Advantages Gold Blessing and Sustained Combat add. Normal: list
     90000, which no table names, 3 Gold Coins, 2 random 1-Cost characters and a server-only pool (20012) whose two outcomes are
@@ -732,8 +777,9 @@ home cards and search page; links to them (`openEntity`) open the section.
     Bubble Wolf's two) says which one, read from what their abilities do.
   - Opponents (`GridFightCamp`, seasons and each season's enemies `GridFightCampSeason`, except that Dreammaker Interactive,
     Grayhand Biotech and The Erudition Lab are Season 1's only (user, 2026-12-12): they lost IfRandomEnabled in 4.7, the
-    leftover Season 2 rows are ignored, `SEASON1_CAMPS`). Tab Reward Nodes: the five never in the random pool in any
-    version, inferred to be the enemies of Reward Nodes (codes 900 to 904, these share InitialRandomCode 9): three
+    leftover Season 2 rows are ignored, `SEASON1_CAMPS`; one that loses it with a later season is likewise only in the seasons
+    before). Tab Reward Nodes: the five that never had it and share InitialRandomCode 9, inferred to be the enemies of Reward
+    Nodes (codes 900 to 904): three
     Independent Ventures, and Updraft Capital and Updraft Ventures, the Trotters of the Investment Environments Economic
     Overheat and Economic Hyperheat (`REWARD_PORTAL`; Ventures' are the fast ones). The index is the season's
     opponents with IfRandomEnabled (Season 2: 20, the user's count; inferred), by ID (the game puts the ones the
@@ -742,9 +788,13 @@ home cards and search page; links to them (`openEntity`) open the section.
     (user's screenshot: boss Savage God, Mad King, Incarnation of Strife, 3 elites, 5 normal enemies); tiers 5 (another
     version of the boss) and 4 apart, but a tier 5 monster with another name is a second Boss Enemy (only Strifront
     Legion's The Giver, Master of Legions, Lance of Fury: same fight, user). Story: the boss's MonsterIntroduction. Enemies link to the Viewer's monsters.
-  - Affixes (`GridFightAffixConfig`, 53, All Affixes): no season in the data. Season 2's are the
-    current table's, Season 1's the 55 of version 4.6 with its values (`affixRow`; 14 of them are in the current table no
-    more). Without that file (see "Older versions") Season 1 has the current ones but the 12 that came with 4.7
+  - Affixes (`GridFightAffixConfig`, 52 in 4.8 like the game's index (user), All Affixes): no season in the data. Season 2's are the
+    current table's, Season 1's the 55 of version 4.6 with its values (`affixRow`). A second group, Not in pool (user, 2026-12-23), has
+    those that a season's table lost in an update before the season ended: Blazing Vengeance (2004), gone with 4.8, from `4.7/`. By rule,
+    not by ID (`affixVersions`, `affixEntities`): the tables of all versions there are, each with its season; per season the newest
+    table is the pool (`cw.rowOf`: the version a row is from), and what only an older one of it has is out (`cw.tabIn`: the group per
+    season, read by `tabOf` in `core/cw.js`; in Season 1 the same Affix is in All Affixes). So the next one that goes needs no code,
+    only its version's folder. Without `4.6/` Season 1 has the current ones but the 12 that came with 4.7
     (`SEASON2_AFFIXES`). Abilities: no table names an Affix's stage buff (`GridFightAffixMazebuff`). What adds it is the Affix's level
     config (`JsonPath`), in no version of the data; other level configs get the ID of the buff they add as a parameter (Investment
     Strategies, Store Items), an Affix's gets none, so it must be written in the file. `RuleParamList`, used until 2026-12-12, is a
@@ -771,6 +821,21 @@ home cards and search page; links to them (`openEntity`) open the section.
     (`bonusItems`). Battle abilities: 14 Miracles, linked by their first parameter like Investment Strategies
     (`GridFightEhanceMazebuff`), and the 7 Trailblaze goods of Type MazeBuff (`GridFightTraitMazebuffS2`). Crystal ores
     (`GridFightOrb`) are neither items nor store items (user); the build reads them for what they hold.
+  - NPCs (user, 2026-12-23, one group, "All NPCs", as Affixes have; `npcEntities`, page `npcOverview` in `ui/cwmore.js`): the 28 rows of
+    `GridFightNpcConfig`, the members of a squad that are not characters: 8 Peppys, 13 furbos, 3 Owlberts, and March Bunny and 3
+    Mr. Yangs of the Voyage Companions. Those that share a name have their ID behind it.
+    The table does not say what brings one. `cw.from` lists the sources, with `how` each is known, which the NPC's page says too:
+    `list`, an Investment Environment's `ShowNpcIDList`; `effect`, a Voyage Companion's effect whose first parameter is the NPC's ID, both of the
+    same name; `name`, an Investment Strategy whose name or text has the NPC's name, if no other NPC, character or companion is called that;
+    `text`, by hand (`NPC_OF`): 15 strategies that only say "Peppy", "furbo" or "Owlbert", told by what their text and the NPC's
+    share, with the reason. What they create is in their level configs (`JsonPath`), which are in no version of the data. **A new
+    strategy that brings an NPC without its name needs an entry there**; without one nothing breaks, the NPC's page says "Not known".
+    `copy`, by hand (`NPC_COPY`): Peppy & Peppi duplicates the Peppy one has, along with all its equipment (user, in game, 2026-12-23), so
+    all 8 list it, last, and it counts neither for the seasons nor as where one is from. `cw.maybe`: strategies that name a Peppy but
+    not which (Companions Mobilization). Peppy 3 (two Emblems) has no known source.
+    Seasons: those of the sources, else every season. NpcType: 1 Peppy, 2 furbos and companions, 9 Owlbert. Two quests count NPCs by
+    it (`NPC_FINISH`: "Have 3 Peppys when clearing a run", "Encountered a total of 10 different furbos"); `npcQuests` makes a small table of
+    them, as QuestData and FinishWay are too large to send.
   - Advantage Layout (user, 2026-12-20; `advantageEntities`, pages in `ui/cwadvantages.js`): the 13 Permanent Advantages
     (`GridFightTalent`) and a season's 40 Seasonal Advantages (`GridFightSeasonTalent`; Season 1's from version 4.6, see "Older
     versions"; without that folder Season 1 has the permanent ones only, with a note). No drawing of the game's screen, but a table with

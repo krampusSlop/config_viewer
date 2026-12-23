@@ -340,7 +340,9 @@ function peakPage(){
   if(mode==='plight')nodes.push({title:plightName,events:boss.HardEventIDList,elements:king.DamageType,tags:boss.HardTagList,tagLabel:'Stage effects (HardTagList)',buffs:boss.BuffList,buffLabel:'Buffs: pick one (BuffList)'});
   else nodes.push({title:kingName,events:king.EventIDList,elements:king.DamageType,tags:king.TagList,tagLabel:'Stage effects (TagList)',buffs:boss.BuffList,buffLabel:'Buffs: pick one (BuffList)'});
   for(const n of nodes)n.ctxTitle='Anomaly Arbitration '+(gameName(g.Title)||g.ID)+' · '+n.title;
-  out.append(h('div',{class:'small mute'},'Both Kings share the pickable buffs; their stage effects differ (Plight has the stronger “+” versions). Hard level group 3 has levels 1–100 and a single Lv. 120 row, which the Plight King uses.'));
+  /* the Plight King's level can stand alone in its hard level group: group 3 goes from 1 to 100 and has a 120 */
+  const plight=(boss.HardEventIDList||[]).length?stageModel(boss.HardEventIDList[0]):{},under=rows('hardLevel').filter(r=>r.HardLevelGroup===plight.hardLevelGroup&&r.Level<plight.level).map(r=>r.Level).sort((a,b)=>a-b),top=under[under.length-1];
+  out.append(h('div',{class:'small mute'},'Both Kings share the pickable buffs; their stage effects differ (Plight has the stronger “+” versions).'+(top&&plight.level-top>1&&levelRowOf(plight.hardLevelGroup,plight.level)?' Hard level group '+plight.hardLevelGroup+' has levels '+under[0]+'–'+top+' and a single Lv. '+plight.level+' row, which the Plight King uses.':'')));
   out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
   out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:v,2))));
   return out;
