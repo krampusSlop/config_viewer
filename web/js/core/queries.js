@@ -9,16 +9,25 @@ import {openEntity, paramLine, keyBlock} from '../ui/text.js';
 import {plotAbilityBasis, frontSkillRows, roleSkillLevel, cwOwnSkill, isServantEntry, hasVersions, linkedView} from './cw.js';
 import {kindAbilityBasis} from './cwmore.js';
 
+/* the event's file (ConfigAbility/Activity) an ability is in, if it is in no other */
+const eventFile=name=>{const defs=S.defs.get(name)||[];return defs.length&&defs.every(d=>/(^|\/)ConfigAbility\/Activity\//.test(d.file))?defs[0].file:undefined};
 function abilityGroups(en,countOnly){
-  const groups=[],used=new Set();let basis='';
+  const groups=[],used=new Set();let basis='',note='';
   const add=(title,names,extra)=>{const n=[...new Set(names)];if(n.length){groups.push(Object.assign({title,names:n},extra));n.forEach(x=>used.add(x))}};
   const {abilities,abilitiesIn,defsIn,order}=S.index;
   /* definitions from a set of files, in their original order */
   const from=(map,files)=>[...files].flatMap(f=>map.get(f)||[]).sort((a,b)=>order.get(a)-order.get(b));
   const cfg=en.config&&S.configs.get(en.config);
+  /* An event's abilities that a character's config lists under a skill without starting it with them get a section of their own at the
+     end (user, 2026-12-23): Saber's Talent lists three of a story fight of 3.4 (Activity_FateStory_Ability), which only that fight's
+     Battle Event uses. By the folder of the file, not by name; an event's own characters keep theirs. File -> {names, skills} */
+  const events=new Map(),player=(['Characters','Servants'].includes(en.group)||hasVersions(en))&&!!cfg&&!/(^|\/)ConfigCharacter\/Activity\//.test(cfg.path);
   const fromConfig=()=>{
-    for(const s of cfg.d.SkillAbilityList||[])add(mazeLabel(s.Skill),s.AbilityList||[],{trigger:s.Skill});
-    if(!cfg.d.SkillAbilityList)for(const s of cfg.d.SkillList||[])add(mazeLabel(s.Name),[s.EntryAbility,s.PrepareAbility].filter(Boolean),{trigger:s.Name});add('Other abilities in the config',(cfg.d.AbilityList||[]).map(a=>typeof a==='string'?a:a.Name).filter(n=>!used.has(n)))};
+    const passive=(cfg.d.AbilityList||[]).map(a=>typeof a==='string'?a:a.Name),started=new Set([...(cfg.d.SkillList||[]).flatMap(s=>[s.EntryAbility,s.PrepareAbility]),...passive]);
+    const apart=(n,skill)=>{const f=player&&!started.has(n)&&eventFile(n);if(!f)return false;
+      if(!events.has(f))events.set(f,{names:new Set(),skills:new Set()});events.get(f).names.add(n);events.get(f).skills.add(mazeLabel(skill));return true};
+    for(const s of cfg.d.SkillAbilityList||[])add(mazeLabel(s.Skill),(s.AbilityList||[]).filter(n=>!apart(n,s.Skill)),{trigger:s.Skill});
+    if(!cfg.d.SkillAbilityList)for(const s of cfg.d.SkillList||[])add(mazeLabel(s.Name),[s.EntryAbility,s.PrepareAbility].filter(Boolean),{trigger:s.Name});add('Other abilities in the config',passive.filter(n=>!used.has(n)))};
   if(en.group==='Ability files')add('Abilities in this file',(abilitiesIn.get(en.file)||[]).map(d=>d.name));
   else if(en.group==='Skill pools'){for(const sk of poolSkills(en.pool))add('Skill '+sk.id+(sk.name?' '+sk.name:''),sk.abilities,{trigger:sk.name,skillId:sk.id});basis='From '+stem(en.file)+'.json (ConfigCommonSkillPool).'}
   else if(en.group==='Light Cones'){const table=rows('equipSkill').filter(r=>r.SkillID===en.skillId).map(r=>r.AbilityName);add('Light Cone abilities',[...table,...(S.lc.get(en.id)||[])].filter(Boolean));basis='Linked by EquipmentSkillConfig, or by the ID in the ability or modifier name.'}
@@ -93,15 +102,20 @@ function abilityGroups(en,countOnly){
     add('Not listed in the config',from(abilitiesIn,ownFiles).map(d=>d.name).filter(n=>!used.has(n)));
     if(cfg&&cfg.d.ParentConfigPath)basis+=' It names a parent config ('+stem(cfg.d.ParentConfigPath)+'), which is not merged in.';
   }
+  for(const [f,x] of events){
+    add('Event abilities',[...x.names].filter(n=>!used.has(n)),{event:stem(f).replace(/^Activity_/,'').replace(/_Ability(?=_|$)/,'')});
+    note+=' It also lists abilities from an event’s file ('+stem(f)+'.json) under '+[...x.skills].join(', ')+'; the skill does not start with them, so they have a section of their own at the end.';
+  }
   const count=[...used].filter(n=>(S.defs.get(n)||[]).some(d=>d.kind==='ability')).length;
   if(countOnly)return {count,files:fileOf(used)};
   const files=fileOf(used);
   if(en.group==='Ability files')files.add(en.file);
-  /* characters, servants and single files own their whole file; shared files only give modifiers declared under their own abilities */
+  /* characters, servants and single files own their whole file; shared files, and an event's, only give modifiers declared under their
+     own abilities */
   const ownFile=['Characters','Servants','Ability files'].includes(en.group);
   const near=ownFile?from(defsIn,files):S.index.all;
-  const pick=kind=>near.filter(d=>d.kind===kind&&(ownFile||used.has(d.parent)||ownFiles&&ownFiles.has(d.file)));
-  return {groups,basis,mods:pick('modifier'),templates:pick('template'),count};
+  const pick=kind=>near.filter(d=>d.kind===kind&&(ownFile&&!events.has(d.file)||used.has(d.parent)||ownFiles&&ownFiles.has(d.file)));
+  return {groups,basis,note,mods:pick('modifier'),templates:pick('template'),count};
 }
 
 const relicRows=en=>uniqueBy(rows('relicSkill').filter(r=>r.SetID===en.id),r=>r.RequireNum).sort((a,b)=>a.RequireNum-b.RequireNum);

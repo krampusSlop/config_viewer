@@ -499,6 +499,15 @@ page, its `CustomValues` and its raw JSON, each filled when opened. An input is 
 abilities, modifiers and task templates reads it (by hash in `DynamicHashes` or `Hash`, by name in any text, or in the
 `ReadParamList` of a modifier's status), nor the config itself; another entry's ability may.
 
+A character's config can list abilities of an event under a skill (user, 2026-12-23): Saber's Talent, `SkillP01`, lists three of a story
+fight of 3.4 (`Activity_FateStory_Ability`), which only that fight's Battle Event 100010 uses. They have a section of their own at the end of
+the list, "Event abilities (FateStory)", after "Not listed in the config" (`abilityGroups` in `core/queries.js`; class `add`), and the note
+above the list says so. The rule needs no upkeep: an ability whose file is in `ConfigAbility/Activity`, listed under a skill
+(`SkillAbilityList`) that does not start with it (it is no `EntryAbility`, `PrepareAbility` or passive in `AbilityList`), in the config of a character,
+servant or Currency Wars version. Event characters (configs in `ConfigCharacter/Activity`), enemies and Battle Events are left as they are. In
+4.8 that is only Saber, normal and Currency Wars. So the skill's link opens the character's own ability, the event's abilities are not shown
+with that skill's values, and of the event's file only modifiers declared under the listed abilities count as the character's.
+
 IDs in abilities are followed by a link to the entry (class `add`), as `EventID` always was: Battle Events, servants, monsters and
 characters by the fields in `ID_FIELDS` (user, 2026-12-13), also in lists and where the number is a formula of one fixed
 value. A monster ID of 9 digits ending in 00 is the monster without the 00: 800205000 is 8002050 (no monster ID of any

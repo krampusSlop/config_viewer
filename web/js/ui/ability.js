@@ -411,6 +411,7 @@ function eidolonPicker(id){
 }
 const LEVEL_NOTE='Defaults: 6 for Basic ATK, memosprite skills and memosprite talents; 10 for Skill, Ultimate, character talents, Elation Skill and Assist; otherwise 1. Skills with a lower maximum are capped. Eidolon level bonuses are not applied.';
 function groupName(en,g){
+  if(g.event)return g.event;
   if(g.nameKey)return keyText(g.nameKey);
   if(g.nameHash)return text(g.nameHash);
   const names=g.trigger?skillRows(en).filter(x=>x.SkillTriggerKey===g.trigger).map(x=>en.group==='Monsters'?gameName(x.SkillName):text(x.SkillName)).filter(Boolean):[];
@@ -477,13 +478,16 @@ function abilitiesTab(en){
   }
   /* class sid: skill IDs, an addition over the single-file viewer (ARCHITECTURE.md) */
   const groupIds=(of,x)=>of.group==='Light Cones'?[of.skillId]:x.trigger&&!x.skillId?[...new Set(skillRows(of).filter(r=>r.SkillTriggerKey===x.trigger).map(r=>r.SkillID))]:[];
-  const addGroups=(of,groups)=>{for(const x of groups){const nm=groupName(of,x),ids=groupIds(of,x);nav.append(h('div',{class:'cap'},x.title,nm?h('span',{class:'nm'},' ('+nm+')'):null,ids.length?h('span',{class:'nm sid'},' · '+ids.map(id=>{const p=participantId(id);return id+(p===undefined?'':' · Participant ID '+p)}).join(', ')):null),...x.names.map(n=>entry(n)))}};
+  const addGroups=(of,groups)=>{for(const x of groups){const nm=groupName(of,x),ids=groupIds(of,x);
+    const part=[h('div',{class:'cap'},x.title,nm?h('span',{class:'nm'},' ('+nm+')'):null,ids.length?h('span',{class:'nm sid'},' · '+ids.map(id=>{const p=participantId(id);return id+(p===undefined?'':' · Participant ID '+p)}).join(', ')):null),...x.names.map(n=>entry(n))];
+    /* an event's abilities: a section the single-file viewer does not have */
+    nav.append(...x.event?[h('div',{class:'add'},part)]:part)}};
   if(corrosion)nav.append(h('div',{class:'add'},h('div',{class:'cap'},titleOf(corrosion)),extra.map(n=>entry(n))));
   addGroups(en,g.groups);
   for(const x of others){nav.append(h('div',{class:'linked'},x.relation+' abilities: ',entityLink(x.en)));addGroups(x.en,x.groups)}
   const controls=h('div',{class:'row defset'},h('label',null,h('input',{type:'checkbox',id:'fx',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),/* a skill that follows another character's Eidolon has no skill level: its Eidolon selector instead */
     skill&&skill.row&&seriesRows(skill.row.SkillID).length?eidolonPicker(skill.row.SkillID):levelPicker(owner,levelsOf(skillRows(skill?skill.en:owner))));
-  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis):null,configBox(en,g),controls);
+  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis,g.note?h('span',{class:'add'},g.note):null):null,configBox(en,g),controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
   const adf=[...pm.values()].some(x=>/^#ADF_/.test(x.label)&&x.title),beParams=[...pm.values()].some(x=>/^#BattleEvent\[/.test(x.label)),ownNames=[...pm.values()].some(x=>!x.title);
