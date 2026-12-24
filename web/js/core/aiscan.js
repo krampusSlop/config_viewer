@@ -109,6 +109,10 @@ TriggerParallelTaskListTemplate Templates DynamicValues`.split('\n').map(l=>{con
 const HOLDS=new Set(['LoopExecuteTaskList','LoopExecuteTaskListWithInterval','ConditionLoopExecuteTaskList','ConditionLoopExecuteTaskListWithInterval','LoopTargetList','PerformDelayExecute','CharacterChangePhase','CreateBattleEvent','TriggerAnimStateWithMove','Remodifier','SummonMonster','AddBuffPerform',
   'OverrideEntityModifierPhaseCamera','TurnInsertAction','ShowBossInfoBar','SetDawnsEyeWeatherUI','SetMonsterEnergyBarState','SwitchCase','SwitchCaseByAttackDamageType','StartBattleQTE','BattleSingleClickQTEConfig','BattleVersusClickQTEConfig','BattlePlayVideo','PredicateToMakeFail']);
 const NAMES=new Set(['SetModifierValue','ModifyShield','ModifyShieldMax','SetBpFeature','RemoveBpFeature','ShowActionBarEffect','SetTeamFormation','SetModifierDynamicValue','SetModifierOverrideNameForStatus','SetTargetDamageTextVisible','ToggleUITop','TriggerUITopEffect','SetActionDelay','AbortInsertAbility','AddStageAbilityByName']);
+/* conditions on targets that 4.8 has besides the KNOWN ones: by place, by what kind something is or what it does. The page shows them as the files have them;
+   none is about Taunt, and no damage depends on one that it leaves out */
+const SHOWN=new Set(['ByIsTeamLocationIndexType','ByTargetEntityType','ByTargetAliveState','ByCompareBattleEventID','ByIsEntityActionState']);
+const newKind=c=>testsIn(c).filter(t=>t.k==='other'&&!KNOWN.has(t.type)&&!SHOWN.has(t.type));
 /* the steps that names of targets begin with: such a name says by itself whom it means */
 const BEGINS=new Set(['TargetQuery',...'Caster ParamEntity ParamEntityList ProjectileHitEntity ModifierOwner AbilityTarget TeamEntity AllUnselectable LevelEntity SummonMonsters BattleEventEntityList AvatarByID'.split(' ').map(x=>'TargetFetch'+x),...'EnemyTeamEntity AllTeamMember SummonedMinions Summoner PartEntity AdjoinEntity'.split(' ').map(x=>'TargetMap'+x)]);
 /* what is new about a block: its kind, or fields and choices of it */
@@ -412,7 +416,7 @@ const ordered=(x,w)=>{const line=!!(w.line||x.line),last=w.line?!!w.last:!!x.las
    (InherentTargetEntity), or a group. undefined: the one that the skill is aimed at */
 const OWN_AIM={Caster:'Caster',AllEnemy:'AllEnemy',AllTeamMember:'AllTeamMember',AllDarkTeamMember:'AllDarkTeam',AllLightTeamMember:'AllLightTeam'};
 const groupAim=(t,by)=>Object.hasOwn(OWN_AIM,t)?[{how:'all',from:OWN_AIM[t],by}]:undefined;
-const aimIn=(d,at)=>{const t=d.kind==='ability'?(d.body.TargetInfo||{}).TargetType:'InherentTargetEntity';return t==='InherentTargetEntity'?at.given===false?[{how:countersWith(d)?'attacker':'given',by:d.name}]:at.aim:groupAim(t,d.name)||at.skill};
+const aimIn=(d,at)=>{const t=d.kind==='ability'?(d.body.TargetInfo||{}).TargetType:'InherentTargetEntity';return /^BattleEvent_/.test(d.name)&&at.given===false?[{how:'given',by:d.name}]:t==='InherentTargetEntity'?at.given===false?[{how:countersWith(d)?'attacker':'given',by:d.name}]:at.aim:groupAim(t,d.name)||at.skill};
 /* whether an ability answers an attack: an effect of its own file starts it once its bearer has been attacked, on the one the event is about */
 const countersWith=d=>{
   let found=false;const look=(o,event)=>{if(found)return;if(Array.isArray(o))return o.forEach(x=>look(x,event));if(!isObj(o))return;const e=typeof o.Event==='string'&&!o.$type?o.Event:event;
@@ -441,10 +445,11 @@ function targetsOf(t,at,by,order){
   const w=whoOf(t),more={by};if(w.where)more.where=w.where;
   return partOf(w.a).flatMap(p=>{
     const own=p.sprites===undefined?more:{...more,sprites:p.sprites};
-    const aimed=()=>at.aim?at.aim.map(x=>({...x,...(own.sprites===undefined?{}:{sprites:own.sprites}),...(own.where?{where:[...(x.where||[]),...own.where]}:{})})):[{how:'target',...own}],one=at.aim&&at.aim.length===1&&at.aim[0].how==='target'&&!at.aim[0].where?at.aim[0]:null,beside=side=>[{how:'beside',...(side?{side}:{}),...(one?one.meets?{meets:one.meets}:{}:at.aim?{of:at.aim}:{}),...own}];
+    const lent=aim=>aim?aim.map(x=>({...x,...(own.sprites===undefined?{}:{sprites:own.sprites}),...(own.where?{where:[...(x.where||[]),...own.where]}:{})})):[{how:'target',...own}],aimed=()=>lent(at.aim),one=at.aim&&at.aim.length===1&&at.aim[0].how==='target'&&!at.aim[0].where?at.aim[0]:null,beside=side=>[{how:'beside',...(side?{side}:{}),...(one?one.meets?{meets:one.meets}:{}:at.aim?{of:at.aim}:{}),...own}];
     const given=(l,a)=>l.length?l.map(x=>({...x,...(p.sprites===undefined?{}:{sprites:p.sprites})})):[{how:'lost',a,by}];
     switch(p.a){
       case 'AbilityTargetEntity':case 'AbilityTargetGroup':return aimed();
+      case 'SkillTargetEntityList':return lent(at.skill);
       case 'AbilityTargetAdjoinEntity':return beside();
       case 'AbilityTargetLeftEntity':return beside('Left');
       case 'AbilityTargetRightEntity':return beside('Right');
@@ -484,7 +489,7 @@ function counted(list){
 function retarget(o,at,by){
   const max=numOf(o.MaxNumber)||o.ByRandom&&counted(o.TaskList),cond=o.Predicate?condOf(o.Predicate):true;
   return targetsOf(o.TargetType,at,by,true).flatMap(({order={},...x})=>{
-    const where=[...(x.where||[]),...(cond===true?[]:cond===false?[]:cond.k==='and'?cond.list:[cond])],y={...x,where:where.length?where:undefined};
+    const where=[...(x.where||[]),...(cond===true||cond===false?[]:(cond.k==='and'?cond.list:[cond]).filter(c=>!anyway(c)))],y={...x,where:where.length?where:undefined};
     if(x.how!=='all'||x.nth||!max)return [y];
     if(o.ByRandom)return [{...y,how:'some',n:max,random:true}];
     if(order.sort)return [{...y,how:'some',n:max,sort:order.sort}];
@@ -540,8 +545,9 @@ function newInTarget(t,out=new Set(),depth=0){
 /* the lists of a task that carries out one of them: by a number, or by chance */
 const oneOf=(o,n)=>n==='SwitchCaseByDynamicValue'?[...(o.CaseTaskList||[]).map(x=>x.TaskList),o.DefaultTaskList||[]]:n==='RandomConfig'&&(o.TaskList||[]).length>1?o.TaskList:null;
 /* returns [target] of an enemy's abilities of these names; type: whom the skill is aimed at (TargetInfo.TargetType); marks: effect -> [target], who got
-   it, for effects they put on somebody; hidden: tasks with a scrambled name that are at somebody, and others that are not known and hold some that count */
-function hitsOf(en,names,marks=new Map(),type,hidden=new Set()){
+   it, for effects they put on somebody; hidden: tasks with a scrambled name that are at somebody, and others that are not known and hold some that count;
+   more: does: [target], with the task, of all that they do to somebody besides damage; gone: the effects they take away; player: true where the player selects somebody */
+function hitsOf(en,names,marks=new Map(),type,hidden=new Set(),more={does:[],gone:new Set()}){
   let out=[],forks=0;const seen=new Set(),base=configBase(en),own=new Set(startsOf(en).map(([n])=>n)),put=new Map(),side=new Map();
   const met=new Set(),running=[],aimedAt=(t,at,by)=>{const odd=[...newInTarget(t)];return targetsOf(t,at,by).map(x=>odd.length?{...x,odd:[...new Set([...(x.odd||[]),...odd])]}:x)};
   const visit=(name,at,depth)=>{
@@ -555,7 +561,7 @@ function hitsOf(en,names,marks=new Map(),type,hidden=new Set()){
       };
       const walk=(o,at)=>{
         if(Array.isArray(o))return o.forEach(x=>walk(x,at));if(!isObj(o))return;
-        const n=typeOf(o),new_=KNOWN.has(n)&&(attacks(o)||acts(o)||n==='AddModifier')?oddOf(o):strange(n)&&acts(o)?[n]:[],asks=o.Predicate?[...oddIn(o.Predicate,true)]:[],got=t=>aimedAt(t,at,d.name).map(x=>{const odd=[...new Set([...(x.odd||[]),...at.odd,...new_])];return {...x,way:at.way,...(at.after?{after:true}:{}),...(odd.length?{odd}:{})}});let next=at;
+        const n=typeOf(o),new_=KNOWN.has(n)&&(attacks(o)||acts(o)||n==='AddModifier')?oddOf(o):strange(n)&&acts(o)?[n]:[],asks=o.Predicate?[...oddIn(o.Predicate,true),...(n==='PredicateTaskList'?newKind(condOf(o.Predicate)).filter(t=>AT[(t.on||{}).a]).map(t=>t.type):[])]:[],got=t=>aimedAt(t,at,d.name).map(x=>{const odd=[...new Set([...(x.odd||[]),...at.odd,...new_])];return {...x,way:at.way,...(at.after?{after:true}:{}),...(odd.length?{odd}:{})}});let next=at;
         /* a task with two lists: on which side each is, unless it is known which one is done (cond): by whose ability it is, and in a full team */
         const asked=o.Predicate&&(o.SuccessTaskList||o.FailedTaskList)?condOf(o.Predicate):undefined,cond=asked===undefined||asks.length?undefined:ownCheck(asked,en,'self')??fullTeam(asked);
         const two=typeof cond!=='boolean'&&o.FailedTaskList&&(o.SuccessTaskList||o.TaskList),taunt=n==='PredicateTaskList'?tauntedIn(asked):undefined;if(two&&!side.has(o))side.set(o,taunt===undefined?++forks:'t');
@@ -573,11 +579,13 @@ function hitsOf(en,names,marks=new Map(),type,hidden=new Set()){
         if(/^[A-Z]{11}$/.test(n)&&!attacks(o)&&Object.values(o).some(x=>/^Target/.test(typeOf(x))&&!isSelf(whoOf(x)))||strange(n)&&acts(o))hidden.add(n);
         /* it may do anything with what it names */
         if(strange(n))for(const m of touches(o).names){
-          const l=(S.defs.get(m)||[]).filter(x=>x.file===d.file||own.has(m)||base&&stem(x.file).startsWith(base)),odd=[...new Set([...at.odd,n])],lost=[{how:'lost',a:n,by:d.name}];if(!l.length)continue;
-          if(l[0].kind==='modifier')put.set(m,[...(put.get(m)||[]),...lost.map(x=>({...x,way:at.way,odd}))]);else visit(m,{...at,param:[],hit:[],called:undefined,given:true,aim:lost,odd},depth+1);
+          const all=S.defs.get(m)||[],l=all.filter(x=>x.file===d.file||own.has(m)||base&&stem(x.file).startsWith(base)),odd=[...new Set([...at.odd,n])],lost=[{how:'lost',a:n,by:d.name}];if(!all.length||!l.length&&all[0].kind!=='modifier')continue;
+          if(all[0].kind==='modifier')put.set(m,[...(put.get(m)||[]),...lost.map(x=>({...x,way:at.way,odd}))]);else visit(m,{...at,param:[],hit:[],called:undefined,given:true,aim:lost,odd},depth+1);
         }
         if(strange(n))for(const l of d.body.TaskListTemplate||[])if(l&&touches(o).names.has(l.Name))walk(l.TaskList,{...at,param:[],hit:[],called:undefined,odd:[...new Set([...at.odd,n])]});
-        if(n==='AddModifier'&&isObj(o.ModifierName)){const m=nameOf(o.ModifierName),l=(o.MaxTargetCount===undefined?got(o.TargetType):got(o.TargetType).map(x=>x.how==='all'&&!x.nth?{...x,how:'some',n:numOf(o.MaxTargetCount),random:true}:x)).filter(x=>(x.odd&&x.how==='lost'||!/^(lost|given|bearer|attacker)$/.test(x.how))&&!(x.how==='all'&&/^(Caster|LevelEntity)$/.test(x.from)));if(l.length)put.set(m,[...(put.get(m)||[]),...l])}
+        const those=!o.TargetType||attacks(o)?[]:o.MaxTargetCount===undefined?got(o.TargetType):got(o.TargetType).map(x=>x.how==='all'&&!x.nth?{...x,how:'some',n:numOf(o.MaxTargetCount),random:true}:x);
+        if(DOES.has(n)||strange(n))more.does.push(...those.map(x=>({...x,task:n})));if(n==='RemoveModifier')more.gone.add(nameOf(o.ModifierName));if(n==='TurnInsertAction'&&playersChoice(o.TargetType,d.file))more.player=true;
+        if(n==='AddModifier'&&isObj(o.ModifierName)){const m=nameOf(o.ModifierName),l=those.filter(x=>(x.odd&&x.how==='lost'||!/^(lost|given|bearer|attacker)$/.test(x.how))&&!(x.how==='all'&&/^(Caster|LevelEntity)$/.test(x.from)));if(l.length)put.set(m,[...(put.get(m)||[]),...l])}
         if(n==='TriggerAbility'||n==='TurnInsertAbility')start(o,at);
         /* several at once, each by somebody; of others only what the enemy itself does */
         if(n==='TriggerParallelAbility')for(const x of o.ParallelAbilityList||[])if(isSelf(whoOf(x.TargetType)))start(x,at);
@@ -599,11 +607,72 @@ function hitsOf(en,names,marks=new Map(),type,hidden=new Set()){
   const known=out.filter(x=>x.how!=='given');return once(known.length?known:out);
 }
 
+/* ----- Taunt -----
+   (user, 2026-12-24: a column that says for each skill whether Taunt counts or is ignored) An enemy that is taunted can only aim at the one who taunts:
+   TargetSelectRestrict in the effect, with TargetSelectRestrictType EnemySelect, so for skills at one character. Whether that decides whom a skill hits, or
+   where it deals no damage, whom it does something else to (DOES):
+     aim   it goes to the one it is aimed at, or those next to it          pick  its abilities choose by themselves, a taunter first (TargetFetchByTauntAndAggro)
+     part  a taunter gets some of it, the rest is chosen without asking for one          no   all of it is: at random, by place, by what somebody has
+     you   the player selects somebody                  ?     whom it goes to is not known
+     undefined: it goes to everybody, to itself or to its own side, or nobody was found that it goes to */
+const DOES=new Set(['AddModifier','DispelStatus','ModifySPNew','ModifySpecialSP','ModifyActionDelay','SetActionDelay','HealHP','ModifyShield','ModifyShieldMax','TriggerModifierCustomEvent']);
+const THEIRS=/^(AllEnemy|AllLightTeam|AllLightAvatar|AllUnselectable)/,OTHERS=/^(AllTeamMember|AllDarkTeam|AllTeammate|Caster|TargetFetchCaster$|LastSummonMonsters|BattleEvent)/;
+/* whether something is on each of the ways that a skill can take: [the way it is on] */
+const everyWay=ways=>{if(ways.some(w=>!w.length))return true;if(!ways.length)return false;const f=ways[0][0].slice(0,-1);return ['+','-'].every(x=>everyWay(ways.filter(w=>!w.includes(f+(x==='+'?'-':'+'))).map(w=>w.filter(y=>y!==f+x))))};
+const otherWay=(a,b)=>a.some(x=>b.includes(x.slice(0,-1)+(x.endsWith('+')?'-':'+')));
+/* whether something is made to act in which the player selects a character: a battle event of the kind SelectAvatar, by the name it got where it was made */
+function playersChoice(t,file){
+  const name=typeOf(t)==='TargetFetchUniqueNameEntity'&&t.UniqueName;if(!name)return false;
+  const named=x=>typeOf(x)==='SetTargetUniqueName'&&(isObj(x.UniqueName)?x.UniqueName.RawString:x.UniqueName)===name,ids=new Set();
+  const look=o=>{if(Array.isArray(o))return o.forEach(look);if(!isObj(o))return;if(typeOf(o)==='CreateBattleEvent'&&(o.OnBattleEventCreate||[]).some(named))ids.add(numOf(o.EventID));for(const k in o)look(o[k])};
+  for(const x of S.index.all)if(x.file===file)look(x.body);
+  return S.ents.some(e=>e.group==='Battle Events'&&ids.has(e.id)&&(e.cfgRow||{}).EventSubType==='SelectAvatar');
+}
+/* hits: [target], what it hits or marks; does: [target], what else it does to somebody, which is no choice where each gets it by what they have; type: whom it is
+   aimed at; own: the marks that are the skill's own, with whom it puts them on */
+function tauntIn(hits,does,type,own){
+  const said=new Set();let lost=false,strange=false;
+  const go=(x,from,quiet)=>{
+    /* what it does only while it is not taunted */
+    if((x.way||[]).includes('t-'))return;
+    if(/^AbilityTarget/.test(x.from))return go({...x,how:'target',from:undefined},from,quiet);
+    /* parts, conditions or groups that are not known here: nothing is said. Without damage it does not matter where it is about others, or who of a group has something */
+    const odd=x.odd||[],asks=(x.where||[]).some(c=>newKind(c).length);
+    if(odd.length||asks||!quiet&&x.from&&!THEIRS.test(x.from)&&!OTHERS.test(x.from)){if(!quiet||x.how!=='bearer'&&!OTHERS.test(x.from)&&(x.how!=='all'||odd.some(k=>/^Target/.test(k))))strange=true}
+    /* a kind of target that is not known (TargetCompute: all but some) */
+    else if(/^Target(?!Compute)/.test(x.from)&&!OTHERS.test(x.from))strange=true;
+    else if(x.how==='beside'&&x.of)x.of.forEach(y=>go(y,from,quiet));
+    else if(x.how==='target'||x.how==='beside'){if(type==='EnemySelect')said.add('aim');else if(type!=='FriendSelect')lost=true}
+    else if(x.how==='taunt'||x.how==='aggro')said.add('pick');
+    else if(x.how==='attacker')said.add('no');
+    else if(!x.from)lost=true;
+    else if(THEIRS.test(x.from)&&!(x.where||[]).some(c=>c.k==='team'&&c.enemy)){
+      /* those with a mark of its own are the ones it was put on; all without it are the others, so everybody else. That somebody is of a side is no choice */
+      const at=x.way||[],where=(x.where||[]).filter(c=>c.k!=='team'&&!(c.k==='not'&&own.has(c.of.name))),marks=where.filter(c=>c.k==='has'&&own.has(c.name)&&!from.includes(c.name));
+      for(const c of marks){
+        const l=own.get(c.name).filter(y=>!otherWay(y.way||[],at));l.forEach(y=>go(y,[...from,c.name],quiet));
+        /* where the skill does not put it, those who have it got it from something else (Ichor Memosprite: the one that the player selected) */
+        if(!quiet&&!everyWay(l.map(y=>(y.way||[]).filter(w=>!at.includes(w)))))said.add('no');
+      }
+      if(marks.length)return;
+      /* one after another is everybody, too */
+      if(x.how==='all'?x.nth||where.length&&!quiet:x.random||x.sort||!quiet&&!inTurn(x))said.add('no');
+    }
+  };
+  hits.forEach(x=>go(x,[],false));
+  /* without damage it is enough that somebody is known to get something; in a skill at one character nobody is told, too */
+  const sure=!does.length;does.forEach(x=>go(x,[],true));if(strange)return 'new';if(lost&&(sure||!said.size&&type==='EnemySelect'))return '?';
+  const yes=said.has('aim')||said.has('pick');
+  return yes&&said.has('no')?'part':said.has('aim')?'aim':yes?'pick':said.has('no')?'no':undefined;
+}
+
 /* ----- for the build: what a page needs that the browser would need hundreds of files for (piece ai/<n>) -----
    {files: the AI files by name, hits: skill -> [target], marked: a skill without damage -> [target], marks: effect -> [target], who gets it, list: [{name, kind, what: [{k, …, only}], only: the
    variants that have it, other: whether it is another enemy's}], begins: [{only: variants (undefined: all others), at: [{phase, nums: hash ->
    [value; null: as it was; '?': by a formula], by: hash -> ability, has: effect -> whether, each: how many actions a turn (null: cannot be told)}]}], acts: effect
-   that gives further actions -> how many a turn has with it, hidden: a skill without damage -> tasks in it that may be anything (hitsOf), fresh: a file -> what is not known in it (newIn), lost: hash -> what stands in for a first value that is left out (usualFirst), scores:
+   that gives further actions -> how many a turn has with it, hidden: a skill without damage -> tasks in it that may be anything (hitsOf), taunt: a skill -> what
+   Taunt means for it (tauntIn), besides: one without damage or anything known that goes to somebody chosen -> its other tasks at such ones, ownMarks: a skill -> its
+   own marks -> [target], where these are fewer than in marks, fresh: a file -> what is not known in it (newIn), lost: hash -> what stands in for a first value that is left out (usualFirst), scores:
    group -> definition, names: effect -> its status row, targets: name -> {def, file}, what the names of targets in all this stand for} */
 const filesOf=en=>[...new Set([en.template&&en.template.AIPath,...(en.variants||[]).map(v=>v.OverrideAIPath)].filter(Boolean).map(stem))];
 function aiPiece(en,statusOf){
@@ -617,10 +686,11 @@ function aiPiece(en,statusOf){
   for(const r of variants){const l=[...new Map(beginsOf(en,r,moves,phases).map(x=>brief(x)).map(x=>[JSON.stringify({...x,by:0}),x])).values()],k=JSON.stringify(l);if(!same.has(k))same.set(k,{at:l,ids:[]});same.get(k).ids.push(r.MonsterID)}
   const begins=[...same.values()].sort((a,b)=>b.ids.length-a.ids.length).map((x,i)=>({only:i?x.ids:undefined,at:x.at}));
   const acts={};for(const m of [...found.map(x=>x.what).filter(w=>w.k==='again').map(w=>w.name),...lists.flat().flatMap(d=>endsOf(d.tree)).flatMap(e=>e.mods.map(m=>m.name)).filter(m=>givesMore(m))]){const n=actionsWith(m);if(n)acts[m]=n}
-  const hits={},marks=new Map(),quiet=[],hidden={};
+  const hits={},marks=new Map(),quiet=[],hidden={},seen=[];
   for(const s of skills)if(s.UseType!=='Passive'){
-    const names=[s.EntryAbility,...(cfg.d.SkillAbilityList||[]).filter(x=>x.Skill===s.Name).flatMap(x=>x.AbilityList||[])].filter(Boolean),own=new Map(),odd=new Set(),l=hitsOf(en,names,own,(s.TargetInfo||{}).TargetType,odd);
+    const names=[s.EntryAbility,...(cfg.d.SkillAbilityList||[]).filter(x=>x.Skill===s.Name).flatMap(x=>x.AbilityList||[])].filter(Boolean),type=(s.TargetInfo||{}).TargetType,own=new Map(),odd=new Set(),more={does:[],gone:new Set()},l=hitsOf(en,names,own,type,odd,more);
     if(l.length)hits[s.Name]=l;else{quiet.push([s.Name,own]);if(odd.size)hidden[s.Name]=[...odd]}
+    seen.push({name:s.Name,type,own,l,odd,...more});
     for(const [m,x] of own)marks.set(m,[...(marks.get(m)||[]),...x]);
   }
   /* one entry for each ability, effect or task list, with all that it does */
@@ -639,6 +709,16 @@ function aiPiece(en,statusOf){
   const kept={};for(const n of wanted)if(marks.has(n)){kept[n]=once(marks.get(n));kept[n].forEach(see)}
   /* whom a skill without damage marks: those with the game's own mark for a skill's targets, or with one that targets are chosen by */
   const marked={};for(const [name,own] of quiet){const l=once(own.get('MCommon_SkillTarget')||[...own].filter(([m])=>Object.hasOwn(kept,m)).flatMap(([,x])=>x));if(l.length){marked[name]=l;l.forEach(see)}}
+  /* the marks that are a skill's own: it takes them away itself, or no other skill puts them on anybody. ownMarks: where that is less than what all skills together
+     put them on */
+  const taunt={},besides={},ownMarks={};
+  for(const {name,type,own,l,odd,does,gone,player} of seen){
+    const mine=new Map([...own].filter(([m,x])=>x.length&&(gone.has(m)||!seen.some(y=>y.own!==own&&(y.own.get(m)||[]).length))));
+    for(const [m,x] of mine)if(kept[m]&&gone.has(m)){const part=once(x);if(JSON.stringify(part.map(bare))!==JSON.stringify(kept[m].map(bare))){(ownMarks[name]=ownMarks[name]||{})[m]=part;part.forEach(see)}}
+    const other=l.length?[]:does.filter(x=>DOES.has(x.task)),found=tauntIn(l.length?l:marked[name]||[],other,type,mine),t=!l.length&&odd.size||found==='new'?'?':player&&(!found||found==='?')?'you':found;if(t)taunt[name]=t;
+    /* without damage or anything known that goes to somebody chosen: tasks that are not known here may do something to one */
+    const rest=t&&t!=='you'||l.length?[]:does.filter(x=>!DOES.has(x.task)&&tauntIn([],[x],type,mine));if(rest.length)besides[name]=[...new Set(rest.map(x=>x.task))];
+  }
   /* abilities that pick some of the targets by themselves; not one after the other until all were hit */
   const alone=t=>t.how==='lost'&&!!t.odd||t.how==='some'&&!inTurn(t)||t.how==='aggro'||t.how==='taunt'||!!t.nth,picks=t=>[...(alone(t)?[t]:[]),...(t.of||[]).flatMap(picks)];
   for(const l of [...Object.values(hits),...Object.values(kept)])for(const t of l)for(const {by:name,...x} of picks(t))add(name,((S.defs.get(name)||[])[0]||{}).kind,{k:'pick',aim:true,...x},{});
@@ -646,7 +726,7 @@ function aiPiece(en,statusOf){
   const lost={};if(cfg)for(const h of listedOnly(cfg.d,givenOf(en)))if(asked.nums.has(h))lost[h]=usualFirst(h,Object.keys(files));
   const scores={};for(const s of skills)for(const g of (s.ComplexSkillAI||{}).Groups||[])if(g.GroupName&&S.aiScores.has(g.GroupName))(scores[s.Name]=scores[s.Name]||[]).push(S.aiScores.get(g.GroupName));
   const fresh={};for(const [n,d] of Object.entries(files)){const l=newIn(d);if(l.length)fresh[n]=l}
-  const out={files,hits,hidden,marked,marks:kept,list:[...by.values()],begins,lost,acts,scores,names,fresh};
+  const out={files,hits,hidden,taunt,besides,marked,marks:kept,ownMarks,list:[...by.values()],begins,lost,acts,scores,names,fresh};
   /* the names of targets in these, and in whom its skills can be aimed at; and those in their definitions */
   const targets={},look=o=>{
     if(Array.isArray(o))return o.forEach(look);if(!isObj(o))return;

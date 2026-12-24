@@ -325,32 +325,34 @@ const wordsOf=x=>x==null||x===false?'':Array.isArray(x)?x.map(wordsOf).join(''):
 const uniqueNodes=list=>[...new Map(list.map(x=>[wordsOf(x),x])).values()];
 const AIMS={Caster:'itself',EnemySelect:'one character',AllEnemy:'all characters',FriendSelect:'one enemy',AllTeamMember:'all enemies'};
 const plain=t=>!t.where&&!t.meets&&(t.how==='target'||t.how==='beside'&&!t.of);
-/* what is known of a skill's targets: {aims, beside, sprites, dynamic, one, friend, picks, own: hits that the ability picks by itself, hits}. dynamic: IsDynamicTarget, which
+/* v for what one skill does: whom it puts its own marks on, not all that any skill of the enemy puts them on (core/aiscan.js: ownMarks) */
+const forSkill=(v,key)=>{const own=(v.piece.ownMarks||{})[key];return own?{...v,piece:{...v.piece,marks:{...v.piece.marks,...own}}}:v};
+/* what is known of a skill's targets: {aims, beside, sprites, dynamic, one, friend, picks, own: hits that the ability picks by itself, hits, as: the others, that go where the skill is aimed}. dynamic: IsDynamicTarget, which
    the files set to true or leave out; undefined: the config does not have the skill */
 function targetsOf(v,key){
   const s=v.skills.get(key)||{},info=s.TargetInfo||{},type=info.TargetType,hits=v.piece.hits[key]||[];
   const picks=[];for(const d of v.decisions)for(const e of endsOf(d.tree))if(e.skill===key){const p=e.picks[key]||null,k=JSON.stringify(p,(n,x)=>n==='random'?undefined:x);if(!picks.some(x=>JSON.stringify(x,(n,y)=>n==='random'?undefined:y)===k))picks.push(p)}
   const one=type==='EnemySelect'||type==='FriendSelect',aimed=t=>t.how==='all'&&!t.nth&&(t.where||[]).length===1&&isMark(v,t.where[0])&&t.where[0].k==='has'&&v.piece.marks[t.where[0].name].every(plain),everyone=t=>t.how==='all'&&!t.where&&!t.nth&&(groupOf(t.from)||{}).one==='character';
-  return {type,one,marked:(v.piece.marked||{})[key]||[],friend:type==='FriendSelect',beside:info.SubTargetType==='TargetAdjoinEntity',sprites:info.AllowEnemyServant!=='Forbidden',dynamic:s.TargetInfo?info.IsDynamicTarget===true:undefined,picks,hits,
-    own:hits.filter(t=>!(one&&(plain(t)||aimed(t)))&&!(type==='AllEnemy'&&everyone(t)))};
+  const as=hits.filter(t=>one&&(plain(t)||aimed(t))||type==='AllEnemy'&&everyone(t));
+  return {type,one,marked:(v.piece.marked||{})[key]||[],friend:type==='FriendSelect',beside:info.SubTargetType==='TargetAdjoinEntity',sprites:info.AllowEnemyServant!=='Forbidden',dynamic:s.TargetInfo?info.IsDynamicTarget===true:undefined,picks,hits,as,own:hits.filter(t=>!as.includes(t))};
 }
 /* a skill that the AI file names but the enemy's own config does not have (one AI file can serve several configs) */
 const noSuch=()=>h('span',{class:'mute small tip',title:'The AI file names this skill, but the enemy’s own config has none with this name: nothing tells whom it would aim at or hit.'},'not in its config');
 /* in a few words: whom, and how they are chosen. p: the choice of this step (undefined: all there are) */
 function whom(v,key,p){
   if(v.lacks(key))return noSuch();
-  const t=targetsOf(v,key),odd=unknownIn(v,t.hits);return odd.length?[whomWords(v,t,p),unsure(odd)]:whomWords(v,t,p);
+  v=forSkill(v,key);const t=targetsOf(v,key),odd=unknownIn(v,t.hits);return odd.length?[whomWords(v,t,p),unsure(odd)]:whomWords(v,t,p);
 }
 function whomWords(v,t,p){
   const picks=p===undefined?t.picks:[p];
   const chosen=!t.one?null:picks.filter(Boolean).length?['prefers ',listed(picks.filter(Boolean).map(x=>pick(v,x)),'or'),picks.includes(null)?mute(' (not in every step)'):'']:t.friend?null:mute('by aggro');
   const back=t.own.find(x=>x.how==='attacker'),mine=t.own.filter(x=>x!==back),own=mine.length?hitsList(v,mine):null,counter=back?[own?'; ':'',hit(v,back)]:'';
-  if(!t.one&&own)return [own,counter];
+  if(!t.one&&own&&!t.as.length)return [own,counter];
   const aim=[AIMS[t.type]||mono(t.type||'?'),t.beside?' and those next to it':'',t.sprites?'':' (no memosprites)',chosen?[', ',chosen]:''];
   /* the one it aims at is hit only if …; or not at all: all its damage goes to others */
   if(t.one&&!t.own.some(x=>x!==mine[0])&&mine.length&&mine[0].how==='target'&&mine[0].meets&&!mine[0].where&&t.hits.length===1)return [aim,' (only if ',conds(v,mine[0].meets),')'];
-  if(t.one&&t.own.length&&t.own.length===t.hits.length)return [own,counter,mute(' · it aims at ',aim)];
-  const other=mine.length&&t.hits.some(plain)&&mine.every(x=>t.hits.filter(plain).every(y=>apart(x,y)));
+  if(t.one&&t.own.length&&!t.as.length)return [own,counter,mute(' · it aims at ',aim)];
+  const other=mine.length&&t.as.length&&mine.every(x=>t.as.every(y=>apart(x,y)));
   return [aim,own?[other?', or ':', also ',own]:'',back?['; ',hit(v,back)]:''];
 }
 
@@ -513,4 +515,4 @@ const changesNode=(v,list)=>h('div',{class:'scroll'},h('table',{class:'aitable a
 /* an enemy without an AI file, or whose file is not there */
 const noFile=v=>h('div',{class:'note'},v.path?['Its AI file is not in the data folder: ',mono(v.path)]:'The tables name no AI file for this enemy.');
 
-export {AIMS, noFile, unsure, unknownIn, hitsList, plain, othersNode, viewOf, entries, entryLabel, countsAt, partName, turnsNode, thenNode, whenNode, rowsIn, actionNode, whom, noSuch, targetsOf, scoreWords, pick, skill, skillRowOf, changesBy, changesNode, mono, mute, listed};
+export {AIMS, noFile, unsure, unknownIn, hitsList, plain, apart, othersNode, viewOf, entries, entryLabel, countsAt, partName, turnsNode, thenNode, whenNode, rowsIn, actionNode, whom, noSuch, forSkill, targetsOf, scoreWords, pick, skill, skillRowOf, changesBy, changesNode, mono, mute, listed};

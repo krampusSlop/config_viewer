@@ -446,8 +446,21 @@ that change the order or only the targets. In 4.8, 665 of the 666 enemies have t
 - **Scores:** a few skills pick the target with the highest score (in 4.8 the hand of Divine Skull). The Targets tab names what the score is made of only where it is
   a plain sum of stats (`statsOf` in `ui/ai.js`): "current HP + current Shield". For anything else it says "score", and the AI file tab shows the parts. No file says that
   the points of the parts are added; why it has to be so stands on the AI file tab (`SCORES` in `ui/aifile.js`).
+- **Taunt** (user, 2026-12-24): the column on the Targets tab says for each skill whether the one who taunts decides whom it goes for. `tauntIn` in `core/aiscan.js` finds it from where
+  the damage goes, or, for a skill without damage, whatever else it does to somebody (`DOES`); the words are `TAUNT` in `ui/aitabs.js`.
+  - Read from the files: Taunt limits whom an enemy can select, and only for skills at one character (`TargetSelectRestrict` with `TargetSelectRestrictType: EnemySelect` in the effect).
+    Nothing keeps abilities from picking somebody else by themselves; some ask for a taunter first (`TargetFetchByTauntAndAggro`).
+  - **counts**: it goes to the one the skill is aimed at (and those beside), or a taunter is picked first. **ignored**: picked at random, by place, or by what somebody has or did.
+    **partly**: some of each. **—**: it goes to everybody, to itself or to its own side, or the player selects somebody in it (`playersChoice`). **?**: it has a part that is not known here.
+  - "(concluded)" stands where the AI file has a preference: that Taunt goes before it is not said anywhere. The reasons are in the notes on the page (`NOTES`); nobody has checked it in game.
+    Whether aggro plays a part among several that fit a preference is not in the files either, and the page says so.
+  - A mark that a skill puts on somebody and then goes by stands for whoever got it. Where other skills put the same mark, the skill's own is used if it also takes the mark away (`ownMarks`).
+    If it puts the mark only on some of its ways, it goes by somebody else's on the others (`everyWay`; Hemotort Decapitation of 4064010: "partly").
+  - Tested: each of twelve kinds that this goes by made unknown in turn. A skill that depends on it then says "?", never another word (only `TurnInsertAction`: 13 skills in which the
+    player selects somebody keep their "—", without that reason).
+    A second reading of the game's files by a separate script gives the same for 2,782 of 2,939 skills; the kinds of differences among the rest were looked at, and the page was right in each.
 - **What an update brings** (user, 2026-12-24: "would it say it can't figure it out or say something wrong if it's a structure it cannot untangle"): no rule names an enemy, a skill or
-  a version. The rules go by the kinds of blocks the files are made of (`$type`), their fields, and the choices of some fields. Those that count are listed: `KNOWN`, `HOLDS`, `NAMES` and
+  a version. The rules go by the kinds of blocks the files are made of (`$type`), their fields, and the choices of some fields. Those that count are listed: `KNOWN`, `SHOWN`, `HOLDS`, `NAMES` and
   `BEGINS` in `core/aiscan.js`, `CHOICES` in `core/ai.js`. Nothing is guessed about any other: a condition or target is shown as the file has it, and where a new task, field or choice
   can change what is said, it is named beside it ("unsure: … is not known to this page"). `update_data.mjs` lists what is new of this. Once it is clear what such a block does: write
   the rule where its kind is handled, then add it to its list. Without a rule nothing breaks.
@@ -458,7 +471,8 @@ that change the order or only the targets. In 4.8, 665 of the 666 enemies have t
   - It cannot notice a block that keeps its name and fields and means something else.
 - **Fixed names** in the rules, which the game uses everywhere: the effect `OneMore` and the flag `OneMoreCount` (further actions in a turn), the flag `Taunt`, the mark `MCommon_SkillTarget`, effects
   that begin with `StageAbility_`, the names of the groups (`AllEnemy`, `AllLightTeam`, …),
-  the names for the enemy itself (`Caster`, `ModifierOwnerEntity`, those ending in `_Self`), a team of four, and `_FateRin` (the event that is played with two characters).
+  the names for the enemy itself (`Caster`, `ModifierOwnerEntity`, those ending in `_Self`), a team of four, `_FateRin` (the event that is played with two characters),
+  and `SelectAvatar`, the kind of battle event in which the player selects a character.
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").

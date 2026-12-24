@@ -4,10 +4,10 @@
 import {S} from '../core/state.js';
 import {nosOf} from '../core/ai.js';
 import {h} from './dom.js';
-import {folded, openDef} from './ability.js';
+import {folded, openDef, FX} from './ability.js';
 import {render} from './app.js';
 import {aiFileTab, openPart, MEANING} from './aifile.js';
-import {AIMS, noFile, unsure, unknownIn, hitsList, plain, othersNode, viewOf, entries, entryLabel, countsAt, partName, turnsNode, thenNode, whenNode, rowsIn, actionNode, whom, noSuch, targetsOf, pick, skill, changesBy, changesNode, mono, mute, listed} from './ai.js';
+import {AIMS, noFile, unsure, unknownIn, hitsList, plain, apart, othersNode, viewOf, entries, entryLabel, countsAt, partName, turnsNode, thenNode, whenNode, rowsIn, actionNode, whom, noSuch, forSkill, targetsOf, pick, skill, changesBy, changesNode, mono, mute, listed} from './ai.js';
 
 const AI_TABS=[['order','Skill order'],['targets','Targets'],['aifile','AI file']],isAiTab=tab=>AI_TABS.some(([k])=>k===tab);
 
@@ -21,13 +21,13 @@ function freshNote(v){
 
 /* ----- how sure it is ----- */
 const NOTES=()=>[
-  ['Read from the files','the steps, their conditions, what comes after each, the preferences for targets, whom a skill can aim at, whether its target is dynamic (IsDynamicTarget), whom its damage hits, and what the linked abilities set.'],
-  ['Concluded','of several rules that fit at once, the one with the highest score is used, at a tie the first. A skill at a single target without a preference goes by aggro. Where one goes by a score of several stats, these are added up (why: AI file tab, “Scores that targets get”). A list of skills starts again at its end. Characters without an order of their own go in team order, from position 1: what an event gives “the first character in the team lineup” goes to the first of such a list. Where a skill’s target is dynamic, the ability can still change whom it hits: nearly all skills with it do so. In version 4.8 only Phainon’s passive reads this.'],
+  ['Read from the files','the steps, their conditions, what comes after each, the preferences for targets, whom a skill can aim at, whether its target is dynamic (IsDynamicTarget), whom its damage hits, whether its abilities ask who taunts, and what the linked abilities set. Taunt itself only limits skills at one character (TargetSelectRestrictType: EnemySelect).'],
+  ['Concluded','of several rules that fit at once, the one with the highest score is used, at a tie the first. A skill at a single target without a preference goes by aggro. Where one goes by a score of several stats, these are added up (why: AI file tab, “Scores that targets get”). A list of skills starts again at its end. Characters without an order of their own go in team order, from position 1: what an event gives “the first character in the team lineup” goes to the first of such a list. Where a skill’s target is dynamic, the ability can still change whom it hits: nearly all skills with it do so. In version 4.8 only Phainon’s passive reads this. Taunt goes before a preference: its text says that the enemy “can only select” the taunter, and the AI file of God-Devourer Offspring fits that since version 4.4. While taunted, it asks whether the taunter already has “Devour”, and if so uses another skill than the one that prefers somebody without it. Not checked in game.'],
   ['Checked in game','left and right. In battle, position 4 of the team stands on the left and position 1 on the right: the first attack of Furiae Praetor, “starting from the leftmost target”, hits positions 4, 3 and 2. Read from the files of the memosprites: those in the row stand on the left of the one who summoned them.'],
   ['Assumed','the first step where it says so. Some configs list an enemy’s numbers without their first values: the game data leaves them out. The value that most other enemies start with stands in.'],
   ['Worked out','where the order starts, from what its abilities set as the battle or a phase begins; and the turns: the steps played through from there, without anything that changes the order in between.'],
-  ['Not known to this page','the game’s files are made of blocks, and this page has a rule for each kind it goes by. A kind, field or choice that is new since then is not guessed: it is shown as the file has it, or named beside what it can change (“unsure”). It cannot notice a block that keeps its form and means something else.'],
-  ['Not in the files','whom an enemy aims at when nobody fits its preference, and what it does where the file has no rule.'],
+  ['Not known to this page','the game’s files are made of blocks, and this page has a rule for each kind it goes by. A kind, field or choice that is new since then is not guessed: it is shown as the file has it, or named beside what it can change (“unsure”), and for Taunt a “?” stands there. It cannot notice a block that keeps its form and means something else.'],
+  ['Not in the files','whom an enemy aims at when nobody fits its preference, or which one when several do (a few files say: at random), and what it does where the file has no rule.'],
 ];
 const foot=()=>h('div',{class:'aifoot'},folded('ai-notes','How this is read, and how sure it is',()=>h('ul',{class:'ailist small'},NOTES().map(([a,b])=>h('li',null,h('b',null,a+': '),b)))));
 
@@ -85,7 +85,13 @@ const chosen=(v,t)=>!t.one?h('span',{class:'mute'},'—'):[t.picks.filter(Boolea
 const aims=t=>[AIMS[t.type]?h('span',{class:'nw'},AIMS[t.type]):mono(t.type||'?'),t.beside?' and those next to it':'',t.sprites?'':' (no memosprites)'];
 /* not that it deals none at all: an effect, a battle event or another enemy can do it (checked with the skills' texts: DamageType in the table does not tell) */
 const NONE='no damage in its abilities';
-const hitsWords=(v,t)=>!t.hits.length?t.marked.length&&!t.marked.every(plain)?[mute(NONE+', marks '),hitsList(v,t.marked,true)]:mute(NONE):t.own.length?hitsList(v,t.hits.some(plain)&&t.one?[...t.hits].sort((a,b)=>plain(b)-plain(a)):t.own):h('span',{class:'mute'},'as aimed');
+/* everybody, where the skill is aimed at all, and others: on the same way, on another, or at times */
+function alsoOthers(v,t){
+  const [as,own]=[t.as,t.own].map(l=>hitsList(v,l)),always=l=>l.some(x=>!(x.way||[]).length);
+  if(t.own.every(x=>t.as.every(y=>apart(x,y))))return [as,', or ',own];
+  return always(t.own)&&!always(t.as)?[own,', at times also ',as]:[as,always(t.own)?', also ':', at times also ',own];
+}
+const hitsWords=(v,t)=>!t.hits.length?t.marked.length&&!t.marked.every(plain)?[mute(NONE+', marks '),hitsList(v,t.marked,true)]:mute(NONE):!t.own.length?h('span',{class:'mute'},'as aimed'):t.as.length&&!t.one?alsoOthers(v,t):hitsList(v,[...t.as,...t.own]);
 /* with what is not known about it: on the way to these targets, or in a skill without damage */
 function hitsNode(v,t,key){
   const hidden=!t.hits.length&&(v.piece.hidden||{})[key];
@@ -93,11 +99,20 @@ function hitsNode(v,t,key){
 }
 /* as the Currency Wars pages show a field that is true or left out */
 const isDynamic=t=>t.dynamic===undefined?mono('?'):t.dynamic?'true':h('span',{class:'mute nw'},'not set');
+/* whether Taunt decides whom it goes for (user, 2026-12-24), and why (core/aiscan.js: tauntIn) */
+const TAUNT={aim:['counts','It aims at one character, and a taunted enemy can only select the taunter.'],pick:['counts','Its abilities pick a taunter first.'],
+  part:['partly','A taunter decides some of it. The rest is picked without asking who taunts.'],no:['ignored','Its abilities pick by themselves whom it goes for (at random, by place, or by what somebody has or did) and do not ask who taunts.']};
+function tauntNode(v,t,key){
+  const found=(v.piece.taunt||{})[key],strange=((v.piece.besides||{})[key]||[]).filter(x=>!FX.has(x)),none=!t.hits.length,odd=[...new Set([...none&&(v.piece.hidden||{})[key]||[],...strange,...unknownIn(v,none?t.marked:t.hits)])];
+  if(TAUNT[found]){const [word,why]=TAUNT[found],sure=found!=='aim'||!t.picks.some(Boolean);return [h('span',{class:'tip',title:why+(sure?'':' That Taunt goes before its preference is concluded: see “How this is read” below.')},word),sure?'':mute(' (concluded)')]}
+  if(found==='?'||(!found||found==='you')&&strange.length)return h('span',{class:'tip',title:odd.length?'Its abilities have parts that this page does not know: '+odd.join(', '):'This page cannot tell how it picks whom it goes for.'},'?');
+  return h('span',{class:'mute',title:found==='you'?'The player selects a character in it.':!none?'Nothing to choose: its damage goes to everybody, to itself or to its own side.':t.type==='EnemySelect'?'It aims at one character, but nothing was found in its abilities that is done to it.':'No choice of a character was found in its abilities.'},'—');
+}
 const COLUMNS=[['Skill'],['Aims at','Whom the skill can be aimed at (TargetInfo in its config)'],['Chosen','How the AI file picks the one it aims at'],['Is dynamic','IsDynamicTarget in the skill’s config: the files set it to true or leave it out. '+MEANING.IsDynamicTarget],
-  ['Its damage hits','Whom the damage in its abilities goes to. Where they have none, something they start can still deal some: an effect, a battle event or another enemy.']];
+  ['Taunt','While the enemy is taunted: whether the one who taunts decides whom the skill goes for'],['Its damage hits','Whom the damage in its abilities goes to. Where they have none, something they start can still deal some: an effect, a battle event or another enemy.']];
 const targetsTable=v=>h('div',{class:'scroll'},h('table',{class:'aitable'},h('tr',null,COLUMNS.map(([x,t])=>h('th',{class:t?'tip nw':null,title:t||null},x))),usedSkills(v).map(({key,used})=>{
-  const t=targetsOf(v,key),name=h('td',null,skill(v,key),h('div',{class:'mute small'},key,used?'':' · not in the AI file'));
-  return h('tr',null,name,v.lacks(key)?h('td',{colspan:'4'},noSuch()):[h('td',null,aims(t)),h('td',null,chosen(v,t)),h('td',null,isDynamic(t)),h('td',null,hitsNode(v,t,key))]);
+  const own=forSkill(v,key),t=targetsOf(own,key),name=h('td',null,skill(v,key),h('div',{class:'mute small'},key,used?'':' · not in the AI file'));
+  return h('tr',null,name,v.lacks(key)?h('td',{colspan:'5'},noSuch()):[h('td',null,aims(t)),h('td',null,chosen(v,t)),h('td',null,isDynamic(t)),h('td',null,tauntNode(v,t,key)),h('td',null,hitsNode(own,t,key))]);
 })));
 function targetsTab(v){
   /* both: those on the other tab that also pick targets */
