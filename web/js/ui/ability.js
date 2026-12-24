@@ -15,6 +15,7 @@ import {render} from './app.js';
 import {corrosionOf, corrosionInputs} from '../core/corrosion.js';
 import {corrosionValues, corrosionNames, titleOf, stageSign} from './corrosion.js';
 import {monsterEntry} from './stages.js';
+import {hasAi, aiFileOf} from '../core/ai.js';
 
 /* ----- definitions ----- */
 const REF_KEYS=/^(AbilityName|ModifierName|ModifierNameList|StageAbilityName|EntryAbility|AbilityList|TemplateName)$/;
@@ -63,15 +64,23 @@ TriggerUINotify TriggerUINotifyWithTarget ToggleUITop TriggerUITopEffect ToggleH
 ShowTargetHPBar ShowBossHPValue SetMonsterHUDVisibleType ShowAvatarHUDSpecialEffect SetCharacterShowSummonUI ShowBattleTalkBGUI ShowFrameCaptureUI ShowBattleUIInTimeline ShowBattleWhiteboxText SkipPopupUIOffset SetIronTombInfinityHPUI SetBattleUIPauseEnvironmentInfo
 ShowBattleEventButton PlayCrossHairPreviewFadeIn HideMonsterSkillInViewMode ShowBattleFeverTimeScreenFire ShowBattleVersusBarCountDownEffect ShowExpandElationItem FightFestShowCutIn ActivityElationShowCutIn ActivityElationHideCutIn
 GridFightShowRightCutIn GridFightShowFullScreenCutIn GridFightShowTraitEffect GridFightHideTraitEffect ShowGridFightEnergyFetterEffect RogueMagicShowScepterActiveEffect FateBattleShowArcherUI FateBattleShowRiderUI
-SetDawnsEyeWeatherUI DawnsEyeSunnyUIConfig DawnsEyeThunderFightUIConfig DawnsEyeThunderChargingUIConfig DawnsEyeDisasterUIConfig`.split(/\s+/));
-const FX_FIELDS=/^(HitAnimation|HitMotion|HitEffect|HitEffectHeight|HitEffectMinMutexTime|HitTimeSlowType|HitTimeSlowIntensity|HitPosHeight|HitAngleHorizontal|RandomHitAngleHorizontal|HitAngleVertical|DisplayData|DitherRangeX|DitherRangeY|SpecialHitSoundEvent|TriggerHitSound|SoundName|AudioSwitchGroup|AudioSwitchName|ShakeTemplateName|ShakeDir|ShakeTime|ShakeScale|ShakeRange|ShakeDistance|ShakeConfigV2|OverrideShakeConfigV2|RotCurveShakeConfigList|PosCurveShakeConfigList|IsTargetIgnoreCameraDither|ForbidCameraDither|IsForbidHugeMonsterHalfDither|IsHitAnimPerformanceDelay|CameraConfig|CameraTimelineAssetName|SyncVCameraTime|UIEffectPath|UIMiniEffectPath|ModifierBehaviorVisuals|ModifierBehaviorVisualPriority|CustomUIModelAttachPointName|CustomOffset|ForceVisible|UseFixedPosition|IsShowUIMessageOnUpdate|ShowUIMessageCanMerge|RefreshBuffUIDelayTime|IsSilenceAddAndStack)$/;
+SetDawnsEyeWeatherUI DawnsEyeSunnyUIConfig DawnsEyeThunderFightUIConfig DawnsEyeThunderChargingUIConfig DawnsEyeDisasterUIConfig
+MappingAttachPoint AutoMappingAttachPoint CreateAttachPoint`.split(/\s+/));
+const FX_FIELDS=/^(HitAnimation|HitMotion|HitEffect|HitEffectHeight|HitEffectMinMutexTime|HitTimeSlowType|HitTimeSlowIntensity|HitPosHeight|HitAngleHorizontal|RandomHitAngleHorizontal|HitAngleVertical|DisplayData|DitherRangeX|DitherRangeY|SpecialHitSoundEvent|TriggerHitSound|SoundName|AudioSwitchGroup|AudioSwitchName|ShakeTemplateName|ShakeDir|ShakeTime|ShakeScale|ShakeRange|ShakeDistance|ShakeConfigV2|OverrideShakeConfigV2|RotCurveShakeConfigList|PosCurveShakeConfigList|IsTargetIgnoreCameraDither|ForbidCameraDither|IsForbidHugeMonsterHalfDither|IsHitAnimPerformanceDelay|CameraConfig|CameraTimelineAssetName|SyncVCameraTime|UIEffectPath|UIMiniEffectPath|ModifierBehaviorVisuals|ModifierBehaviorVisualPriority|CustomUIModelAttachPointName|CustomOffset|ForceVisible|UseFixedPosition|IsShowUIMessageOnUpdate|ShowUIMessageCanMerge|RefreshBuffUIDelayTime|IsSilenceAddAndStack|BuffPanelOffset|VisualRadius|HitBox|HudOffset|CustomHUDAttachPointName|AnimEventConfigList|AnimEventPreloadTag|EffectAdaptionList|GraphEmotionAsset|CrosshairType|HUDType|SpecialSkillButtonGroupType)$/;
 /* CustomUIModelAttachPointName and CustomOffset (AddModifier, ShowEntityFloatMessage): where a modifier's on-screen marker or a
    floating message sits on the character (attach point such as SelectRoot, plus an offset); visual (user, 2026-12-10).
    Also AddModifier's other on-screen settings (user, 2026-12-10): ForceVisible (elsewhere only in DisplayData, hidden
    anyway, and SetEntityForceVisible), UseFixedPosition, IsShowUIMessageOnUpdate, ShowUIMessageCanMerge,
-   RefreshBuffUIDelayTime, IsSilenceAddAndStack */
+   RefreshBuffUIDelayTime, IsSilenceAddAndStack.
+   BuffPanelOffset, HudOffset, VisualRadius and HitBox (ChangeCharacterConfigParam, …ClientOnly) and the task MappingAttachPoint: visual (user,
+   2026-12-24); then also the fields after them and the tasks AutoMappingAttachPoint and CreateAttachPoint. Checked in all files of 4.8: nothing in
+   battle reads them. HitBox is not only looks: it is the area to tap or aim at (choosing one of Divine Skull's hands). The event files that
+   AnimEventConfigList names hold effects, sounds, faces and the like, no damage, buffs or energy. Of the same tasks, not hidden, as it is less
+   sure what they do: Location, SomatoType, Resilience */
 const NEST=/"(TaskList|SuccessTaskList|FailedTaskList|CallbackConfig|PerformTaskList|OnProjectileHit)"/;
-const isFx=o=>isObj(o)&&o.$type&&FX.has(short(o.$type))&&!NEST.test(JSON.stringify(o));
+/* a task that has nothing but hidden fields besides its target: nothing of it would be left to see (in 4.8 only ChangeCharacterConfigParam, …ClientOnly and SetMonsterHUDType) */
+const onlyVisual=o=>{const l=Object.keys(o).filter(k=>k!=='$type'&&k!=='TargetType');return l.length>0&&l.every(k=>FX_FIELDS.test(k))};
+const isFx=o=>isObj(o)&&o.$type&&(FX.has(short(o.$type))||onlyVisual(o))&&!NEST.test(JSON.stringify(o));
 
 /* the skills of a skill pool and their abilities (entry ability first) */
 const poolSkillName=id=>{const r=rows('commonSkill').find(x=>x.SkillID===id);return r&&text(r.SkillName)};
@@ -165,7 +174,7 @@ function customLink(v,name){
    them in battle (SetDynamicValue) */
 function customInputs(en){
   const cfg=en.config&&S.configs.get(en.config),r=en.row||{},out=new Map();
-  for(const [label,value] of [...Object.entries(cfg&&cfg.d.CustomValues||{}),...(en.group==='Monsters'?[...namedValues(r.CustomValues),...namedValues(r.DynamicValues)]:[])])out.set(stableHash(label),{label,value});
+  for(const [label,value] of [...Object.entries(cfg&&cfg.d.CustomValues||{}),...(en.group==='Monsters'?[...namedValues(r.CustomValues),...namedValues(r.DynamicValues)]:[])])out.set(stableHash(label),{label,value:value===undefined?0:value});
   return out;
 }
 /* SummonMonster and others take the monster from a CustomValue: by name (MonsterIDFromCustomValue: SummonID1) or in a formula */
@@ -305,6 +314,8 @@ function givenName(k,x,ctx,v){
   }
   return null;
 }
+/* a field on one line, or null when it needs its own block. ctx.show: what a page shows in its own way (ui/aifile.js) */
+const fieldNode=(k,x,ctx,v)=>ctx.show&&ctx.show(k,x,v)||givenName(k,x,ctx,v)||idNode(k,x,ctx)||inline(x,k,ctx);
 function node(v,key,ctx){
   if(Array.isArray(v)){
     let hidden=0;const kids=[];
@@ -325,7 +336,7 @@ function node(v,key,ctx){
        projectile does is in OnProjectileHit / OnProjectileLifetimeFinish and its targets in TargetType, which stay.
        It is kept if it ever holds tasks of its own (none do in the data checked). */
     if(S.hideFx&&(k==='NewProjectile'||k==='Projectile')&&!NEST.test(JSON.stringify(x)))continue;
-    const s=givenName(k,x,ctx,v)||idNode(k,x,ctx)||inline(x,k,ctx),a=s!==null?annotate(k,x,ctx,v):null;
+    const s=fieldNode(k,x,ctx,v),a=s!==null?annotate(k,x,ctx,v):null;
     box.append(s!==null?h('div',{class:'kv'},h('span',{class:'k'},(LABEL[k]||k)+': '),s,a?h('span',{class:'mute small'},a):null):h('div',{class:'kv'},h('span',{class:'k'},LABEL[k]||k),node(x,k,ctx)));
   }
   return box;
@@ -440,10 +451,12 @@ function configBox(en,g){
   const table=list=>{
     const used=namesUsed(cfg.d,new Set()),pm=paramMap(en,null);
     mapAll([...g.groups.flatMap(x=>x.names).flatMap(n=>S.defs.get(n)||[]),...g.mods,...g.templates],d=>namesUsed([d.body,d.status&&d.status.ReadParamList],used));
-    const unused=k=>!used.has(Number(k))&&!used.has(S.names.get(Number(k))),n=list.filter(([k])=>unused(k)).length;
-    return h('div',null,h('div',{class:'small mute'},n?n+(n>1?' are':' is')+' marked “not used”: none of its abilities and modifiers reads '+(n>1?'them':'it')+', nor does the config itself.':'Each is read by one of its abilities or modifiers, or by the config itself.'),
+    /* an enemy's AI file asks for some, too (core/ai.js) */
+    const {d:ai}=en.group==='Monsters'&&hasAi(en)?aiFileOf(en):{},asked=namesUsed(ai||{},new Set()),has=(set,k)=>set.has(Number(k))||set.has(S.names.get(Number(k)));
+    const byAi=k=>!has(used,k)&&has(asked,k),unused=k=>!has(used,k)&&!has(asked,k),n=list.filter(([k])=>unused(k)).length;
+    return h('div',null,h('div',{class:'small mute'},n?n+(n>1?' are':' is')+' marked “not used”: none of its abilities and modifiers reads '+(n>1?'them':'it')+', nor does the config itself'+(ai?' or its AI file':'')+'.':'Each is read by one of its abilities or modifiers, or by the config itself'+(list.some(([k])=>byAi(k))?' or its AI file':'')+'.'),
       h('div',{class:'scroll'},h('table',null,list.map(([k,x])=>{const p=pm.get(Number(k));return h('tr',null,h('td',{class:'mono'},S.names.get(Number(k))||'h'+k),h('td',null,readInfo(x)),
-        h('td',{class:'formula'},p&&p.value!==undefined?inputValue(p,Number(k)):null),h('td',{class:'mute small'},unused(k)?'not used':null))}))));
+        h('td',{class:'formula'},p&&p.value!==undefined?inputValue(p,Number(k)):null),h('td',{class:'mute small'},unused(k)?'not used':byAi(k)?'only used by its AI file':null))}))));
   };
   return h('div',{class:'small add cfgbox'},
     inputs.length?folded('configInputs','Declared inputs of '+file+' ('+inputs.length+')',()=>table(inputs)):h('div',{class:'mute'},file+' declares no inputs.'),
@@ -501,4 +514,4 @@ function abilitiesTab(en){
   out.append(h('div',{class:'split'},nav,view));return out;
 }
 
-export {customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab};
+export {fieldNode, namesUsed, readInfo, customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab, customInputs, folded};

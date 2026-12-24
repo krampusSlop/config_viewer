@@ -119,6 +119,11 @@ function classify(name,d){
   if(isObj(d)){
     /* ConfigCommonSkillPool: named pools of skills that abilities grant by name */
     if(Array.isArray(d.PoolList)&&d.PoolList.some(p=>isObj(p)&&p.UniqueName))return 'pool';
+    /* what enemies do on their turn (core/ai.js): Config/ConfigAI, a file per enemy; ComplexSkillAIGlobalGroup, scores by which a skill's
+       target is picked; TargetAliasConfig, what the names of targets stand for */
+    if(typeof d.AIName==='string'&&Array.isArray(d.DecisionList))return 'ai';
+    if(isObj(d.GroupsMap)&&Object.values(d.GroupsMap).some(g=>isObj(g)&&Array.isArray(g.Factors)))return 'aiScore';
+    if(isObj(d.AliasDict))return 'targetAlias';
     /* JsonEnumDefineConfig: {"ConfigList":{enum name:{"Values":{name:number}}}} */
     if(isObj(d.ConfigList)&&isObj(d.ConfigList.DamageTag)&&isObj(d.ConfigList.DamageTag.Values))return 'enums';
     if(Array.isArray(d.AbilityList)&&d.AbilityList.some(a=>isObj(a)&&a.Name)||d.GlobalModifiers)return 'ability';

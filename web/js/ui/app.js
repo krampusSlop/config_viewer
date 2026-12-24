@@ -24,6 +24,7 @@ import {crumbs} from './crumbs.js';
 import {mechanicsPage} from './mechanics.js';
 import {itemPage} from './items.js';
 import {tabsOf, tabOn, loreTab} from './lore.js';
+import {isAiTab, aiPage} from './aitabs.js';
 /* titles of the Currency Wars landing pages */
 const VIEW_TITLE={equipment:'Equipment',plot:'Plot Armor',chars:'Characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].title]),...PAGES.map(p=>[p,PAGE[p].title])])};
 
@@ -106,14 +107,14 @@ function buildPage(){
   const pic=monster?en.template&&(en.template.RoundIconPath||en.template.IconPath):en.row&&(en.row.DefaultAvatarHeadIconPath||en.row.HeadIcon||en.row.ThumbnailPath);
   if(pic){const i=imgEl(pic,en.label,'portrait');if(i)head.append(i)}
   head.append(h('div',null,h('h2',null,monster&&gameName(mv.row.MonsterName)||en.label),h('div',{class:'mute small'},en.group+(en.sub?' · '+en.sub:'')+(en.row&&text(en.row.AvatarFullName)?' · '+text(en.row.AvatarFullName):''))));
-  const tab=tabOn(en,S.tab),tabs=h('div',{class:'tabs',role:'tablist'},tabsOf(en).map(([k,l])=>h('button',{class:(tab===k?'on':'')+(k==='lore'?' add':''),role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
+  const tab=tabOn(en,S.tab),tabs=h('div',{class:'tabs',role:'tablist'},tabsOf(en).map(([k,l])=>h('button',{class:(tab===k?'on':'')+(k==='lore'||isAiTab(k)?' add':''),role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
   /* Novaflare is the default version; trial rows have no Novaflare skill or trace rows, so they start on Normal */
   const v=monster?mv:hasNova(en)&&(S.nova[en.key]??en.sub!=='Trial')?novaView(en):en;
   const versions=hasNova(en)?h('div',{class:'row versions',role:'group','aria-label':'Character version'},[[false,'Normal'],[true,'Novaflare']].map(([k,l])=>{const on=!!v.nova===k;return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(on)return;S.nova[en.key]=k;S.def=null;S.skillLevel=null;render()}},l)})):null;
   const picker=monster&&en.variants.length>1?h('div',{class:'row versions'},h('label',null,'Variant ',h('select',{id:'variant',onchange:e=>{S.variant[en.key]=+e.target.value;render()}},
     en.variants.map(r=>h('option',{value:r.MonsterID,selected:r.MonsterID===v.row.MonsterID},r.MonsterID+' · '+(gameName(r.MonsterName)||'unnamed'))))),h('span',{class:'mute small'},en.variants.length+' variants')):null;
   if(!monster)S.stageCtx=null;
-  return [head,...[versions,picker,monster?keptNote(keptFrom(mv.row.__file)):null,monster?stageBanner(version,mv):null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):textTab(v)];
+  return [head,...[versions,picker,monster?keptNote(keptFrom(mv.row.__file)):null,monster?stageBanner(version,mv):null].filter(Boolean),tabs,tab==='overview'?overview(v):tab==='abilities'?abilitiesTab(v):tab==='lore'?loreTab(en):isAiTab(tab)?aiPage(tab,v):textTab(v)];
 }
 
 export {render, rememberBox};

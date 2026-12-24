@@ -55,6 +55,9 @@ const LOADERS={
   async book(n){const [x,t]=await Promise.all([getJson('book/'+n),getJson(`text/${lang}/book/${n}`)]);addText(t);return x},
   /* the stories and lore of a few entries (core/lore.js) */
   async lore(n){const [x,t]=await Promise.all([getJson('lore/'+n),getJson(`text/${lang}/lore/${n}`)]);addText(t);return x},
+  /* what an enemy does on its turns (core/ai.js), and the names of the effects in it: one small file for all enemies */
+  async ai(n){const [x]=await Promise.all([getJson('ai/'+n),load('ainames')]);return x},
+  async ainames(){addText(await getJson(`text/${lang}/ainames`))},
   config:n=>getJson('config/'+n),
   async names(){return new Map(Object.entries(await getJson('names')).map(([k,v])=>[Number(k),v]))},
   async enums(){return new Map((await getJson('enums')).map(([n,e])=>[n,new Map(e)]))},

@@ -147,7 +147,8 @@ function nextActionLine(row){
   return n?h('div',{class:'small add'},h('span',{class:'k'},n[0]+': '),n[1],h('span',{class:'mute'},' (DelayRatio '+n[2]+')')):null;
 }
 /* CustomValues and DynamicValues, the monsters among them linked */
-const customValues=list=>dict(namedValues(list).map(([k,v])=>[k,[v,customLink(v)]]));
+/* a value that the table leaves out is 0 (core/entities.js namedValues). Class add: the single-file viewer shows nothing there */
+const customValues=list=>dict(namedValues(list).map(([k,v])=>[k,v===undefined?h('span',{class:'add tip',title:'The table has no value here. It never writes a 0 in this field, so this is taken as 0 (concluded).'},'0'):[v,customLink(v)]]));
 /* the characters an enemy turns the player's characters into (an addition over the single-file viewer: class add), each with the
    abilities that lead to it on hover; ids: with its ID */
 const characterLinks=(en,ids)=>monsterCharacters(en).map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},idLink('NewAvatarID',x.id)||'Avatar '+x.id,ids?h('span',{class:'mute small'},' '+x.id):null)]);

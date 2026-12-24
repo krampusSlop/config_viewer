@@ -9,8 +9,8 @@
    content is in no upload (hashes.json, or one that was edited) stays as it is. Others join them if the data folder has all the rest of their
    folder; if a field of a table names them, and the folder has the files that this field named before; if the site knows a table by its name, or
    by its layout when the folder has none of that kind yet; if a table is one more of a family of which most are there (ItemConfig…); if they define
-   an ability, modifier or template that the new files use; and if they are a part of a language that is there. New tables that are like others, but
-   none of these, are only listed.
+   an ability, modifier or template that the new files use, or the scores by which an enemy's skill picks its target; and if they are a part of a
+   language that is there. New tables that are like others, but none of these, are only listed.
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
    are the sources of items (ItemComefrom), which come and go one by one, and the whole tables of Affixes and Seasonal Advantages when an Affix is
@@ -21,8 +21,8 @@
    Then endgame_history.mjs does its part. All of this happens in a copy beside the data folder; only what is different is moved over, at the
    end and in one go, so a stop on the way changes nothing, and a running site rebuilds once.
    What it also says: tables that may be of a new endgame mode, entries that have less than before, new ones that lack something, fields and words
-   that are new or gone where the site's code uses them, and whether the newest upload looks half finished (the first one of 4.8 had only a part of
-   the new tables). */
+   that are new or gone where the site's code uses them, what enemies do on their turns that their pages do not know (web/js/core/aiscan.js), and
+   whether the newest upload looks half finished (the first one of 4.8 had only a part of the new tables). */
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFile,execFileSync} from 'node:child_process';
@@ -42,10 +42,11 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    entries: {key, group, id, label, rows: [[file, ID]], parts: what the entry has, reads: [[table, ID]] of the rows that the pages of an endgame
    rotation read}; tables: file -> {kind, id: the field, rows: ID -> how many,
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
-   one of their own strings, "" without a name */
+   one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
+   as it takes some seconds */
 /* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode */
 const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?m.name:r.ChallengeGroupType||stem(r.__file)};
-async function readFolder(dir){
+async function readFolder({dir,turns}){
   const core=f=>import('../web/js/core/'+f+'.js');
   const state=await core('state'),{addParsed,rebuild,idField}=await core('indexer'),{rows,keyText}=await core('text'),{gameName}=await core('entities'),{skillRows,relicRows}=await core('queries'),items=await core('items');
   state.reset();const {S}=state,failed=[];
@@ -69,12 +70,14 @@ async function readFolder(dir){
   const place=r=>r&&tables[r.__file]?[[r.__file,r[tables[r.__file].id]]]:[],entry=(group,id,label,own,parts)=>entries.push({key:group+':'+id,group,id,label:label||'',rows:own.flatMap(place),parts});
   const filled=(o,not=[])=>Object.keys(o||{}).filter(k=>!not.includes(k)&&![undefined,null,'',false].includes(o[k])&&!(Array.isArray(o[k])&&!o[k].length));
   const all=(kind,key,f=x=>x)=>new Set(rows(kind).map(r=>f(r[key]))),stats={Characters:all('avatarPromo','AvatarID'),'Light Cones':all('equipPromo','EquipmentID')},ranks=all('avatarRank','RankID',x=>Math.floor(x/100));
+  const aiFiles=e=>[(e.template||{}).AIPath,...e.variants.map(v=>v.OverrideAIPath)].filter(Boolean);
   for(const e of S.ents){
     /* of an ability file: its path, which is another in the folder of an older version */
     const {group}=e,id=typeof e.id==='string'?e.id.replace(/^\d+\.\d+\//,''):e.id,parts=e.cw?[...filled(e.cw,['kind','tab','tabIn','order','seasons','rowOf']),...(e.cw.seasons||[]).map(s=>'Season '+s)]:[],part=(name,there)=>{if(there)parts.push(name)};
     part('abilities',!e.cw&&group!=='Ability files'&&e.score);part('config',e.config&&S.configs.has(e.config));part('stats',stats[group]&&stats[group].has(id));part('Eidolons',group==='Characters'&&ranks.has(id));
     part('skills',/^(Characters|Servants|Light Cones|Battle Events|Monsters)$/.test(group)&&skillRows(e).length);
     part('effects',group==='Relics'&&relicRows(e).some(x=>keyText(x.SkillDesc)!==undefined||x.AbilityName));
+    part('AI file',group==='Monsters'&&aiFiles(e).length&&aiFiles(e).every(p=>S.ai.has(stem(p))));
     entry(group,id,e.label,[e.row,e.cfgRow,e.dataRow,e.template],parts);
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
   }
@@ -93,17 +96,23 @@ async function readFolder(dir){
     if(Array.isArray(o))o.forEach(look);else if(isObj(o))for(const k in o){if(k==='DynamicHashes')(o[k]||[]).forEach(note);else if(k==='Hash')note(o[k]);else look(o[k])}
   };
   for(const {kind,d} of S.files.values())if(/^(ability|config|pool)$/.test(kind))look(d);
-  /* names of abilities, modifiers and templates that are used here, but defined nowhere */
+  /* names of abilities, modifiers and templates that are used here, but defined nowhere; and of the scores that enemies' skills go by, where the
+     folder has their AI files */
   const lacking=new Set(),uses=n=>{if(typeof n==='string'&&n&&!S.defs.has(n)&&!S.instances.has(n))lacking.add(n)},find=o=>{
     if(Array.isArray(o))o.forEach(find);
     else if(isObj(o))for(const k in o){const v=o[k];if(/^(AbilityName|AbilityList|EntryAbility|ModifierName|ReferenceModifierName)$/.test(k)||k==='Name'&&/IncludeGlobal\w*Template$/.test(o.$type||''))[isObj(v)?v.Value:v].flat().forEach(uses);find(v)}
   };
   for(const {kind,d} of S.files.values())if(/^(ability|pool)$/.test(kind))find(d);
-  return {entries,tables,hashes,failed,lacking};
+  const unknown=new Map(),{aiPiece,newInPiece}=await core('aiscan');
+  for(const e of S.ents)if(e.group==='Monsters'&&aiFiles(e).some(p=>S.ai.has(stem(p)))){
+    for(const s of ((S.configs.get(e.config)||{}).d||{}).SkillList||[])for(const g of (s.ComplexSkillAI||{}).Groups||[])if(g.GroupName&&!S.aiScores.has(g.GroupName))lacking.add(g.GroupName);
+    if(turns)for(const x of newInPiece(aiPiece(e)))add(unknown,x,e.label+' '+e.id);
+  }
+  return {entries,tables,hashes,failed,lacking,unknown};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
-const reading=(dir,what)=>new Promise(done=>{const w=new Worker(SELF,{workerData:dir});w.once('message',done);
+const reading=(dir,what,turns)=>new Promise(done=>{const w=new Worker(SELF,{workerData:{dir,turns}});w.once('message',done);
   w.once('error',e=>stop('\nThe site’s code fails with the files of '+what+', so nothing was changed. The code needs a fix first:\n'+String(e.stack).split('\n').slice(0,4).join('\n')))});
 
 /* ---- the two folders ---- */
@@ -217,12 +226,12 @@ function changes(a,b,A,B,model){
   return {change,gone,join,left,modes};
 }
 
-/* the files of an upload that define one of these abilities, modifiers and templates, of those that are not here */
+/* the files of an upload that define one of these abilities, modifiers, templates and scores, of those that are not here */
 function defining(u,names){
   let found='';try{found=git('grep','-l','-F',...names.flatMap(n=>['-e','"'+n+'"']),u.id,'--','Config/*.json').toString()}catch(e){if(e.status!==1)throw e}
   const tree=filesOf(u),files=found.split('\n').map(l=>l.slice(l.indexOf(':')+1)).filter(p=>p&&!at.has(p)&&!LAYOUT(p)),out=new Map(),list=l=>Array.isArray(l)?l:[];
   contents(files.map(p=>tree.get(p)),(n,b)=>{
-    const d=parseGame(b.toString('utf8')),has=new Set([...list(d.AbilityList).flatMap(a=>[a.Name,...Object.keys(a.Modifiers||{})]),...Object.keys(d.GlobalModifiers||{}),...Object.keys(d.ModifierMap||{}),...[...list(d.GlobalTemplates),...list(d.TaskListTemplate)].map(x=>x.Name)]);
+    const d=parseGame(b.toString('utf8')),has=new Set([...list(d.AbilityList).flatMap(a=>[a.Name,...Object.keys(a.Modifiers||{})]),...Object.keys(d.GlobalModifiers||{}),...Object.keys(d.ModifierMap||{}),...[...list(d.GlobalTemplates),...list(d.TaskListTemplate)].map(x=>x.Name),...Object.keys(d.GroupsMap||{})]);
     if(names.some(x=>has.has(x)))for(const p of files)if(tree.get(p)===n)out.set(p,'it defines what others here use');
   });
   return out;
@@ -240,7 +249,7 @@ if(fs.existsSync(NEXT)){
 process.on('exit',()=>{if(fs.existsSync(MARK))fs.rmSync(NEXT,{recursive:true})});process.on('SIGINT',()=>process.exit(130));
 const wrote=new Set(),removed=new Set(),put=(f,b)=>{const p=path.join(NEXT,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b);wrote.add(f);removed.delete(f)};
 progress('copying it, and reading it as the site does');
-const first=reading(DATA,'the data folder as it is');fs.mkdirSync(NEXT);fs.writeFileSync(MARK,String(process.pid));
+const first=reading(DATA,'the data folder as it is',true);fs.mkdirSync(NEXT);fs.writeFileSync(MARK,String(process.pid));
 for(const f of walk(DATA,JSON_FILE)){const p=path.join(NEXT,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.copyFileSync(path.join(DATA,f),p)}
 const start=await first;
 
@@ -325,7 +334,7 @@ for(const b of steps){
   for(const [u,l] of saved)saveTexts(u,l);
   /* past rotations are compared with what is kept, too */
   if(APPLY&&b===steps.at(-1))history=rotations(NEXT);
-  const after=saved.size?await reading(NEXT,called(b)+' and what was kept'):now;
+  const last=b===steps.at(-1),after=saved.size||last?await reading(NEXT,called(b)+' and what was kept',last):now;
   result.lost=missingIn(after,missing);result.kept=missing.filter(e=>!result.lost.includes(e));result.folders=[...new Set([...saved.keys()].map(u=>u.version))].join(', ');
   change.forEach(g=>total.change.add(g));for(const x of join)total.join.set(...x);total.gone.push(...gone);total.left.push(...left);total.modes.push(...modes);
   for(const g of gone)at.delete(g);
@@ -380,6 +389,7 @@ check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe o
 {const n=[...after.hashes].filter(([h,s])=>!start.hashes.has(h)&&s!=='list'),nameless=n.filter(([,s])=>!s).map(x=>x[0]);
   if(n.length)check('New hashes in configs and abilities that are not in hashes.json: '+num(n.length)+'. Without a name',FULL?nameless:[num(nameless.length)]);}
 check('Used by abilities, but defined in none of the game’s files',[...after.lacking].filter(n=>!start.lacking.has(n)));
+check('New in what enemies do on their turns, and not known to their pages, which show it as the files have it or name it as unsure',[...after.unknown].filter(([x])=>!start.unknown.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
 check('Files that could not be read',after.failed);
 if(todo.length){say('\nTo look at:');for(const [t,l] of todo)say('  '+t+(l.length>1?' ('+num(l.length)+')':'')+': '+some(l,8))}
 /* half finished? Of the tables here that changed with each of the last five updates before, nearly all change with a whole one */

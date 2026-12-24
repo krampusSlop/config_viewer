@@ -14,6 +14,7 @@ import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 import {hasItems, itemEnts} from '../core/items.js';
 import {tabOn} from './lore.js';
 import {fitList} from './deflist.js';
+import {partInView, placeOf} from './aifile.js';
 /* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
    #/cw/characters, #/cw/bonds, …, #/cw/standard-gambit, …, #/cw/expected-profit */
 const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].landing]),...PAGES.map(p=>[p,PAGE[p].path])])};
@@ -73,6 +74,8 @@ function urlOf(){
     const same=S.defs.get(S.def.name)||[];
     if(same.length>1)q.push('n='+(same.indexOf(S.def)+1));
   }
+  /* the decision that is picked on an enemy's AI file tab (ui/aifile.js) */
+  if(S.tab==='aifile'&&S.aiAt&&S.aiAt.of===placeOf(e))q.push('at='+enc(S.aiAt.id));
   /* the stage a monster was opened from; "Show without stage" removes it */
   const c=S.stageCtx||S.wantStage;
   if(c&&e.group==='Monsters'){q.push('stage='+(c.stageId??c.stage));if(c.wave)q.push('wave='+c.wave);if(c.group)q.push('group='+c.group);if(c.from)q.push('from='+c.from.replace(/\//g,'-'))}
@@ -125,6 +128,7 @@ function readUrl(hash){
   const e=S.ents.find(x=>x.group===group&&(group==='Ability files'?x.file===id:String(x.id)===id));if(!e)return false;
   S.mode='viewer';S.sel=e;S.tab=tabOn(e,q.tab);
   if(/^\d+$/.test(q.variant||''))S.variant[e.key]=+q.variant;else delete S.variant[e.key];
+  S.aiAt=/^(\d+|list)$/.test(q.at||'')?{of:placeOf(e),id:q.at}:null;
   if(q.version)S.nova[e.key]=q.version==='novaflare';else delete S.nova[e.key];
   if(q.def)S.wantDef={name:q.def,n:+q.n||1};
   const num=x=>/^\d+$/.test(x||'')?+x:undefined;
@@ -135,14 +139,14 @@ function readUrl(hash){
 /* the version in the address of a stage page */
 const versionIn=from=>String(from||'').split('/')[3]||'';
 const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
-  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title+'|'+versionIn(S.stageCtx.from),S.sel&&S.variant[S.sel.key]]
+  :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.tab==='aifile'&&S.aiAt?S.aiAt.of+S.aiAt.id:S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title+'|'+versionIn(S.stageCtx.from),S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff,S.stageNav.version]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,aiAt:S.aiAt||null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
 function applySnap(p){
   if(/^Items:/.test(p.sel||'')&&hasItems())itemEnts();
-  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,stageCtx:p.stageCtx,wantStage:null,stageNav:{version:{},...copy(p.stageNav)},variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
+  Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,aiAt:p.aiAt||null,stageCtx:p.stageCtx,wantStage:null,stageNav:{version:{},...copy(p.stageNav)},variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
     searchFilter:copy({...NO_SEARCH_FILTER,...p.searchFilter}),searchAll:{},cwSeason:p.cwSeason,
     cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
@@ -207,6 +211,8 @@ function go(st){
   /* the search box shows what a search page searched for */
   if(S.mode==='search'||S.mode==='cwsearch')$('search').value=S.query;
   render();
+  /* an address that names a decision of an AI file: from there on */
+  if(!(st&&st.snap)&&S.aiAt)afterRender(partInView);
 }
 function startRouter(){
   history.scrollRestoration='manual';

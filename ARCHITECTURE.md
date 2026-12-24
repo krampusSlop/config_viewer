@@ -6,6 +6,7 @@
 ## Parts
 - `web/js/core/`: the model, no page drawing needed. Runs in Node (build) and in the browser.
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
+  `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
   loads those files, and through them nearly every `ui` module, in Node: a module may use what only a browser has (`document`,
@@ -20,6 +21,7 @@
   The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
+  Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
@@ -53,6 +55,8 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `items` + `text/<lang>/items` | the index of the items (ID, category, type, stars, max held, icon: one list per field) and their names; 72 KB compressed. `boot` has only their categories, with how many items each holds |
 | `text/<lang>/itemtexts` | each item's description, or its lore where it has none, for the table of all items and the search in it (115 KB compressed) |
 | `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
+| `ai/<n>` | what an enemy does on its turns: its AI files, and what the build found in its abilities, modifiers and task templates (`aiPiece` in `core/aiscan.js` says what is in one). 1 KB compressed, the largest 3 KB. Enemies with the same content share one (in 4.8: 493 for 665 enemies); an entry's `ai` in `boot` says which |
+| `text/<lang>/ainames` | the names of the effects in all of these, one file (2 KB compressed) |
 | `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
 | `book/<n>` + `text/<lang>/book/<n>` | the texts of 10 readables with their series and world (`bookReader` in `core/books.js`), 3 to 8 MB per language, so they are loaded with the page of one; the 1s in `book` of the index `items` count them |
 | `imagepaths`, `itemimagepaths` | the pictures the data names, and those only items use; the server and `build-site` make `images.json` and `itemimages.json` from them (which of them exist) |
@@ -83,6 +87,7 @@ run of the server reload once it is back.
 `#/stages/pf/2027/20274/4.6v2` is a past endgame rotation as it was in a version it ran in (`4.6v2`: the second state within 4.6;
 `3.4` for "3.4 – 3.5"), `#/stages/pf/2027/20274/current` with the current values; without that part the page picks (see "Past versions of
 endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
+`tab=order`, `tab=targets` and `tab=aifile` are the tabs on an enemy's turns; on the last, `at=7` is the 7th decision of its AI file and `at=list` the list of skills in the tables.
 `#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
 `#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
 tab of the game's inventory, or a key in `core/items.js`; `type`, `effect` (food: its ItemGroup, `effect=2000,2003`), `world` (readables: the number in BookSeriesWorld, `world=2,5`) and
@@ -153,6 +158,9 @@ Known cost: a new data build changes every file's address, so after an update re
 - An ID field: `ID_FIELDS` in `ui/ability.js` names the fields of abilities whose set number is linked to its entry, `ID_TASKS`
   the tasks a field counts in where its name means other things elsewhere. CustomValues that are a monster's ID are linked by
   `customLink`, whatever their name.
+- A visual detail to hide ("Hide visual, sound, UI and timing details" on the Abilities tab and on stage pages): a task goes into `FX`, a field into
+  `FX_FIELDS` (`ui/ability.js`), once it is sure that nothing in battle depends on it. Both are lists of names, so what a later version adds stays
+  visible until someone puts it there. A task with tasks of its own in it stays (`NEST`); one with nothing but hidden fields besides its target goes, too.
 
 ## Data folder
 `dataDir` may be laid out any way. The build reads every `.json` file under it, at any depth, and skips `.layout.json`
@@ -218,6 +226,12 @@ folder changes nothing, with these exceptions:
   (`PARAM_TABLES` in `classify.js`, build only, all optional).
 - **Configs** of characters, monsters, servants and Battle Events are found by the file name their table row points to
   (`JsonPath`, `JsonConfig`, `Config`): they keep their names too, in any folder.
+- **What enemies do on their turns** (user, 2026-12-24; all optional, see "Enemies' turns"): found by content.
+  - *AI files* (`Config/ConfigAI/…`; an `AIName` and a `DecisionList`): each keeps its name, as `AIPath` of MonsterTemplateConfig or `OverrideAIPath` of MonsterConfig
+    gives it. An enemy whose file is not there lacks the three tabs, and nothing else changes.
+  - `TargetAliasConfig` (an `AliasDict`): what the general names of targets stand for. Those of one enemy are defined in its ability file (`GlobalTargetAlias`). Of two
+    definitions of a name the general file's counts, else a current file's before one in the folder of an older version (`alias` in `core/indexer.js`).
+  - *Scores* (`ConfigAI/ComplexSkillAIGlobalGroup/…`; a `GroupsMap` with `Factors`): by which an enemy's skill picks its target. Only the file with those that enemies' configs name.
 - **Older versions:** a folder at the top of the data folder named after a game version (`4.6`, `4.7`) holds what that version was the last to have
   (user, 2026-12-12; for everything since 2026-12-23, `tools/update_data.mjs` makes them). Each is optional. Nothing in it takes the place of
   something current:
@@ -320,14 +334,16 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
     node tools/update_data.mjs            # what the update brings and takes away; changes nothing
     node tools/update_data.mjs --apply    # does it, about a minute for one version
 
-- **What it does:** it copies the files that changed and new ones that belong to those there, saves what is gone in the folder of its last version
+- **What it does:** it copies the files that changed and new ones that belong to those there (a new enemy's AI file, as a field of a table names it, and scores its
+  skills name), saves what is gone in the folder of its last version
   (see "Older versions" above), and runs `endgame_history.mjs`. What is gone: entries, and the rows that the pages of endgame rotations read (stages,
   waves, buffs, dates; `tools/rotations.mjs`), as a mode that the game replaces can lose those while its rotations are still there. If versions were left out, it goes through each, so nothing is lost that only one of
   them had. It works on a copy beside the data folder and moves over what is different at the very end, so a stop on the way changes nothing. By
   which rules it chooses files and rows is at the top of the script. `hashes.json` stays as it is.
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
-  new entries that lack what others have (skills, stats, effects), entries that have less than before or another name, words and fields the
-  site's code does not know, hashes without a name, names of abilities and modifiers that no file defines. New tables whose names begin like those of
+  new entries that lack what others have (skills, stats, effects, an enemy's AI file), entries that have less than before or another name, words and fields the
+  site's code does not know, hashes without a name, names of abilities and modifiers that no file defines, and what enemies do on their turns that their pages do
+  not know (`newInPiece` in `core/aiscan.js`; see "Enemies' turns"). New tables whose names begin like those of
   all endgame modes ("Challenge…") are there too, as they may be of a new mode: of the 19 versions from 2.7 to 4.8 four had some, one of them
   3.6 with Anomaly Arbitration. A new mode that shares a table with one the site knows shows as "Endgame rotations: <its type> <ID>", and the
   pages of the known mode leave it out (`ChallengeGroupType`). An upload that looks half finished gets
@@ -341,6 +357,9 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
   A made-up 5.0 without Pure Fiction, once with all its tables gone and once with only its stages, waves and buffs gone: its 293 pages (every rotation,
   difficulty and version) are the same as with everything still there, but for the note and the button of 5.0, and so are all other rotations' and enemies'.
   The same with a made-up new mode in tables of its own or in Pure Fiction's.
+- **With AI files** (2026-12-24): 4.7 to 4.8, and 4.3 to 4.8 in one go, brought exactly the 388 files that are in the data folder. A made-up 5.0 with a new enemy (its AI
+  file in a new folder, a score file of its own, a condition that does not exist), and without the enemy Moonlit Pegasus: the new one has its tabs, with the condition
+  named as not known; Pegasus keeps its own, from `4.8/`; the others' stay the same.
 - **One run at a time:** a second one on the same data folder stops, as both would use the same copy (`.made-by-update_data` in it has the process number).
 - **Something the game announces early** can be in the tables without a content: relic set 135 has names in 4.8, but no effect. `noEffect` in `ui/text.js`
   says so in place of the keys of texts that do not exist.
@@ -390,6 +409,38 @@ the abilities tab shows the modifier's status name, type, description and the va
 (`ReadParamList`) in every part of the site (`statusBox` in `ui/monster.js`; user, 2026-12-12: "whenever a modifier has
 a description, add it in the abilities tab, this is for all viewers"). The single-file viewer showed MonsterStatusConfig's
 only: the other two, and the table name and effect after the title, carry class `add`.
+
+## Enemies' turns
+Three tabs of an enemy's page (user, 2026-12-23 and 2026-12-24): "Skill order", the turns played through and below them the steps with their rules; "Targets", whom each skill is
+aimed at and whom its damage hits; and "AI file", the file itself in the look of the Abilities tab. The first two end with links to the abilities, modifiers and task templates
+that change the order or only the targets. In 4.8, 665 of the 666 enemies have them; the file of Senior Staff: Team Leader (8033013) is named in the tables, but not in the game's data.
+- **Where it comes from:** no text or table of the game says any of this in words. The AI file is a list of decisions, each with conditions, a score and tasks. Most count: a number
+  (`AIFlag`, …) says which step it is, and each decision sets the next. Which number that is, `sectionsOf` finds by what the file does with it, not by its name. Then there are
+  the list of skills in MonsterTemplateConfig (`AISkillSequence`), which one kind of AI file goes by; whom the config lets each skill be aimed at (`SkillList`); and what abilities,
+  modifiers and task templates set that the file asks for. The head of `core/ai.js` says which is read for what.
+- **Who does what:** the build goes through an enemy's abilities, for which a browser would need hundreds of files, and writes one piece per enemy (`core/aiscan.js`; no visitor loads
+  that code; 5 s of the build). The browser makes the steps and the turns from the AI file in the piece (`core/ai.js`) and says them in words (`ui/ai.js`).
+- **How sure it is** stands on the tabs, under "How this is read, and how sure it is" (`NOTES` in `ui/aitabs.js`): read from the files, concluded, checked in game, assumed, or not in
+  the files. Something that is found out about it goes there, too.
+- **Left and right:** in battle a team stands with position 4 on the left and position 1 on the right (user, 2026-12-24, in game: the first attack of Furiae Praetor, "starting from the
+  leftmost target", hits positions 4, 3 and 2). `positionOf` in `core/ai.js` turns a place in a list of targets into that. A row with memosprites has them on the left of the one who
+  summoned them (read from their files).
+- **Scores:** a few skills pick the target with the highest score (in 4.8 the hand of Divine Skull). The Targets tab names what the score is made of only where it is
+  a plain sum of stats (`statsOf` in `ui/ai.js`): "current HP + current Shield". For anything else it says "score", and the AI file tab shows the parts. No file says that
+  the points of the parts are added; why it has to be so stands on the AI file tab (`SCORES` in `ui/aifile.js`).
+- **What an update brings** (user, 2026-12-24: "would it say it can't figure it out or say something wrong if it's a structure it cannot untangle"): no rule names an enemy, a skill or
+  a version. The rules go by the kinds of blocks the files are made of (`$type`), their fields, and the choices of some fields. Those that count are listed: `KNOWN`, `HOLDS`, `NAMES` and
+  `BEGINS` in `core/aiscan.js`, `CHOICES` in `core/ai.js`. Nothing is guessed about any other: a condition or target is shown as the file has it, and where a new task, field or choice
+  can change what is said, it is named beside it ("unsure: … is not known to this page"). `update_data.mjs` lists what is new of this. Once it is clear what such a block does: write
+  the rule where its kind is handled, then add it to its list. Without a rule nothing breaks.
+  - Not known in 4.8: the conditions `ByCompareSkillUsageLimit` (3002040, 4022010, 4022011) and `ByCompareAliveEnemyNumber` (8012020), the choice `Bit_OnStage` of `AliveStateMask`
+    (4033020, 4033024), and two tasks with scrambled names (5014025).
+  - Tested: each of 130 known kinds made unknown in turn. Of the parts of pages that changed, 96 % say so; the rest mostly lack a row under "Can change the order". And with all kinds
+    that came after 2.6 made unknown: of the 312 enemies added since, 256 read as they do now, and the other 56 name what they do not know.
+  - It cannot notice a block that keeps its name and fields and means something else.
+- **Fixed names** in the rules, which the game uses everywhere: the effect `OneMore` and the flag `OneMoreCount` (further actions in a turn), the flag `Taunt`, the mark `MCommon_SkillTarget`, effects
+  that begin with `StageAbility_`, the names of the groups (`AllEnemy`, `AllLightTeam`, …),
+  the names for the enemy itself (`Caster`, `ModifierOwnerEntity`, those ending in `_Self`), a team of four, and `_FateRin` (the event that is played with two characters).
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").
@@ -512,7 +563,10 @@ The Abilities tab of an entry with a config file (characters, monsters, servants
 starts with that file (`configBox` in `ui/ability.js`, class `add`; user, 2026-12-13): the inputs it declares, with their values on the
 page, its `CustomValues` and its raw JSON, each filled when opened. An input is marked "not used" when none of the entry's own
 abilities, modifiers and task templates reads it (by hash in `DynamicHashes` or `Hash`, by name in any text, or in the
-`ReadParamList` of a modifier's status), nor the config itself; another entry's ability may.
+`ReadParamList` of a modifier's status), nor the config itself, nor an enemy's AI file ("only used by its AI file"); another entry's ability may.
+
+A custom value of an enemy that the tables leave out is 0, and is shown and used in formulas as that (class `add`; 2026-12-24, concluded: none of the 1,334 values
+in MonsterConfig is a written 0, and 35 have none, such as `SkillIndex` and `StoryMode`).
 
 A character's config can list abilities of an event under a skill (user, 2026-12-23): Saber's Talent, `SkillP01`, lists three of a story
 fight of 3.4 (`Activity_FateStory_Ability`), which only that fight's Battle Event 100010 uses. They have a section of their own at the end of

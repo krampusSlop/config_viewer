@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{versionOf,keptFrom}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -326,6 +326,17 @@ async function build(id,tmp,log){
   for(const kind of ['monsterStatus','avatarStatus','status'])for(const r of state.tables[kind]||[])if(r.ModifierName&&!statusOf.has(r.ModifierName)){
     const o={table:stem(r.__file||'').replace(/^[0-9a-f]{8}-/,''),kind};for(const f of STATUS_FIELDS)if(r[f]!==undefined)o[f]=r[f];statusOf.set(r.ModifierName,o);
   }
+  /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
+     in one file. aiAt: entry -> piece */
+  const aiAt=new Map();
+  {const made=new Map(),names={};
+    for(const e of state.ents)if(e.group==='Monsters'){
+      const p=aiPiece(e,statusOf);if(!p)continue;const k=JSON.stringify(p);
+      if(!made.has(k)){made.set(k,made.size);write('ai/'+made.get(k),p);Object.assign(names,p.names)}
+      aiAt.set(e,made.get(k));
+    }
+    if(made.size)writeText('ainames',names);
+  }
   perFile.forEach((list,n)=>{
     const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={},status={},inputs={},adf={},be={},buffParams=buffReads(list.filter(i=>!all[i].parent).map(i=>all[i].body),{});
     for(const name of names){const b=back(name);if(b.length)links[name]=b}
@@ -381,7 +392,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),ai:aiAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}

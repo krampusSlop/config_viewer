@@ -142,7 +142,8 @@ function withOverride(en,row){
 }
 const OVERRIDE_NOTE='This variant overrides some skill parameters. The values shown include the override.';
 const overrideNote=row=>row.overriddenAt?h('div',{class:'small mute'},'Overridden for this variant. The skill’s own parameters: ',h('span',{class:'mono'},list(row.BaseParamList))):null;
-/* [{name, value}] stored under scrambled field names: the string is the name, the other field the value */
+/* [{name, value}] stored under scrambled field names: the string is the name, the other field the value. Without a value (undefined here) it is 0:
+   the tables leave out zeros, none of the 1,334 values of MonsterConfig's CustomValues is a written 0 (4.8) */
 function namedValues(list){
   return (list||[]).map(x=>{const v=Object.values(x),i=v.findIndex(y=>typeof y==='string'),other=v.find((y,j)=>j!==i);return [v[i],val(other)]});
 }

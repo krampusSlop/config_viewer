@@ -79,7 +79,7 @@ function addKept(){
 }
 
 function rebuild(){
-  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();
+  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aliases=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
   const always=['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread'],strings=new Set(always);
   /* names behind the 32-bit hashes of config and ability files (DynamicHashes, {"Hash": n}, the keys of declared inputs):
@@ -96,6 +96,9 @@ function rebuild(){
   };
   const resolved=new Map();
   const current=new Set([...S.files.keys()].filter(p=>!versionOf(p)).map(stem));
+  /* what a name of targets stands for: for all enemies and characters (targetAlias), or defined by the abilities of one, for all files (its AI file,
+     others' abilities). The first counts, a current file's before one of an older version's folder */
+  const alias=(n,def,file)=>{const had=S.aliases.get(n);if(!had||versionOf(had.file)&&!versionOf(file))S.aliases.set(n,{def,file})};
   const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
   for(const [path,{kind,d}] of S.files){
     if(kind==='textmap'){S.textmap=addTexts(S.textmap||{},path,d);continue}
@@ -103,10 +106,14 @@ function rebuild(){
     if(kind==='kept'||versionOf(path)&&!Array.isArray(d)&&current.has(stem(path)))continue;
     if(kind==='hashes'){for(const [k,v] of Object.entries(d))resolved.set(Number(k),[...(resolved.get(Number(k))||[]),...v]);continue}
     if(kind==='config'){S.configs.set(stem(path),{path,d});gather(d);continue}
+    if(kind==='ai'){S.ai.set(stem(path),{path,d});gather(d);continue}
+    if(kind==='aiScore'){for(const [n,g] of Object.entries(d.GroupsMap))S.aiScores.set(n,g);gather(d);continue}
+    if(kind==='targetAlias'){for(const [n,a] of Object.entries(d.AliasDict))S.aliases.set(n,{def:a,file:path});gather(d);continue}
     if(kind==='enums'){for(const [n,e] of Object.entries(d.ConfigList))S.enums.set(n,new Map(Object.entries(e.Values||{}).map(([k,v])=>[v,k])));continue}
     if(kind==='pool'){gather(d);for(const p of d.PoolList){if(!isObj(p)||!p.UniqueName)continue;addDef('pool',p.UniqueName,p,path);S.pools.push({name:p.UniqueName,pool:p,file:path})}continue}
     if(kind==='ability'){
       S.abilityFiles.push(path);gather(d);
+      if(isObj(d.GlobalTargetAlias))for(const [n,a] of Object.entries(d.GlobalTargetAlias))alias(n,a,path);
       const mods=(m,parent)=>{if(isObj(m))for(const [n,b] of Object.entries(m))addDef('modifier',n,b,path,parent)};
       for(const a of d.AbilityList||[]){addDef('ability',a.Name,a,path);mods(a.Modifiers,a.Name)}
       mods(d.GlobalModifiers,null);

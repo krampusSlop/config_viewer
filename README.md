@@ -47,6 +47,8 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
    - "New words in fields that the site uses": the site shows them as they are in the data until its code has a wording.
    - "Fields that the site uses and that no row has any more": the code that reads them needs a change.
    - "Used by abilities, but defined in none of the game's files": nothing to do, the game has no more on them.
+   - "New in what enemies do on their turns, and not known to their pages, …": the tabs "Skill order", "Targets" and "AI file"
+     of these enemies show it as it is in the files, or say that they are unsure, until the site's code has a rule for it.
 5. "New tables that are like others here, not copied" are used by nothing on the site yet. Copy one by hand if it should be.
 6. New hashes without a name stay numbers on the site. When a name is found, it goes into `hashes.json` in `dataDir` and
    into `resources/hashes.json`, which have to stay the same.
