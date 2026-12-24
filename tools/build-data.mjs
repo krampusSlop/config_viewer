@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -389,6 +389,39 @@ async function build(id,tmp,log){
   }
   write('skills',{files:skillFiles,list:skills});
 
+  /* status effects, for search: ID, table, type, whether it can be dispelled, its modifier (the number of the definition; the name, where it has
+     none) and the entries whose Abilities tab lists that modifier, each as [entry, definition to open, version]. version: the one that has it, where
+     the one the entry's page starts with does not (Novaflare or not, On-Field or Off-Field, a monster's variant). Where no entry lists it, as one in a
+     file for all (GlobalModifier_…) or one without a definition (made from a template, or a status that another modifier shows): the entries that
+     list what mentions it, at that; where none does, what mentions that, and so on. ways: for these, the definitions in between, by the one to open */
+  const versionsOf=e=>{
+    if(e.group==='Characters'&&hasNova(e)){const both=[[novaView(e),true],[e,false]];return e.sub==='Trial'?both.reverse():both}
+    if(e.group==='Monsters'){const own=new Map();for(const r of [e.row,...e.variants]){const k=(r.AbilityNameList||[]).join();if(!own.has(k))own.set(k,[{...e,row:r},r.MonsterID])}return [...own.values()]}
+    return hasVersions(e)?e.cw.versions.map(v=>[cwView(e,v,e.cw.stars[0]||1),v]):[[e]];
+  };
+  const statusRows=['monsterStatus','avatarStatus','status'].flatMap(k=>state.tables[k]||[]),listedBy=new Map();
+  if(statusRows.length)state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))versionsOf(e).forEach(([v,version],n)=>{
+    /* a listed name opens its first definition */
+    const g=abilityGroups(v),named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
+    for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,n?version:undefined)}
+  })});
+  const statusFiles=[...new Set(statusRows.map(r=>stem(r.__file||'')))];
+  write('statuses',{files:statusFiles,list:statusRows.map(r=>{
+    const defs=(state.defs.get(r.ModifierName)||[]).filter(d=>d.kind==='modifier'),by=new Map();
+    const add=d=>{for(const [i,version] of listedBy.get(d)||[])if(!by.has(i))by.set(i,[i,defNo.get(d),version])};
+    defs.forEach(add);
+    const ways={},seen=new Set([r.ModifierName]);
+    for(let level=[[r.ModifierName,[]]];!by.size&&level.length;){
+      const next=[];
+      for(const [name,way] of level)for(const d of (state.back.get(name)||new Map()).values()){
+        const no=defNo.get(d);add(d);if(way.length&&listedBy.has(d)&&!ways[no])ways[no]=way;
+        if(!seen.has(d.name)){seen.add(d.name);next.push([d.name,[no,...way]])}
+      }
+      level=next;
+    }
+    return [r.StatusID,statusFiles.indexOf(stem(r.__file||'')),r.StatusType||'',r.CanDispel?1:0,defs.length?defNo.get(defs[0]):r.ModifierName||'',[...by.values()].sort((a,b)=>a[0]-b[0]).map(x=>x[2]===undefined?x.slice(0,2):x),...(Object.keys(ways).length?[ways]:[])];
+  })});
+
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
@@ -409,6 +442,7 @@ async function build(id,tmp,log){
   const names=()=>{const label=new Map(state.ents.map(e=>[e.key,e.cw&&e.sub?[e.label,e.sub]:e.label]));return [entities.map(e=>label.get(e.group+':'+e.id)??e.label),skillSource.map(r=>gameName(r.SkillName)||'')]};
   const writeNames=l=>{
     const [labels,skillNames]=names();write(`text/${l}/labels`,{entries:labels,itemCats:index?items.categoryNames(index.cats):[]});write(`text/${l}/skills`,skillNames);
+    write(`text/${l}/statuses`,{names:statusRows.map(r=>gameName(r.StatusName)||''),effects:statusRows.map(r=>gameName(r.StatusEffect)||'')});
     if(index){write(`text/${l}/items`,items.itemNames(itemList,index));write(`text/${l}/itemtexts`,items.itemTexts(itemList))}
   };
   writeNames(lang);

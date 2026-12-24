@@ -1,5 +1,5 @@
 /* The search page (#/search?q=…), opened with Enter in the search box. Where the sidebar shows a short list, this
-   shows every match with its IDs: entries (and what matched), skills by ID or name, and ability definitions by name.
+   shows every match with its IDs: entries (and what matched), skills and status effects by ID or name, and ability definitions by name.
    Entries the lists hide (e.hidden: FateRin and GridFight skill pools) are left out unless the box is ticked (&hidden=1). */
 import {S} from '../core/state.js';
 import {h} from './dom.js';
@@ -15,24 +15,28 @@ import {stats} from '../core/queries.js';
 import {elementName, pathName, ELEMENT} from './format.js';
 import {$, stat3} from './dom.js';
 import {SLUG} from './router.js';
+import {unremovable} from './monster.js';
+import {openAbility, shownId} from './cw.js';
 import {hasItems, itemCats} from '../core/items.js';
 import {ITEM_SORT, itemFilter, itemTable} from './items.js';
 
 const FIRST=100,MOST=2000;
 const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',pool:'Skill pool',made:'Modifier made from a template'};
 /* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
-   what to show (a group of entries, skills or ability definitions), and for characters and Light Cones type, rarity, Path, element
+   what to show (a group of entries, skills, status effects or ability definitions), and for characters and Light Cones type, rarity, Path, element
    (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
    The items have a table and filters of their own (ui/items.js): category, type, effect (food), world and bookshelf (readables), rarity, visibility, and what to sort by -----*/
 const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],visible:[],path:[],element:[],sort:'',dir:'desc'};
 const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
 /* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
 const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','visible','path','element'],ONLY_CHARACTERS=['type','element'];
+/* what else than a group of entries can be shown alone: found by its name (status effects: user, 2026-12-24) */
+const NAMED={skills:'Skills','status-effects':'Status effects',definitions:'Ability definitions'};
 const narrowing=f=>LISTS.some(k=>f[k].length);
 const searchParams=x=>{const f=x||NO_SEARCH_FILTER;return [f.show!=='all'?'show='+f.show:null,...LISTS.map(k=>f[k].length?k+'='+f[k].join(','):null),f.sort?'sort='+f.sort:null,f.sort&&f.dir==='asc'?'dir=asc':null].filter(Boolean)};
 function readSearchFilter(q){
   const words=s=>[...new Set(String(s||'').split(',').filter(x=>/^\w+$/.test(x)))],yesNo=l=>l.filter(x=>['yes','no'].includes(x)).slice(0,1);
-  const show=[...Object.values(SLUG),'skills','definitions'].includes(q.show)&&(q.show!=='items'||hasItems())?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
+  const show=[...Object.values(SLUG),...Object.keys(NAMED)].includes(q.show)&&(q.show!=='items'||hasItems())?q.show:'all',stat=show==='all'||!!STAT_GROUPS[show];
   /* the types, effects and worlds are those of the chosen categories, so without one there is none to choose */
   const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[],ofCategory=s=>category.length?words(s):[];
   if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:ofCategory(q.type),effect:ofCategory(q.effect),world:ofCategory(q.world),bookshelf:yesNo(ofCategory(q.bookshelf)),rarity:words(q.rarity),visible:yesNo(words(q.visible)),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
@@ -61,7 +65,7 @@ function filterBox(f){
   const line=(label,kids)=>h('div',{class:'fline'},h('span',{class:'cap'},label),h('div',{class:'chips',role:'group','aria-label':label},kids));
   const show=s=>set(f.show!=='items'&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
   const here=GROUPS.filter(g=>g==='Items'?hasItems():S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
-    line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),['skills','Skills'],['definitions','Ability definitions']].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
+    line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),...Object.entries(NAMED)].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
   if(f.show==='all'||STAT_GROUPS[f.show]){
     const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones';
     const chips=(key,label)=>{const values=[...new Set(list.map(x=>x[key]).filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b))));return values.map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})))};
@@ -103,7 +107,7 @@ function skillsOf(no){
 function section(key,title,rows,head,row){
   if(!rows.length)return null;
   const all=!!S.searchAll[key],shown=rows.slice(0,all?MOST:FIRST);
-  return h('section',{class:'results'},h('h3',null,title+' ('+rows.length.toLocaleString('en-US')+')'),
+  return h('section',{class:'results '+key},h('h3',null,title+' ('+rows.length.toLocaleString('en-US')+')'),
     h('table',null,h('thead',null,h('tr',null,head.map(x=>h('th',null,x)))),h('tbody',null,shown.map(row))),
     rows.length>shown.length?h('p',{class:'small'},all?h('span',{class:'mute'},'The first '+MOST.toLocaleString('en-US')+' are shown; a longer search narrows the list.')
       :h('button',{class:'link',onclick:()=>{S.searchAll[key]=true;render()}},'Show '+(rows.length>MOST?'the first '+MOST.toLocaleString('en-US'):'all '+rows.length.toLocaleString('en-US')))):null);
@@ -115,6 +119,13 @@ function openDefinition(d){
   const file=S.ents.find(x=>x.group==='Ability files'&&x.file===d.file);if(!file)return;
   Object.assign(S,{mode:'viewer',sel:file,tab:'abilities',def:d,wantDef:null,skillLevel:null,stageCtx:null,wantStage:null,notFound:null});render();
 }
+/* an entry's Abilities tab at a definition. version: the one of its versions or variants that lists it, where its page starts with another */
+function openAt(e,def,version){
+  if(isCw(e))return openAbility(e,def,version||(e.cw.versions||[])[0]);
+  const at={Characters:S.nova,Monsters:S.variant}[e.group];if(at){if(version===undefined)delete at[e.key];else at[e.key]=version}
+  Object.assign(S,{mode:'viewer',sel:e,tab:'abilities',def,wantDef:null,skillLevel:null,stageCtx:null,wantStage:null,notFound:null});render();
+}
+const fileName=f=>f.split('/').pop().replace(/\.json$/i,'');
 const entry=e=>h('button',{class:'link',title:e.group+' '+e.id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label);
 
 function searchPage(){
@@ -126,10 +137,10 @@ function searchPage(){
     return h('div',{class:'searchpage'},h('h2',null,'Items',q?[': ',h('span',{class:'mono'},q)]:null),filterBox(f),h('p',{class:'mute'},'Type in the search box and press Enter to find items by name, ID, type or description.'),itemTable(f,q,head));
   }
   const title=h('h2',null,'Search',q?[': ',h('span',{class:'mono'},q)]:null),box=filterBox(f);
-  const hint=h('p',{class:'mute'},'Type in the search box and press Enter'+(['skills','definitions'].includes(f.show)?'.':', or choose a filter.')+' Names, IDs (also skill IDs), file names and ability definition names are searched.');
+  const hint=h('p',{class:'mute'},'Type in the search box and press Enter'+(NAMED[f.show]?'.':', or choose a filter.')+' Names and IDs (also of skills and status effects), file names and ability definition names are searched.');
   const withStats=!!STAT_GROUPS[f.show]||narrowing(f)||!!f.sort;
-  if(!q&&!withStats&&['all','skills','definitions'].includes(f.show))return h('div',{class:'searchpage'},title,box,hint);
-  const missing=(q?['search','skills','defs',...(f.show==='all'&&hasItems()?['items']:[])]:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
+  if(!q&&!withStats&&(f.show==='all'||NAMED[f.show]))return h('div',{class:'searchpage'},title,box,hint);
+  const missing=(q?['search','skills','defs',...(['all','status-effects'].includes(f.show)?['statuses']:[]),...(f.show==='all'&&hasItems()?['items']:[])]:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
   if(withStats){
     const words=q?need('search'):null,keep=e=>!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(words[e.no]||'')).toLowerCase().includes(low);
     /* Light Cones have no type, no element and no SPD */
@@ -158,6 +169,10 @@ function searchPage(){
   const sk=q?need('skills'):{list:[],files:[]},skills=!inShow('skills')?[]:sk.list.filter(s=>String(s[0]).includes(low)||s[3].toLowerCase().includes(low))
     .sort((a,b)=>(String(b[0])===q)-(String(a[0])===q)||(b[3].toLowerCase().startsWith(low))-(a[3].toLowerCase().startsWith(low))||a[0]-b[0]);
 
+  /* status effects, by ID, name or what their effect is called (StatusEffect), names first */
+  const effects=!q||!inShow('status-effects')?[]:need('statuses').map(s=>{const name=s.name.toLowerCase(),id=String(s.id);
+    return {...s,rank:id===q?0:name===low?1:name.startsWith(low)?2:name.includes(low)||id.includes(low)?3:s.effect.toLowerCase().includes(low)?4:5}}).filter(s=>s.rank<5).sort((a,b)=>a.rank-b.rank||a.id-b.id);
+
   /* ability definitions, by name */
   const defs=!q||!inShow('definitions')?[]:need('defs').all.filter(d=>(withHidden||!(d.kind==='pool'&&hiddenPools.has(d.name)))&&d.name.toLowerCase().includes(low))
     /* modifiers AddModifier makes from a template (ReferenceModifierName) have no definition of their own */
@@ -168,12 +183,31 @@ function searchPage(){
   const owners=s=>{const all=s[4].map(n=>byNo.get(n)).filter(Boolean),list=withHidden?all:all.filter(e=>!e.hidden),left=all.length-list.length;
     if(!all.length)return h('span',{class:'mute'},'none found');
     return [list.slice(0,6).map((e,i)=>[i?', ':'',h('button',{class:'link',title:'Opens its Skill text at this skill',onclick:()=>{const v=e.group==='Monsters'&&e.variants.find(r=>(r.SkillList||[]).includes(s[0]));if(v)S.variant[e.key]=v.MonsterID;openTrace(e,s[0])}},e.label)]),list.length>6?h('span',{class:'mute'},' and '+(list.length-6)+' more'):null,left?h('span',{class:'mute'},(list.length?' · ':'')+left+' hidden'):null]};
+  /* the entries whose Abilities tab lists the modifier of a status effect, by group; an ID beside a name that several of them have. Where none does:
+     those that list what mentions it, or what mentions that, and so on (s.ways: the definitions in between) */
+  const listedBy=s=>{
+    const all=need('defs').all,own=x=>typeof s.modifier==='number'&&all[x.at].name===all[s.modifier].name,way=x=>[x.at,...((s.ways||{})[x.at]||[])].map(n=>all[n].name).join(', which mentions ');
+    const by=s.by.map(([n,at,version])=>({e:byNo.get(n),at,version})).filter(x=>x.e),list=withHidden?by:by.filter(x=>!x.e.hidden),left=by.length-list.length,groups=new Map();
+    for(const x of list){if(!groups.has(x.e.group))groups.set(x.e.group,[]);groups.get(x.e.group).push(x)}
+    if(!by.length)return h('span',{class:'mute'},'none found');
+    return [by.every(own)?null:h('div',{class:'mute small'},s.ways?'mentioned indirectly by':'mentioned by'),[...groups].map(([g,l])=>h('div',null,h('span',{class:'mute small'},g+': '),l.slice(0,6).map((x,i)=>[i?', ':'',h('button',{class:'link',title:'Opens its Abilities tab at '+(own(x)?'this modifier':way(x)+', which mentions this modifier'),onclick:()=>openAt(x.e,all[x.at],x.version)},x.e.label),
+      l.some(y=>y!==x&&y.e.label===x.e.label)?h('span',{class:'mute small'},' '+(x.e.cw?shownId(x.e):x.e.id)):null]),l.length>6?h('span',{class:'mute'},' and '+(l.length-6)+' more'):null)),left?h('span',{class:'mute'},left+' hidden'):null];
+  };
+  /* its modifier: the definitions, or the templates it is made from (S.instances), and their files */
+  const effectRow=s=>{
+    const d=need('defs').all[s.modifier],same=d?S.defs.get(d.name).filter(x=>x.kind==='modifier'):[],from=d?null:S.instances.get(s.modifier);
+    return h('tr',{class:String(s.id)===q?'idmatch':null},h('td',{class:'mono nw',title:s.table},String(s.id)),h('td',null,s.name||h('span',{class:'mute'},'no name'),s.effect&&s.effect!==s.name?h('div',{class:'mute small'},'effect “'+s.effect+'”'):null),
+      h('td',null,s.type,s.dispel?null:[s.type?', ':'',unremovable()]),
+      h('td',{class:'mono'},d||from?h('button',{class:'link',onclick:()=>openDefinition(d||{kind:'made',from})},d?d.name:s.modifier):[s.modifier,h('span',{class:'badge nw'},'not defined')],same.length>1?h('span',{class:'badge nw'},same.length+' definitions'):null),
+      h('td',{class:'mono small'},from?'from '+from.join(', '):[...new Set(same.map(x=>fileName(x.file)))].join(', ')||'–'),h('td',null,listedBy(s)));
+  };
   const parts=[
     section('ents','Entries',ents,['Name','Type','Subtitle','ID','Matched'],x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,entry(x.e)),h('td',null,x.e.group,x.e.typeName?h('span',{class:'mute small'},' '+x.e.typeName):null,x.e.hidden?h('span',{class:'mute small'},' (hidden)'):null),h('td',{class:'mute'},x.e.sub||''),h('td',{class:'mono'},String(x.e.id)),h('td',{class:'mute small'},x.why))),
     section('skills','Skills',skills,['Skill ID','Name','Trigger','Table','Used by'],s=>h('tr',{class:String(s[0])===q?'idmatch':null},h('td',{class:'mono'},String(s[0])),h('td',null,s[3]||h('span',{class:'mute'},'no name')),h('td',{class:'mono'},s[2]),h('td',{class:'mute small'},sk.files[s[1]]),h('td',null,owners(s)))),
-    section('defs','Ability definitions',defs,['Name','Kind','File','Inside'],d=>h('tr',null,h('td',{class:'mono'},h('button',{class:'link',onclick:()=>openDefinition(d)},d.name)),h('td',null,KIND_NAME[d.kind]||d.kind),h('td',{class:'mono small'},d.file.split('/').pop().replace(/\.json$/i,'')),h('td',{class:'mono small'},d.parent||''))),
+    section('statuses','Status effects',effects,['Status ID','Name','Type','Modifier','File','Used by'],effectRow),
+    section('defs','Ability definitions',defs,['Name','Kind','File','Inside'],d=>h('tr',null,h('td',{class:'mono'},h('button',{class:'link',onclick:()=>openDefinition(d)},d.name)),h('td',null,KIND_NAME[d.kind]||d.kind),h('td',{class:'mono small'},fileName(d.file)),h('td',{class:'mono small'},d.parent||''))),
   ].filter(Boolean);
-  const counts=[[ents.length,'entry','entries'],[skills.length,'skill','skills'],[defs.length,'definition','definitions']].filter(x=>x[0]).map(([n,a,b])=>n.toLocaleString('en-US')+' '+(n===1?a:b)).join(' · ');
+  const counts=[[ents.length,'entry','entries'],[skills.length,'skill','skills'],[effects.length,'status effect','status effects'],[defs.length,'definition','definitions']].filter(x=>x[0]).map(([n,a,b])=>n.toLocaleString('en-US')+' '+(n===1?a:b)).join(' · ');
   /* what the lists hide, e.g. "59 skill pools" */
   const kinds=Object.entries(hidden.reduce((a,e)=>(a[e.group]=(a[e.group]||0)+1,a),{})).map(([g,n])=>n+' '+g.toLowerCase()).join(', ');
   const toggle=hidden.length?h('label',{class:'small'},h('input',{type:'checkbox',checked:withHidden,onchange:e=>{S.searchHidden=e.target.checked;render()}}),' Include hidden entries',

@@ -5,7 +5,7 @@ import {S} from '../core/state.js';
 import {rows, text, richText} from '../core/text.js';
 import {val, stem} from '../core/decode.js';
 import {isLoaded, need, load, Pending, mapAll} from '../core/remote.js';
-import {ALL_SEASONS, tabOf, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
+import {ALL_SEASONS, tabOf, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, hasVersions, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
 import {skillRows, levelsOf, rowAtLevel, pickRow, linkedEntities, entityLink} from '../core/queries.js';
 import {h, $, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
@@ -58,10 +58,10 @@ function openVersion(e,v,star){
   if(v&&e.cw.versions.includes(v))S.cwVersion[e.key]=v;if(star&&e.cw.stars.includes(star))S.cwStar[e.key]=star;openCw(e);
 }
 const openCwView=view=>openVersion(isServantEntry(view)?servantOf(view):roleById(view.id),view.cwv.v,view.cwv.star);
-/* opens an entry of the section on its Abilities tab, at a definition */
-function openAbility(e,name,version){
-  if(version&&e.cw.char&&e.cw.versions.includes(version))S.cwVersion[e.key]=version;
-  S.tab='abilities';S.def=(need('defs').defs.get(name)||[])[0]||null;openCw(e,true);afterRender(()=>{$('main').scrollTop=0});
+/* opens an entry of the section on its Abilities tab, at a definition (or the first one of a name) */
+function openAbility(e,def,version){
+  if(version&&hasVersions(e)&&e.cw.versions.includes(version))S.cwVersion[e.key]=version;
+  S.tab='abilities';S.def=typeof def==='string'?(need('defs').defs.get(def)||[])[0]||null:def;openCw(e,true);afterRender(()=>{$('main').scrollTop=0});
 }
 /* the Seasons column of the search page's tables */
 const seasonCell=e=>e.cw.seasons.length?e.cw.seasons.join(', '):h('span',{class:'mute',title:'The data gives it no season, so every season lists it'},'every');

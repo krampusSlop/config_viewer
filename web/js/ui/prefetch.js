@@ -51,7 +51,7 @@ const CHALLENGE=T('chGroup chMaze schedule scheduleGlobal chGroupExtra chMazeExt
 function prefetchFor(){
   const keys=['defs','names','enums'];
   /* the table of the items needs nothing else; a search in everything also finds items */
-  if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(show==='all'&&S.query&&hasItems()?['items']:[]))}
+  if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(S.query&&['all','status-effects'].includes(show)?['statuses']:[]),...(show==='all'&&S.query&&hasItems()?['items']:[]))}
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['eow','aa'].includes(S.stageNav.section)?[]:CHALLENGE));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));

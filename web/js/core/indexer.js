@@ -145,16 +145,19 @@ function rebuild(){
   for(const [k,v] of resolved)if(v.length)S.names.set(k,[...new Set(v)].join(' or '));
   if(S.tables.avatarExRank)S.tables.avatarExRank=S.tables.avatarExRank.map(exRank).filter(Boolean);
   /* backlinks: any string in a definition that equals another definition's name. Also the modifiers AddModifier makes
-     from a template (ReferenceModifierName): such a name needs no definition of its own, it is the template's copy */
+     from a template (ReferenceModifierName): such a name needs no definition of its own, it is the template's copy.
+     Nor does the name of an in-battle status: a modifier can show another one's (SetModifierOverrideNameForStatus) */
+  const statuses=new Set(['monsterStatus','avatarStatus','status'].flatMap(k=>S.tables[k]||[]).map(r=>r.ModifierName));
+  const refer=(name,def)=>{if(!S.back.has(name))S.back.set(name,new Map());S.back.get(name).set(def.id,def)};
   for(const list of S.defs.values())for(const def of list){
     const walk=(o,key)=>{
       if(Array.isArray(o))o.forEach(x=>walk(x,key));
       else if(isObj(o)){
         const made=typeof o.ReferenceModifierName==='string'&&(isObj(o.ModifierName)?o.ModifierName.Value:o.ModifierName);
-        if(typeof made==='string'){if(!S.instances.has(made))S.instances.set(made,new Set());S.instances.get(made).add(o.ReferenceModifierName)}
+        if(typeof made==='string'){if(!S.instances.has(made))S.instances.set(made,new Set());S.instances.get(made).add(o.ReferenceModifierName);refer(made,def)}
         for(const k in o){if(def.kind==='ability'&&k==='Modifiers'&&o===def.body)continue;if(k==='Name'&&o===def.body)continue;walk(o[k],k)}
       }
-      else if(typeof o==='string'&&S.defs.has(o)){if(!S.back.has(o))S.back.set(o,new Map());S.back.get(o).set(def.id,def)}
+      else if(typeof o==='string'&&(S.defs.has(o)||statuses.has(o)))refer(o,def);
     };
     walk(def.body);
   }

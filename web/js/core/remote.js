@@ -66,6 +66,8 @@ const LOADERS={
   search:()=>getJson('search'),
   /* the underlined strings each term stands for in the chosen language (see build-data.mjs), as aliasKey forms */
   async aliases(){const x=await getJson(`text/${lang}/aliases`);return new Map(Object.entries(x).map(([id,v])=>[Number(id),new Set(v.aliases.map(aliasKey))]))},
+  /* the status effects, for the search, with their names in the chosen language */
+  async statuses(){const [x,t]=await Promise.all([getJson('statuses'),getJson(`text/${lang}/statuses`)]);return x.list.map(([id,file,type,dispel,modifier,by,ways],i)=>({id,table:x.files[file],type,dispel:!!dispel,modifier,by,ways,name:t.names[i],effect:t.effects[i]}))},
   /* skill names in the chosen language */
   async skills(){const [x,names]=await Promise.all([getJson('skills'),getJson(`text/${lang}/skills`).catch(()=>null)]);if(names)x.list.forEach((s,i)=>{if(typeof names[i]==='string')s[3]=names[i]});return x},
 };

@@ -123,6 +123,8 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 /* search page */
 .searchpage table{width:100%;margin:4px 0 6px}.searchpage td .thumb{width:20px;height:20px;margin-right:6px;vertical-align:middle}
 .results{margin:16px 0}.results h3{margin:0 0 4px}tr.idmatch td{background:var(--sunk)}
+/* status effects: only the long names of modifiers and files break inside a word */
+.statuses td:not(.mono),.statuses td:not(.mono) .link{overflow-wrap:break-word}.statuses td:last-child{min-width:220px}
 /* Currency Wars */
 .cwseason{margin:0 0 6px}.cwseason button{padding:2px 10px}
 .cwtop{font-weight:600}

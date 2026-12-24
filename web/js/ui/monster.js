@@ -215,13 +215,17 @@ function statusText(hash,given){
   const each=String(t).replace(/#(\d+)\[(?:i|f\d)\](%?)/g,(m,n,pct)=>{const p=given[n-1];return p&&p.values?p.values.map(v=>fmt(pct?v*100:v)+pct).join('/'):m});
   return gameText(each,given.map(p=>p?p.value:undefined),[]);
 }
+/* an effect that cannot be dispelled (user, 2026-12-24): its row has no CanDispel, which the tables leave out where it is false. In battle the game
+   writes “(Unremovable)” before the text of such an effect. Certain: what dispels (DispelStatus) only takes off what has it, unless it says
+   OnlyCanDispel false, as three abilities do in 4.8 */
+const unremovable=()=>h('span',{class:'tip',title:'Cannot be dispelled: its row has no CanDispel. It can still run out, or be removed by an ability that names it.'},'Unremovable');
 function statusBox(def,pm){
   const s=def.kind==='modifier'?def.status:undefined;if(!s)return null;
   const given=(s.ReadParamList||[]).map(n=>{const p=pm&&typeof n==='string'?pm.get(stableHash(n)):undefined;return p&&p.given?p:undefined});
-  const name=gameName(s.StatusName),effect=s.StatusEffect?gameName(s.StatusEffect):'';
-  return h('div',{class:'ref'+(s.kind==='monsterStatus'?'':' add')},imgEl(s.StatusIconPath,'','icon'),h('b',null,'Status effect: '+(name||s.StatusID)+(s.StatusType?' ('+s.StatusType+')':'')),
+  const name=gameName(s.StatusName),effect=s.StatusEffect?gameName(s.StatusEffect):'',type=s.StatusType;
+  return h('div',{class:'ref'+(s.kind==='monsterStatus'?'':' add')},imgEl(s.StatusIconPath,'','icon'),h('b',null,'Status effect: '+(name||s.StatusID)+(type?' ('+type:''),s.CanDispel?null:h('span',{class:'add'},type?', ':' (',unremovable(),type?null:')'),type?')':null),
     h('span',{class:'mute small add'},' · '+[effect&&effect!==name?'effect “'+effect+'”':null,s.table+' '+s.StatusID].filter(Boolean).join(' · ')),statusText(s.StatusDesc,given),
     (s.ReadParamList||[]).length?h('div',{class:'small'},h('span',{class:'k'},'ReadParamList: '),array(s.ReadParamList.map((n,i)=>given[i]?inputValue(given[i]):n))):null);
 }
 
-export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, characterLinks, monsterOverview, monsterGuide, monsterText, statusBox};
+export {factor, monsterStat, eliteInfo, byKey, warnMark, unapplied, monsterStats, PHASE_KEYS, phaseTable, monsterStatBlock, delayRatio, nextAction, nextActionLine, characterLinks, monsterOverview, monsterGuide, monsterText, statusBox, unremovable};

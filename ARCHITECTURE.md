@@ -46,6 +46,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `boot` | entities for the sidebar, table sizes, config names |
 | `search` | per entry: file names and skill IDs for search (loaded on first use of the search box) |
 | `skills` | every skill row's ID, name, trigger, table and the entries showing it (for the search page) |
+| `statuses` + `text/<lang>/statuses` | every in-battle status effect, for the search page: ID, table, type, whether it can be dispelled, its modifier and the entries it is used by (see "Modifiers' in-battle statuses"); its name and what its effect is called (`StatusEffect`). 50 KB + 34 KB compressed |
 | `defs` | name, kind, file and parent of every ability, modifier, template and pool; `instances`: modifier names AddModifier makes from a template (`ReferenceModifierName`), which have no definition of their own |
 | `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners, the names the configs listing an ability give its inputs (`inputs`, see "Hashes of names"), the rows that give an ability its parameters (`adf`, `be`, `buffParams`, see "Parameters of abilities"), its modifiers' in-battle statuses (`status`: from MonsterStatusConfig, AvatarStatusConfig or StatusConfig by `ModifierName`), its text |
 | `config/<n>` | one character / monster / event / servant config |
@@ -120,7 +121,7 @@ The way up (user, 2026-12-12): every page but the home page, `#/cw` and the stag
 (`ui/crumbs.js`: "Currency Wars › Store Items", "Viewer › Characters"; real links, so they open in new tabs), and the top
 bar's button of the section you are in goes to its landing page (from another section it returns to where you were there).
 `#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&sort=hp&dir=asc`): entries with IDs and what matched,
-skills by ID or name (from `skills`), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
+skills by ID or name (from `skills`), status effects by ID, name or what their effect is called (`show=status-effects`, from `statuses`; user, 2026-12-24), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
 stays in the address bar. Another entity or stage page starts at the
 top; tabs, definitions and settings on the same page keep the scroll (`pageOf` in `app.js`).
@@ -409,6 +410,23 @@ the abilities tab shows the modifier's status name, type, description and the va
 (`ReadParamList`) in every part of the site (`statusBox` in `ui/monster.js`; user, 2026-12-12: "whenever a modifier has
 a description, add it in the abilities tab, this is for all viewers"). The single-file viewer showed MonsterStatusConfig's
 only: the other two, and the table name and effect after the title, carry class `add`.
+After the type stands "Unremovable" (user, 2026-12-24; the game's own word, which it writes before the text of such an
+effect in battle) where the row has no `CanDispel`: dispelling does not take the effect off. It can still run out, or be
+removed by an ability that names it. Certain: `DispelStatus` has a switch `OnlyCanDispel`, on unless a task says false,
+as three abilities do in 4.8. In 4.8 that is 3,251 of the 4,366 definitions with a status. A `DispelStatus` without a
+`BuffType` takes off debuffs.
+
+The search page finds the effects by name (user, 2026-12-24: "they should be searchable by name like skills are"). Its column
+"Used by" has the entries whose Abilities tab lists the effect's modifier: the build goes through the tabs of all entries
+(`abilityGroups`) in every version and variant, and a link opens the first version that lists it. Where no entry does, it has those
+that list what mentions the modifier ("mentioned by"), or what mentions that, and so on ("mentioned indirectly by"; the way
+is in the link's hover text). That is so for modifiers in files for all (`GlobalModifier_…`), for many of Currency Wars'
+Off-Field characters, and for the two kinds without a definition: made from a template, or a status whose name another modifier shows
+(`SetModifierOverrideNameForStatus`). For these `S.back` also has names that no definition has: what AddModifier makes from
+a template, and each status row's `ModifierName`. A mention can also be a check or a removal, so it says less than being listed.
+In 4.8, of 4,489 effects 2,154 are listed by an entry, 361 mentioned, 194 mentioned indirectly; for 1,780 the page says "none
+found". Those belong mostly to what has no Abilities tab here: Simulated Universe, consumables, buffs of endgame stages. The
+column "File" says where they are. 130 effects have no name.
 
 ## Enemies' turns
 Three tabs of an enemy's page (user, 2026-12-23 and 2026-12-24): "Skill order", the turns played through and below them the steps with their rules; "Targets", whom each skill is
