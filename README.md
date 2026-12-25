@@ -42,6 +42,10 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
 4. Go through its list "To look at" and open those pages. What the lines mean:
    - "New … without “skills”" (or “stats”, …): the game's files do not have them yet; a later upload may.
    - "… that have no “…” any more", "Another name than before", "Rows that are gone, …": often right, but worth a look.
+   - "Cavern of Corrosion that have no “amounts” any more" (or another kind of farming stage): their drop lists give what no counted
+     runs have confirmed yet, so their pages show the rewards without amounts. Once counted runs do, the new form goes into
+     `COUNTED` in `web/js/core/farm.js`.
+   - "Farming stages of a kind that the site does not know": they are on no page until the kind has its place in `FARM` in the same file.
    - "New tables with the endgame's “Challenge” in their names": maybe a new endgame mode. The site does not show it until
      it has code for it.
    - "New words in fields that the site uses": the site shows them as they are in the data until its code has a wording.

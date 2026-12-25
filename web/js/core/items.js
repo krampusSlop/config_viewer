@@ -18,6 +18,8 @@ import {versionOf, newestFirst} from './classify.js';
 import {gameName} from './entities.js';
 import {need} from './remote.js';
 import {questReader} from './cwseason.js';
+import {stageFinder} from './farm.js';
+import {neededBy} from './materials.js';
 
 const PIECE=100;
 /* the number of stars of a Rarity: ItemRarityConfig gives each its star picture (ItemRarityStar1.png to 5) */
@@ -196,13 +198,13 @@ function wordingReader(){
   const join=new Map(rows('textJoin').map(r=>[r.TextJoinID,r])),part=new Map(rows('textJoinItem').map(r=>[r.TextJoinItemID,r.TextJoinText]));
   return texts=>[...new Set(texts.flatMap(t=>t&&S.joined?.get(String(t.Hash))||[]))].map(id=>wordings(join.get(id),x=>text(part.get(x))).map(x=>part.get(x)).filter(Boolean));
 }
-/* what belongs to an item beside its row: where to get it (ItemComefrom; past: where it once was), what using or salvaging it gives, its other rarities, the tab that shows a currency, a relic's set, the character whose Eidolons it unlocks
+/* what belongs to an item beside its row: where to get it (ItemComefrom; past: where it once was; stages, pastStages: where these lead, core/farm.js), the characters that need it (core/materials.js), what using or salvaging it gives, its other rarities, the tab that shows a currency, a relic's set, the character whose Eidolons it unlocks
    (AvatarRankConfig UnlockCost, and AvatarExRankConfig, whose field names are scrambled), the refills of Trailblaze Power (StaminaSaleConfig), and the wordings the player can choose from
    where its texts have one ({TEXTJOIN#n}). POWER is the one ID written here: no table says which item StaminaSaleConfig refills */
 const POWER=11;
 function itemMore(){
   const from=new Map(),avatar=new Map(),gives=giftReader(),salvage=salvageReader(),family=familyReader(),list=tabs(),sale=rows('staminaSale').map(({__file,...x})=>x).sort((a,b)=>a.Times-b.Times),
-    set=new Map(rows('relicItem').map(r=>[r.ID,r.SetID])),vary=wordingReader();
+    set=new Map(rows('relicItem').map(r=>[r.ID,r.SetID])),vary=wordingReader(),stageOf=stageFinder(),needed=neededBy();
   for(const r of rows('itemFrom')){if(!from.has(r.ID))from.set(r.ID,[]);from.get(r.ID).push(r)}
   /* updates also take sources out of the table (4.8: that of the Phantasia Showstage event): from the folders of older versions, each text once,
      with the last version that had it (classify.js OLD_TABLES) */
@@ -218,10 +220,10 @@ function itemMore(){
   for(const k of rows('avatarExRank'))for(const x of Object.values(k.__raw||{}))if(x&&x.ItemID)unlocks(x.ItemID,k.AvatarID);
   return r=>{
     const f=(from.get(r.ID)||[]).slice().sort((a,b)=>a.Sort-b.Sort).map(({__file,...x})=>x),gone=(past.get(r.ID)||[]).map(({__file,...x})=>({until:versionOf(__file),row:x}));
-    const chosen=vary([r.ItemName,r.ItemDesc,r.ItemBGDesc]);
+    const chosen=vary([r.ItemName,r.ItemDesc,r.ItemBGDesc]),leads=l=>{const to=l.map(x=>stageOf(r,x)||0);return to.some(Boolean)?to:undefined};
     /* the category of all others is their tab */
     const tab=r.isVisible&&categoryOf(r,list)==='currencies'?tabOf(r,list):undefined;
-    const more={from:f.length?f:undefined,past:gone.length?gone:undefined,gives:gives(r),salvage:salvage(r),family:family(r),tab:tab&&'tab'+tab.ID,set:r.ItemMainType==='Relic'?set.get(r.ID):undefined,avatar:avatar.get(r.ID),sale:r.ID===POWER&&sale.length?sale:undefined,choices:chosen.length?chosen:undefined};
+    const more={from:f.length?f:undefined,stages:leads(f),past:gone.length?gone:undefined,pastStages:leads(gone.map(x=>x.row)),needed:needed(r),gives:gives(r),salvage:salvage(r),family:family(r),tab:tab&&'tab'+tab.ID,set:r.ItemMainType==='Relic'?set.get(r.ID):undefined,avatar:avatar.get(r.ID),sale:r.ID===POWER&&sale.length?sale:undefined,choices:chosen.length?chosen:undefined};
     return Object.values(more).some(x=>x!==undefined)?more:undefined;
   };
 }

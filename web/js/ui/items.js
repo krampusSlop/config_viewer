@@ -18,7 +18,9 @@ import {same, bookFacts, bookAbout, bookText} from './books.js';
 import {NO_SEARCH_FILTER} from './search.js';
 import {PREVIEW, renderList} from './sidebar.js';
 import {render, rememberBox} from './app.js';
-import {afterRender} from './router.js';
+import {afterRender, openStagePath} from './router.js';
+import {stars} from './farm.js';
+import {SECTIONS} from './stages.js';
 
 const num=n=>n.toLocaleString('en-US'),total=()=>itemCats().reduce((n,c)=>n+c.count,0);
 /* the table, with only these filters */
@@ -63,8 +65,22 @@ function gift(g){
   }
   return [h('h3',null,'What it gives'),part];
 }
+/* a source of the item; those that lead to a stage or the page of a mode (core/farm.js stageFinder) are links to it */
+function source(desc,to){
+  const name=to&&gameName(desc);if(!name)return textBody(desc);
+  const sec=SECTIONS.find(x=>x.key===to.path.split('/')[0]),stage=gameName(to.name);
+  return h('button',{class:'link',title:'Stages: '+(sec?sec.name:'')+(stage?', '+stage:''),onclick:()=>openStagePath(to.path,to.at)},name);
+}
+/* the characters that need it for their ascensions or their traces (core/materials.js); the Paths of one are together where they pay once */
+function neededBy({kind,by}){
+  const who=id=>{const e=S.ents.find(x=>x.group==='Characters'&&x.id===id);return e?h('button',{class:'link',title:'Character '+id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label):'Character '+id};
+  const shared=by.some(([ids])=>ids.length>1);
+  return h('div',null,h('h3',null,'Characters that need it'),
+    by.length?h('div',{class:'loot'},by.map(([ids,n,s])=>h('span',{class:'lootitem'},ids.map((id,i)=>[i?', ':'',who(id)]),s?[' ',stars(s)]:null,h('span',{class:'nw'},' ×'+num(n))))):h('p',{class:'mute'},'No character in the data needs it.'),
+    by.length?h('p',{class:'small mute'},kind==='ascension'?'For all ascensions of a character together (AvatarPromotionConfig).'+(shared?' The Paths of one character share their ascension, so it is needed only once.':''):'For all traces of a character together, at their highest levels (AvatarSkillTreeConfig).'):null);
+}
 function itemPage(en){
-  const {row:r,from,past,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),book=hasBook(en)?bookOf(en):null,c=en.cat,tab=/^tab\d/.test(c.key);
+  const {row:r,from,stages,past,pastStages,needed,gives,salvage,family,tab:shownIn,set,avatar,sale,choices}=itemData(en),book=hasBook(en)?bookOf(en):null,c=en.cat,tab=/^tab\d/.test(c.key);
   const pic=[r.ItemFigureIconPath,r.ItemIconPath].find(imageFor);
   const out=h('div',{class:'itempage'},h('div',{class:'head'},pic?imgEl(pic,en.label,'portrait'):null,h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},['Items',en.typeName,en.sub].filter(Boolean).join(' · ')))));
   const kept=keptNote(keptFrom(r.__file));if(kept)out.append(kept);
@@ -94,9 +110,10 @@ function itemPage(en){
   if(choices)out.append(h('p',{class:'small mute'},'The player chooses a wording in these texts. Shown is the first; there '+(choices.length>1||choices[0].length>2?'are':'is')+': '+choices.map(l=>l.map(gameName).filter(Boolean).map(t=>'“'+t+'”').join(', ')).join('; ')+'.'));
   if(book)out.append(h('div',null,bookText(book)));
   if(gives)out.append(h('div',null,gift(gives)));
+  if(needed)out.append(neededBy(needed));
   out.append(h('h3',null,'Where to get it'));
   if(!from)out.append(h('p',{class:'mute'},Object.hasOwn(getBoot().counts,'itemFrom')?'The data names '+(past?'no source for it any more':'no source for it')+' (ItemComefrom).':'ItemComefrom is not in the data folder, so there are no sources.'));
-  if(from||past)out.append(h('ul',{class:'sources'},(from||[]).map(x=>h('li',null,textBody(x.Desc))),(past||[]).map(x=>h('li',null,textBody(x.row.Desc),h('span',{class:'small mute'},' (in the data until version '+x.until+')')))));
+  if(from||past)out.append(h('ul',{class:'sources'},(from||[]).map((x,i)=>h('li',null,source(x.Desc,stages&&stages[i]))),(past||[]).map((x,i)=>h('li',null,source(x.row.Desc,pastStages&&pastStages[i]),h('span',{class:'small mute'},' (in the data until version '+x.until+')')))));
   if(sale)out.append(refills(sale));
   const {__file,...row}=r;
   const each=(l,name)=>(l||[]).map((x,i)=>[name+' row'+(l.length>1?' '+(i+1):''),x]);

@@ -229,7 +229,7 @@ function strategyEntities(){
    hand; a new environment does without: its description is on the same page).
    The wrench goes by rank: GridFightDivisionStage names the text "The match starts with a "Precision Disassembly Wrench"" at
    the first rank and "… but instead starts with a "Disassembly Wrench"" at Investment Master (WRENCH, by text key) */
-/* the random pool of list 90000 is on the server only, so without odds. What it gives is inferred: the lists 11901 and 11902,
+/* the random pool of list 90000 is not in the repo, so without odds. What it gives is inferred: the lists 11901 and 11902,
    next to 11900 (the 2 random 1-Cost characters) and named by nothing, are the two things the user has seen in its place */
 const SUPPLIES=90000,SUPPLY_POOL={20012:[11902,11901]},OWN_SUPPLIES={144:40028};
 const WRENCH={GridFight_EnvironmentDesc_Spanner_Active:350102,GridFight_EnvironmentDesc_Spanner_InActive:350101};
@@ -344,8 +344,8 @@ function companionEntities(){
    2026-12-12: "they were only available as opponents in season 1"): they had IfRandomEnabled in every version of
    GridFightCamp from 3.7 to 4.6 and lost it in 4.7, which brought Season 2 (history of turnbasedgamedata). An opponent that
    loses it with a later season is likewise one of the seasons before.
-   Reward Nodes: five others never had IfRandomEnabled in any version up to 4.8. Inferred (no table names the enemies of a node,
-   the server picks them): they are who you meet in Reward Nodes ("Low-difficulty Node … Enemies will randomly drop loot
+   Reward Nodes: five others never had IfRandomEnabled in any version up to 4.8. Inferred (no table in
+   the repo names the enemies of a node): they are who you meet in Reward Nodes ("Low-difficulty Node … Enemies will randomly drop loot
    crystal ore"). They are those without it that have InitialRandomCode 9 (in every version since 3.7; in 4.0 and 4.1 four
    opponents with it had that code too), and the Reward Nodes of GridFightNodeTemplate (NodeType Monster)
    are the five whose ParamList starts with 9 (900 to 904). Two are lists of Trotters, and two Investment Environments

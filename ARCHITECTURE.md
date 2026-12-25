@@ -26,6 +26,9 @@
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
   (the values of then); see "Past versions of endgame rotations".
+  Stages: `stages` (the endgame modes, and the blocks for a stage's fight that all stage pages use), `farm` (the stages of the Survival Index),
+  with `core/farm.js`; see "Farming stages (Survival Index)". What enemies give: `drops`, with `core/drops.js`; see "What enemies give".
+  What characters need for their upgrades is in `core/materials.js`, shown by `items` and `overview`; see "Items".
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and two that are run by hand and read
   the history of the game's files (`history`): `update_data`, which brings the data folder to a new version of the game (see "Updating the data
   folder"), and `endgame_history`, which it runs as well (see "Past versions of endgame rotations"). Both take from `rotations` which rows of the
@@ -55,7 +58,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `stage/<n>`, `stage/index` | StageConfig in pieces of 400, by StageID |
 | `items` + `text/<lang>/items` | the index of the items (ID, category, type, stars, max held, icon: one list per field) and their names; 72 KB compressed. `boot` has only their categories, with how many items each holds |
 | `text/<lang>/itemtexts` | each item's description, or its lore where it has none, for the table of all items and the search in it (115 KB compressed) |
-| `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
+| `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it and the stages this leads to, the characters that need it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
 | `ai/<n>` | what an enemy does on its turns: its AI files, and what the build found in its abilities, modifiers and task templates (`aiPiece` in `core/aiscan.js` says what is in one). 1 KB compressed, the largest 3 KB. Enemies with the same content share one (in 4.8: 493 for 665 enemies); an entry's `ai` in `boot` says which |
 | `text/<lang>/ainames` | the names of the effects in all of these, one file (2 KB compressed) |
 | `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
@@ -63,6 +66,9 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `imagepaths`, `itemimagepaths` | the pictures the data names, and those only items use; the server and `build-site` make `images.json` and `itemimages.json` from them (which of them exist) |
 | `cwskill/<n>`, `cwskill/index` | GridFightFrontSkill (Currency Wars characters' On-Field skills, 12.8 MB) in pieces of 25 skill IDs with every level, by SkillID (`frontSkillRows` in `core/cw.js`) |
 | `cwpage/<name>` + `text/<lang>/cwpage/<name>` | Currency Wars' pages that are not lists of entries (`seasonData` in `core/cwseason.js`): `gambit` (both gambits: ranks, nodes, rewards), `levels` (Ascension Levels), `guides` (Startup and Season Guide), `profit` (Expected Profit); made from tables too large to send (QuestData, FinishWay, RewardData, ItemConfig) or of no use alone. `null` when the data folder lacks the page's tables: the page then names them |
+| `farm/<key>` + `text/<lang>/farm/<key>` | the stages of a kind in the Survival Index (`farmData` in `core/farm.js`; `ornament`, `golden`, `crimson`, `shadow`, `cavern`, `eow`): names, places, levels, rewards with their amounts, buffs, and which StageConfig rows their fights are; 2 to 8 KB compressed with the text, as their tables are far larger. `null` when the data folder lacks the kind's table: the page then names it |
+| `drops` + `text/<lang>/drops` | what every enemy gives at each Equilibrium Level, and in how many fights (`dropsData` in `core/drops.js`; see "What enemies give"): 7 KB compressed with the text. `null` without `MonsterDrop` |
+| `materials` + `text/<lang>/materials` | the two materials a character needs from a Stagnant Shadow and an Echo of War (`materialsData` in `core/materials.js`; see "Items"): 2 KB compressed with the text. `null` without the tables of the costs |
 | `scans` | max HP flags, linked HP, corrosion modifiers that stop at the Dirty HP threshold, the character with Elation Debt and its values, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
 | `names`, `enums` | hash names, enum names |
 
@@ -85,6 +91,8 @@ run of the server reload once it is back.
 
 ## Addresses
 `#/characters/1504?tab=abilities&def=NAME`, `#/monsters/ID?variant=ID`, `#/files/PATH`, `#/stages/as/3022/DIFFICULTY`.
+`#/stages/cavern/1203/6` is a farming stage at a difficulty (`ornament`, `golden`, `crimson`, `shadow`, `cavern`, `eow`: Echo of War); where all stages of a kind are in one
+table, that is the open row, and `#/stages/cavern/all/4` the table without one.
 `#/stages/pf/2027/20274/4.6v2` is a past endgame rotation as it was in a version it ran in (`4.6v2`: the second state within 4.6;
 `3.4` for "3.4 – 3.5"), `#/stages/pf/2027/20274/current` with the current values; without that part the page picks (see "Past versions of
 endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
@@ -170,7 +178,8 @@ folder changes nothing, with these exceptions:
 - **File names matter** for tables that share a shape with others: the stage and endgame tables (`StageConfig`,
   `StageInfinite*`, `InfiniteEliteGroup`, `Challenge*`, `ScheduleDataChallenge*`, `ScheduleDataGlobal` (optional: the dates of the few
   rotations that have only a `GlobalScheduleID`), `MazeBuff`, `CocoonConfig`,
-  `MappingInfo`, and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, `PlayerLevelConfig`, all optional:
+  `MappingInfo`, for the farming stages `FarmElementConfig`, `RogueTournCocoonConfig`, `FarmStageUnlockConfig`, `GameplayGuideTab`, `GameplayGuideData`,
+  `GameplayGuideSubTypeData`, `MazePlane`, `WorldDataConfig` (each optional: `core/farm.js`), for what enemies give `MonsterDrop` and `PlaneEvent` (both optional: `core/drops.js`), and for Voracity Corrosion `StageInvasionConfig`, `StageMonsterInvasionParam`, `StageInvasionBuff`, `ActivityVoracityInvasionBuf`, and for the Mechanics pages `AvatarBreakDamage`, `ElationBasicLevelDamage`, `PlayerLevelConfig`, all optional:
   `core/corrosion.js`), `EliteGroup`, `HardLevelGroup`, `CommonAvatarSkillConfig` and the Currency Wars tables (`GridFightEquipment`,
   `GridFightItems`, `GridFightConsumables`, `GridFightEquipCategoryInfo`, `GridFightSeasonItem`, `GridFightCraftConfig`,
   `GridFightSeasonCraft`, `GridFightEquipUpgrade`, `GridFightEquipTag`, `GridFightConstCommon`,
@@ -203,7 +212,7 @@ folder changes nothing, with these exceptions:
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
-  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js` and `core/lore.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js` and `core/drops.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give,
   `cwSupplies`, what every run starts with, and `cwNpcQuest`, the quests that count NPCs. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -341,6 +350,8 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
   waves, buffs, dates; `tools/rotations.mjs`), as a mode that the game replaces can lose those while its rotations are still there. If versions were left out, it goes through each, so nothing is lost that only one of
   them had. It works on a copy beside the data folder and moves over what is different at the very end, so a stop on the way changes nothing. By
   which rules it chooses files and rows is at the top of the script. `hashes.json` stays as it is.
+- **Farming stages** (2026-12-25) are entries, too, a group for each kind. Tried with a made-up 4.9 without six of them (one of each kind): each stays on the site, "until 4.8",
+  with its rewards, buff and fights from `4.8/`. A changed drop list is under "To look at" ("… that have no “amounts” any more"), and so is a kind that the site does not know.
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
   new entries that lack what others have (skills, stats, effects, an enemy's AI file), entries that have less than before or another name, words and fields the
   site's code does not know, hashes without a name, names of abilities and modifiers that no file defines, and what enemies do on their turns that their pages do
@@ -401,6 +412,44 @@ not known to be it, and the page says so. The number is that of the oldest uploa
   `_StageInfiniteGroup`. `stageData` in `ui/stages.js` and the script read a Battle Event that does not exist, but is a wave group, as the
   stage's waves; the page has a note.
 - **Not covered:** the ability files on the Abilities tab are the current ones, with the numbers of then where these come from a table.
+
+## Farming stages (Survival Index)
+The stages page has two groups (user, 2026-12-25: "put Survival Index below endgame"): the endgame modes, and what the game calls the Survival Index: Ornament Extraction,
+Calyx (Golden), Calyx (Crimson), Stagnant Shadow, Cavern of Corrosion and Echo of War, 110 stages in 4.8. `core/farm.js` makes a piece for each kind in the build,
+`ui/farm.js` shows it, and the fights are the blocks of all stage pages (`nodeCard` in `ui/stages.js`). No ID of a stage, item or set is written in the code, so stages
+that an update adds join by themselves.
+- **Layout** (user: "i want A for echo of war and Stagnant Shadow, B for the rest"): those two one at a time with a picker, the other kinds each in one table (`table` in `FARM`), whose rows
+  open to the fight. The clicked row stays where it is on screen (`keepRow`), and an address with an open row starts at it. Up to 1200 px wide a stage's cells are below each other.
+- **Where it comes from:** the rows for each level are in CocoonConfig (Calyxes, caverns, Echo of War, by `FarmType`), FarmElementConfig (shadows) and RogueTournCocoonConfig (ornaments);
+  the rewards that the game shows in MappingInfo (ornaments: in their own table); names, order and groups in the GameplayGuide… tables, the place by `UIEnterBattleArea` (its first digits
+  are the MazePlane), an event's stages by `ActivityModuleID` in FarmStageUnlockConfig.
+- **Levels:** FarmStageUnlockConfig says from which to which world level a stage can be entered. The rows outside of that are in the data (Calyx (Golden) at Lv. 66 and 80, …), without
+  any rewards; only Echo of War shows its own, level 0, "(not in game)" (user: "show difficulty 0 in echo of war but with a note that it is not reachable in game"; `shut` in `FARM`).
+- **How much a run gives** is in no table as such, but for Trailblaze EXP and the Credits of Buds of Treasures. `DropList` has bare numbers. What they stand for was worked out (2026-12-25) by comparing all lists with
+  the rewards shown; the rule is written above `COUNTED` in `core/farm.js`. It reads every list of the 20 versions from 2.6 to 4.8, and the user's tables of 13,224 counted runs agree with it in every cell
+  (Ornament Extraction has none, but the lists of caverns one difficulty higher). A list only shows amounts if they are in one of the forms in `COUNTED`, which those runs confirm (user: no "heuristic approach",
+  "the risk of false information is pretty high, especially whenever a new update adds more"). Else its rewards have none, the page says why, and the build and `update_data.mjs` name the stage. When counted runs confirm a
+  new form, it goes into `COUNTED`. How often the extra piece of a "2–3" comes, the Credits of other stages and the small materials of Calyx (Golden) are not in the repo. The averages of the
+  counted runs are not on the site (user: "the sample sizes are just too low / unless we find the real drop rates its not necessary").
+- **Stage buffs:** a cavern's text is in CocoonConfig (`BuffDesc`, `ParamList`), its ability in StageConfig (`StageAbilityConfig`: `FarmRelicAbility_…`, defined in
+  `ConfigAbility/Level/Level_FarmStage_Ability.json`). Of the others only three Echoes of War have something of their own, Battle Events (`_CreateBattleEvent`). In Ornament Extraction nothing in the data gives a buff: what the 33 ability files
+  that ask for its stage type (`RogueRelic`) do there is change the music. Every stage page names the abilities of `StageAbilityConfig`, which 49 stages of Memory of Chaos (rotations 1015, 1020, 1029) and
+  19 of Pure Fiction (2001 to 2010) have, too (class `add`).
+- **A new kind** needs a place in `FARM`. Until then its stages are on no page, and the build and `update_data.mjs` say so (`unknownTypes`).
+- **Links from items:** the sources on item pages lead here; see "Where to get it" under "Items".
+
+## What enemies give
+The part "Drops" of an enemy's Overview (user, 2026-12-25: "do enemies have their own rewards associated with them? and can you see when they apply"; the layout, items as rows and
+Equilibrium Levels as columns, is the user's choice out of two). `core/drops.js` makes one piece in the build, `ui/drops.js` shows it. All of it has the class `add`.
+- **What:** `MonsterDrop` has a row for each enemy (MonsterTemplateConfig) and world level, with character EXP and items. 416 of the 666 enemies of 4.8 have something, in 39 different lists.
+  How many of an item, and how often, is not in the data; the page says so.
+- **When:** only in the fights of `PlaneEvent` with `IsUseMonsterDrop`, 2,147 events in 4.8: 2,117 with stages of the type Mainline, which are those on the maps and in missions, and 30 of Aetherium Wars, whose
+  enemies have nothing. An event has a row and a stage for each world level; the page counts it once. 284 of the 416 enemies are in none of these fights, and their pages say so. That a fight without the field gives nothing of the list is concluded from its name and from
+  which fights have it, not tested in the game.
+- **Not on the page:** 22 of these events also have a DropList of their own. It belongs to the fight, not to its enemies. 4000006 (21 events, 20411007 to 20411030) is very likely the story item Castrum Kremnos
+  Crest (140513): they are the fights of the part of mission 1040105 in which the crests are collected. That is concluded, no table says so. 4000004 (20211008, the Shape Shifter of mission 1020201) is
+  likely the readable Undelivered Letter (190357): nothing in the repo gives it, and the mission gives only the story item of that name (140186). Also only concluded.
+- An enemy that is only in the folder of an older version has its list with the note that says so, but nothing about fights: those of its time can be gone from the files.
 
 ## Modifiers' in-battle statuses
 A modifier the game shows as a status has a row in MonsterStatusConfig (monsters), AvatarStatusConfig (characters) or
@@ -492,6 +541,18 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
   the title, that of their series.
 - **Where to get it:** `ItemComefrom`, in the order of its `Sort`; 1,492 items have rows there. The game takes some out with most updates (13 of the 19
   from 2.6 to 4.8). Those that went since 4.6 are in the version folders and stay on the page, with the last version that had them (`past` in `itemMore`).
+  A source that names a stage of the Survival Index or an endgame mode is a link to its page (user, 2026-12-25: "that's also how those work ingame"; `stageFinder` in `core/farm.js`):
+  - The table has the number that the game's own button opens (`GotoParam`). The source leads to the farming stage with this number, if that stage gives the item. Two kinds of stages can have
+    one number (Credits: an ornament and a Calyx), so only the kind counts that fits most sources with the same `GotoID`. In 4.8 all 1,012 sources that name a single stage lead to exactly that one.
+  - A source without a number that is called like a kind of stage or a mode ("Calyx (Golden)", "Echo of War", "Pure Fiction") leads to that section, in a table to the first stage that gives the item (34 sources).
+    "Forgotten Hall" leads to Memory of Chaos: the game's help calls that "Forgotten Hall stages that will periodically refresh", and the section has all stages of that hall. The names of the
+    modes are written in the code (`ENDGAME` in `core/endgame.js`), in English, so in a build with another main language these few stay text.
+  - All others (shops, the Omni-Synthesizer, Simulated Universe, …) are text, as is a source whose stage is not in the data.
+- **Characters that need it** (user, 2026-12-25; `core/materials.js`): on the pages of the 30 ascension materials of Stagnant Shadows, the Trailblazer's own (no stage gives it) and the 10 trace materials
+  of Echoes of War, with the amount for all ascensions or all traces; a character's Overview has links to its two (class `add`). They are found in the costs (`AvatarPromotionConfig`,
+  `AvatarSkillTreeConfig`) by the items' types, AvatarRank and WeeklyMonsterDrop; of the second only those that an Echo of War gives, as Tracks of Destiny has this type, too. The game's table
+  `AvatarUseMaterialData`, which the site does not read, names the same two for all 101 characters of 4.8. The Paths of one character share their ascension, but not their traces (the game's help), so
+  they are one entry there, with the amount once; both Trailblazers of a Path are one everywhere. Trial and event characters are left out.
 - **What it gives** (user, 2026-12-22; `giftReader`): `ItemUseData` has a row with the item's ID, and the item's `UseMethod` says what its UseParam is. `GIVES`, by hand,
   has the four methods that give something, 78 items: FixedRewardGift (every `RewardData` row, 21), PlayerSelectedReward (one of them, 25),
   PlayerSelectedRewardPack (named groups in `ItemGiftPackData`, 4) and RandomRewardGift (28: only the number of a pool, which is in no table). That all

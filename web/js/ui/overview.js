@@ -12,6 +12,10 @@ import {poolSkills, ref} from './ability.js';
 import {keyBlock, textBody} from './text.js';
 import {corrosionLevels} from '../core/corrosion.js';
 import {mechanicLink} from './mechanics.js';
+import {need} from '../core/remote.js';
+import {itemLink} from './items.js';
+import {stars} from './farm.js';
+import {gameName} from '../core/entities.js';
 
 /* a Battle Event's own texts (BattleEventConfig), #1, #2, … filled from its ParamList: the description (DescrptionText,
    a text key) and the action bar's (ActionBarDescrptionText), the latter only where its wording differs (for 120 of
@@ -25,6 +29,13 @@ function eventTexts(c){
   if(same)out.push(h('div',{class:'small mute'},'The action bar shows the same text.'));
   for(const x of out)x.classList.add('add');
   return out;
+}
+/* what a character needs for upgrades from a Stagnant Shadow and an Echo of War (core/materials.js); class add: not in the single-file viewer */
+const MATERIAL={ascension:['Ascension material','for all ascensions together'],traces:['Trace material','for all traces together, at their highest levels']},FROM={shadow:'from a Stagnant Shadow',eow:'from an Echo of War'};
+function materialFacts(en){
+  const m=need('materials');
+  return ((m&&m.of[en.id])||[]).flatMap(([kind,id,n,shared])=>{const x=m.items[id]||{},[label,what]=MATERIAL[kind];
+    return [h('dt',{class:'add'},label),h('dd',{class:'add'},itemLink(id,gameName(x.name),x.icon),x.stars?[' ',stars(x.stars)]:null,h('span',{class:'nw',title:what+(shared?'; needed once, as all Paths of this character share their ascension':'')},' ×'+n),x.from?h('span',{class:'mute small'},' '+FROM[x.from]):null)]});
 }
 function overview(en){
   if(en.group==='Monsters')return monsterOverview(en);
@@ -47,7 +58,8 @@ function overview(en){
   const links=linkedEntities(en);
   if(links.length)f(links[0].relation+(links.length>1?'s':''),h('span',null,links.map((x,i)=>[i?', ':'',entityLink(x.en)])));
   if(en.group==='Characters'){f('Rarity',(String(r.Rarity||'').match(/\d+$/)||[r.Rarity])[0]);f('Path',pathName(r.AvatarBaseType));f('Element',elementName(r.DamageType));f('Energy',r.SPNeed&&val(r.SPNeed));f('Max Eidolon rank',r.MaxRank);f('Skill IDs',list(r.SkillList));
-    const from=rows('avatarComefrom').find(x=>x.ID===en.id);if(from&&from.Desc)f('Available from',text(from.Desc)||'text hash '+val(from.Desc))}
+    const from=rows('avatarComefrom').find(x=>x.ID===en.id);if(from&&from.Desc)f('Available from',text(from.Desc)||'text hash '+val(from.Desc));
+    facts.push(...materialFacts(en))}
   if(en.group==='Light Cones'){f('Rarity',(String(r.Rarity||'').match(/\d+$/)||[r.Rarity])[0]);f('Path',pathName(r.AvatarBaseType));f('Skill ID',en.skillId)}
   if(en.group==='Relics'&&r.SetID){f('Kind',r.IsPlanarSuit?'Planar Ornament':'Cavern Relic');f('Released in version',r.ReleaseVersion)}
   if(en.group==='Battle Events'){const c=en.cfgRow||{};f('Team',c.Team);f('Subtype',c.EventSubType);f('Speed',c.Speed&&val(c.Speed));/* an entry without a Value is treated as 0 (assumed: the export leaves out zeros; not checked in game) */

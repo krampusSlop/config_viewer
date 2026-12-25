@@ -29,7 +29,7 @@ function homePage(){
   };
   return h('div',null,h('h2',null,'Honkai: Star Rail config data'),
     h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, also among skills, status effects and ability definitions; Advanced search has filters and sorting by base stats), or start from a type. Data loads as you open pages.'),
-    h('div',{class:'cards'},GROUPS.map(card),h('section',{class:'card'},h('h3',null,'Stages'),h('div',{class:'mute small'},'Echo of War and endgame'),
+    h('div',{class:'cards'},GROUPS.map(card),h('section',{class:'card'},h('h3',null,'Stages'),h('div',{class:'mute small'},'Endgame and the Survival Index'),
       SECTIONS.map(x=>h('button',{class:'item',onclick:()=>{S.mode='stages';S.stageNav.section=x.key;render()}},x.name))),
       cwEnts().length?h('section',{class:'card'},h('h3',null,h('button',{class:'link',title:'The section’s landing page',onclick:()=>openCw(null)},'Currency Wars')),h('div',{class:'mute small'},capital(seasonName(cwSeason()))+': '+[[roleEnts().filter(e=>e.cw.main),' characters'],[equipEnts(),' equipment entries'],[plotEnts(),' Plot Armors']].map(([l,w])=>[l.filter(e=>inSeason(e,cwSeason())).length,w]).filter(([n])=>n).map(([n,w])=>n+w).join(', ')),
         roleEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'chars')},'Characters'):null,

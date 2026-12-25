@@ -25,6 +25,7 @@ import {mechanicsPage} from './mechanics.js';
 import {itemPage} from './items.js';
 import {tabsOf, tabOn, loreTab} from './lore.js';
 import {isAiTab, aiPage} from './aitabs.js';
+import {farmKind} from '../core/farm.js';
 /* titles of the Currency Wars landing pages */
 const VIEW_TITLE={equipment:'Equipment',plot:'Plot Armor',chars:'Characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].title]),...PAGES.map(p=>[p,PAGE[p].title])])};
 
@@ -35,7 +36,8 @@ let turn=0;
 /* the two versions of one Currency Wars equipment (Advanced / Privileged) count as one page; so does the search page
    with other filters */
 const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='cwsearch'?'cwsearch|'+S.query:S.mode==='cw'?'cw|'+(S.sel&&S.sel.cw?(S.sel.cw.family?'family|'+S.sel.cw.family.join():S.sel.cw.plot||S.sel.cw.char||S.sel.cw.kind?S.sel.key:Math.min(S.sel.id,S.sel.cw.pair??S.sel.id)):'home|'+S.cwView)
-  :S.mode==='stages'?'stages|'+S.stageNav.section+'|'+S.stageNav.group[S.stageNav.section]:S.mode==='viewer'&&S.sel?S.sel.key:'home';
+  /* of stages in one table (ui/farm.js) an open row is no page of its own */
+  :S.mode==='stages'?'stages|'+S.stageNav.section+'|'+((farmKind(S.stageNav.section)||{}).table?'':S.stageNav.group[S.stageNav.section]):S.mode==='viewer'&&S.sel?S.sel.key:'home';
 /* the Viewer and Currency Wars share the search box; each keeps its own text */
 const sectionOf=m=>m==='cw'||m==='cwsearch'?'cw':m==='stages'?'stages':'viewer';
 const boxText={};let boxSection=null;

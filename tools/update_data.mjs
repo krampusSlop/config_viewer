@@ -43,7 +43,7 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    rotation read}; tables: file -> {kind, id: the field, rows: ID -> how many,
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
-   as it takes some seconds */
+   as it takes some seconds; farmTypes: the kinds of farming stages that the site does not know (core/farm.js) */
 /* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode */
 const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?m.name:r.ChallengeGroupType||stem(r.__file)};
 async function readFolder({dir,turns}){
@@ -90,6 +90,11 @@ async function readFolder({dir,turns}){
     reads.set(MODE[r.mode].name+' '+r.id,list.filter(([t,x])=>x&&!t.startsWith('Monster')).map(([t,x])=>[t,x[idOf.get(t)]]));
   }
   for(const r of [...rows('chGroup'),...rows('peakGroup')]){const id=modeName(r)+' '+(r.GroupID??r.ID);entry('Endgame rotations',id,gameName(r.GroupName||r.Title),[r],[]);entries.at(-1).reads=reads.get(id)||[]}
+  /* the stages of the Survival Index (core/farm.js): a group for each kind */
+  const {FARM,farmRows,farmData,unknownTypes}=await core('farm');
+  for(const kind of FARM){const own=farmRows(kind),d=farmData(kind.key);
+    for(const s of d?d.stages:[]){const l=s.levels.filter(x=>!x.shut),every=f=>l.length>0&&l.every(f);
+      entry(kind.name,s.id,gameName(s.name),own.get(s.id).slice(0,1),filled({place:s.place,fights:every(x=>x.lv),rewards:every(({gives:g})=>[...g.sets,...g.mats,...g.also].length),amounts:every(x=>!x.gives.unread),buff:every(x=>x.buff)}))}}
   /* the hashes, found as the build finds them */
   const listed=new Set([...S.files.values()].filter(x=>x.kind==='hashes').flatMap(x=>Object.keys(x.d).map(Number))),hashes=new Map();
   const note=n=>{if(typeof n==='number')hashes.set(n,listed.has(n)?'list':S.names.has(n)?'files':'')},look=o=>{
@@ -108,7 +113,7 @@ async function readFolder({dir,turns}){
     for(const s of ((S.configs.get(e.config)||{}).d||{}).SkillList||[])for(const g of (s.ComplexSkillAI||{}).Groups||[])if(g.GroupName&&!S.aiScores.has(g.GroupName))lacking.add(g.GroupName);
     if(turns)for(const x of newInPiece(aiPiece(e)))add(unknown,x,e.label+' '+e.id);
   }
-  return {entries,tables,hashes,failed,lacking,unknown};
+  return {entries,tables,hashes,failed,lacking,unknown,farmTypes:unknownTypes()};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -385,6 +390,7 @@ check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe o
     for(const k of t.fields)if(code.has(k)&&!n.fields.includes(k))fields.push(stem(f)+' '+k);
     /* not the names of abilities, files, texts, … */
     for(const [k,l] of n.words)if(code.has(k)&&had.has(k)&&!/(Name|Key|Path|ParamList|Ability|AbilityList|Icon|Config)$/.test(k)){const more=[...l].filter(w=>!had.get(k).has(w)&&!code.has(w)&&/^[A-Za-z]+$/.test(w));if(more.length)words.push(stem(f)+' '+k+': '+(FULL?more:more.slice(0,6)).join(', '))}}
+  check('Farming stages of a kind that the site does not know (FarmType in CocoonConfig), and that are on no page',after.farmTypes);
   check('Fields that the site uses and that no row has any more',fields);check('New words in fields that the site uses, which its code does not know',words);}
 {const n=[...after.hashes].filter(([h,s])=>!start.hashes.has(h)&&s!=='list'),nameless=n.filter(([,s])=>!s).map(x=>x[0]);
   if(n.length)check('New hashes in configs and abilities that are not in hashes.json: '+num(n.length)+'. Without a name',FULL?nameless:[num(nameless.length)]);}

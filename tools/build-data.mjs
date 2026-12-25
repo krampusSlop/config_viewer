@@ -132,6 +132,7 @@ async function build(id,tmp,log){
   const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
+    'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
     'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
@@ -172,6 +173,15 @@ async function build(id,tmp,log){
       return {};
     };
     for(const name of SEASON_DATA){const p=seasonData(name,ownerOf);write('cwpage/'+name,p);writeText('cwpage/'+name,p||{});if(p)gatherImages(p)}}
+
+  /* the stages of the Survival Index (core/farm.js): a piece for each kind */
+  {const {FARM,farmData,unknownTypes}=await imp('farm.js'),unread=[];
+    for(const {key} of FARM){const p=farmData(key);write('farm/'+key,p);writeText('farm/'+key,p||{});if(p){gatherImages(p);for(const s of p.stages)if(s.levels.some(l=>l.gives.unread))unread.push(s.id)}}
+    if(unread.length)log('  farming stages with drop lists that counted runs do not confirm, shown without amounts: '+unread.join(', '));
+    if(unknownTypes().length)log('warning: farming stages of a kind the site does not know (FarmType in CocoonConfig) are on no page: '+unknownTypes().join(', '))}
+
+  /* what enemies give (core/drops.js), and what characters need for their upgrades (core/materials.js): one file each */
+  for(const [name,d] of [['drops',(await imp('drops.js')).dropsData()],['materials',(await imp('materials.js')).materialsData()]]){write(name,d);writeText(name,d||{});if(d)gatherImages(d)}
 
   /* items (core/items.js): the index, and the rows in pieces with what belongs to each; the texts of readables (core/books.js) in files of their own */
   const itemList=items.itemRows(),bookOf=bookReader(),books=itemList.map(x=>bookOf(x.row.ID)),index=itemList.length?items.itemIndex(itemList,books):null,itemPictures=new Set();

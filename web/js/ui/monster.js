@@ -5,6 +5,7 @@ import {evaluate, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows, currentRows, text, richText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
+import {keptFrom} from '../core/classify.js';
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
@@ -12,6 +13,7 @@ import {ref, inline, inputValue, customLink, idLink} from './ability.js';
 import {textBody, textBlock, shortBlock, paramLine, skillHeading, gameText} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
 import {stageSign, corrosionBlock} from './corrosion.js';
+import {dropsBlock} from './drops.js';
 
 /* stat = template value × variant ratio × elite group ratio × level ratio; undefined if the template has no such value.
    The variant's flat values are confirmed in game: "flat" (toughness) is added right after the variant ratio,
@@ -174,6 +176,7 @@ function monsterOverview(en){
   if(t)out.append(monsterStatBlock(en,r,t));
   else out.append(h('div',{class:'note'},'MonsterTemplateConfig has no row for this template, so stats, rank and the config file are unknown.'));
   if(!en.variants.length)out.append(h('div',{class:'note'},'MonsterConfig has no rows for this template, so weaknesses, resistances and skills are unknown.'));
+  const drops=dropsBlock(en,keptFrom((t||{}).__file));if(drops)out.append(drops);
   if(skillRows(en).some(x=>x.overriddenAt))out.append(h('div',{class:'note small'},OVERRIDE_NOTE));
   out.append(tableData([['Raw variant data (MonsterConfig)',r],['Raw template data (MonsterTemplateConfig)',t]]));
   return out;

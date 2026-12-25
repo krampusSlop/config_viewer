@@ -12,9 +12,11 @@ import {PAGE, PAGES} from '../core/cwseason.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 import {hasItems, itemEnts} from '../core/items.js';
+import {FARM} from '../core/farm.js';
 import {tabOn} from './lore.js';
 import {fitList} from './deflist.js';
 import {partInView, placeOf} from './aifile.js';
+import {rowInView} from './farm.js';
 /* Currency Wars landing pages by address: #/cw (the section's, view "home"), #/cw/equipment, #/cw/plot-armor,
    #/cw/characters, #/cw/bonds, …, #/cw/standard-gambit, …, #/cw/expected-profit */
 const VIEW_PATH={equipment:'equipment',plot:'plot-armor',chars:'characters',...Object.fromEntries([...KINDS.map(k=>[k,KIND[k].landing]),...PAGES.map(p=>[p,PAGE[p].path])])};
@@ -24,13 +26,14 @@ const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v])
 
 const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Items':'items','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
-const SECTION_KEYS=['eow','moc','pf','as','aa'];
+const SECTION_KEYS=['moc','pf','as','aa',...FARM.map(k=>k.key)];
 /* a version in an address (core/endgame.js versionId) */
 const VERSION=/^(current|\d+\.\d+(v\d+)?)$/;
 const enc=x=>encodeURIComponent(x).replace(/%2F/g,'/').replace(/%20/g,'+');
 const dec=x=>{try{return decodeURIComponent(x.replace(/\+/g,' '))}catch{return x}};
 
-/* the stage page as it is now, e.g. "as/3022/1", or "as/3008/30108012/3.2" with a version of a past rotation (core/endgame.js) */
+/* the stage page as it is now, e.g. "as/3022/1", or "as/3008/30108012/3.2" with a version of a past rotation (core/endgame.js); "cavern/all/4": a table
+   of stages (ui/farm.js) at a difficulty, none of its rows open */
 function stagePath(){
   const sec=S.stageNav.section,g=S.stageNav.group[sec],k=sec+':'+g,d=g===undefined?undefined:S.stageNav.diff[k],v=d===undefined?undefined:S.stageNav.version[k];
   return sec+(g===undefined?'':'/'+g)+(d===undefined?'':'/'+d)+(v===undefined?'':'/'+v);
@@ -150,10 +153,10 @@ function applySnap(p){
     searchFilter:copy({...NO_SEARCH_FILTER,...p.searchFilter}),searchAll:{},cwSeason:p.cwSeason,
     cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
 }
-/* the stage page an address names ("as/3022/1"); without one, the last stage page */
-function openStagePath(from){
+/* the stage page an address names ("as/3022/1"); without one, the last stage page. at: a stage to scroll to in a table of them */
+function openStagePath(from,at){
   if(!from||!readUrl('#/stages/'+from))S.mode='stages';
-  render();
+  render();afterRender(()=>rowInView(at));
 }
 /* called inside the page render, where waiting for stage data is fine; a linked stage sets the level slider like a click does */
 function resolveStage(){
@@ -213,6 +216,7 @@ function go(st){
   render();
   /* an address that names a decision of an AI file: from there on */
   if(!(st&&st.snap)&&S.aiAt)afterRender(partInView);
+  if(!(st&&st.snap)&&S.mode==='stages')afterRender(()=>rowInView());
 }
 function startRouter(){
   history.scrollRestoration='manual';

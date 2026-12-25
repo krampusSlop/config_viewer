@@ -5,6 +5,10 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ChallengeStoryGroupExtra:'chGroupExtra',ChallengeBossGroupExtra:'chGroupExtra',ChallengeStoryMazeExtra:'chMazeExtra',ChallengeBossMazeExtra:'chMazeExtra',
   ChallengeMazeTierce:'chTierce',ChallengeStoryMazeTierce:'chTierce',ChallengeBossMazeTierce:'chTierce',ChallengePeakGroupConfig:'peakGroup',ChallengePeakConfig:'peakLevel',ChallengePeakBossConfig:'peakBoss',
   ScheduleDataChallengeMaze:'schedule',ScheduleDataChallengeStory:'schedule',ScheduleDataChallengeBoss:'schedule',ScheduleDataGlobal:'scheduleGlobal',MazeBuff:'stageBuff',CocoonConfig:'cocoon',MappingInfo:'mappingInfo',
+  /* with the last two, the stages of the Survival Index (core/farm.js) */
+  FarmElementConfig:'farmElement',RogueTournCocoonConfig:'ornament',FarmStageUnlockConfig:'farmOpen',GameplayGuideTab:'farmTab',GameplayGuideData:'farmGuide',GameplayGuideSubTypeData:'farmGroup',MazePlane:'mazePlane',WorldDataConfig:'world',
+  /* what enemies give, and which fights give it (core/drops.js) */
+  MonsterDrop:'monsterDrop',PlaneEvent:'planeEvent',
   /* Voracity Corrosion (core/corrosion.js): the enemies that have it per stage, the values and the text of each level */
   StageInvasionConfig:'invasion',StageMonsterInvasionParam:'invasionParam',StageInvasionBuff:'invasionBuff',
   /* Aha's support against it: the buff for each progress of the event (ui/mechanics.js) */

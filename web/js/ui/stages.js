@@ -14,16 +14,17 @@ import {monsterStat, eliteInfo, byKey, warnMark, characterLinks} from './monster
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
 import {corrosionSign, nameClass, inStage, corrosionLine} from './corrosion.js';
-import {rotationOf, pickVersion, oldValues, versionId, CURRENT} from '../core/endgame.js';
+import {ENDGAME, rotationOf, pickVersion, oldValues, versionId, CURRENT} from '../core/endgame.js';
 import {versionRow, versionBanner} from './endgame.js';
+import {FARM, farmKind} from '../core/farm.js';
+import {farmPage} from './farm.js';
 
-/* ---------- stages: Echo of War and endgame modes ---------- */
-const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
-const SECTIONS=[{key:'eow',name:'Echo of War'},...ENDGAME];
-const STAGE_FILES='StageConfig, StageInfiniteGroup, StageInfiniteWaveConfig, StageInfiniteMonsterGroup, InfiniteEliteGroup, the Challenge… tables, ScheduleDataChallenge…, MazeBuff, CocoonConfig and MappingInfo';
+/* ---------- stages: endgame modes, and those of the Survival Index (ui/farm.js) ---------- */
+const SECTIONS=[...ENDGAME,...FARM];
+const STAGE_FILES='StageConfig, StageInfiniteGroup, StageInfiniteWaveConfig, StageInfiniteMonsterGroup, InfiniteEliteGroup, the Challenge… tables, ScheduleDataChallenge… and MazeBuff';
 function renderStageList(){
   const box=$('list'),item=sec=>h('button',{class:'item'+(S.stageNav.section===sec.key?' on':''),onclick:()=>{S.stageNav.section=sec.key;render()}},sec.name);
-  box.replaceChildren(h('div',{class:'cap'},'Echo of War'),item(SECTIONS[0]),h('div',{class:'cap'},'Endgame'),...ENDGAME.map(item));
+  box.replaceChildren(h('div',{class:'cap'},'Endgame'),...ENDGAME.map(item),h('div',{class:'cap'},'Survival Index'),...FARM.map(item));
 }
 /* StageConfigData is a list of {key, value} pairs under scrambled field names; the key starts with "_" */
 function stageData(s){
@@ -50,7 +51,7 @@ function stageModel(id){
     :(s.MonsterList||[]).map((w,i)=>({n:i+1,groups:[{monsters:Object.values(w).filter(x=>typeof x==='number'),elite:s.EliteGroup,fromStage:true}]}));
   return {id,row:s,cfg,level:s.Level,hardLevelGroup:s.HardLevelGroup,elite:s.EliteGroup,waves,infinite:!!ig,infiniteMissing:!!cfg._StageInfiniteGroup&&!ig,
     misplaced:!!ig&&!(s.StageConfigData||[]).some(x=>Object.values(x).includes('_StageInfiniteGroup')),
-    events:String(cfg._CreateBattleEvent||'').split(/[^0-9]+/).filter(Boolean).map(Number),
+    abilities:s.StageAbilityConfig||[],events:String(cfg._CreateBattleEvent||'').split(/[^0-9]+/).filter(Boolean).map(Number),
     binding:cfg._BindingMazeBuff?+cfg._BindingMazeBuff:null,mainIds:String(cfg._MainMonster||'').split(/[^0-9]+/).filter(Boolean).map(Number),
     other:Object.entries(cfg).filter(([k])=>!HANDLED_DATA.has(k))};
 }
@@ -206,6 +207,8 @@ function stageBlock(id,title,shownBuffs){
   if(model.binding&&!shownBuffs.has(model.binding))out.append(h('div',{class:'cap'},'Stage buff (_BindingMazeBuff)'),buffBlock(model.binding));
   const main=mainEnemy(model);
   if(model.events.length)out.append(h('div',{class:'small'},h('span',{class:'k'},'Stage Battle Events (_CreateBattleEvent): '),model.events.map((e,i)=>[i?', ':'',eventLink(e)])));
+  /* abilities of the stage itself: the buffs of Caverns of Corrosion, and in a few old rotations (user, 2026-12-25: "any other stage battle events and buff") */
+  if(model.abilities.length)out.append(h('div',{class:'small add'},h('span',{class:'k'},'Stage abilities (StageAbilityConfig): '),model.abilities.map((a,i)=>[i?', ':'',abilityLink(a)])));
   if(model.misplaced)out.append(h('div',{class:'mute small add'},'The current table has these waves under _CreateBattleEvent, the key of the Battle Events. No Battle Event has the ID '+model.cfg._StageInfiniteGroup+', but a group of waves has, so this is almost certainly a mistake in the table.'));
   if(model.infiniteMissing)out.append(h('div',{class:'note small'},'This stage uses StageInfiniteGroup '+model.cfg._StageInfiniteGroup+', which has no row in that table; its own MonsterList is not shown.'));
   out.append(...mapAll(model.waves,w=>waveBlock(model,w,title,main)));
@@ -224,11 +227,11 @@ function nodeCard(node,shownBuffs){
   return out;
 }
 /* rotation picker: previous / next wrap round; a list jumps directly, and a button to the current rotation (user, 2026-12-15) where
-   there is one. current: {at: its place in the list, name: the button, why: its hover} */
-function rotationNav(list,at,label,onPick,current){
-  const go=i=>onPick(list[(i+list.length)%list.length]);
+   there is one. current: {at: its place in the list, name: the button, why: its hover}; groupOf: for stages, the heading that one is under */
+function rotationNav(list,at,label,onPick,current,groupOf){
+  const go=i=>onPick(list[(i+list.length)%list.length]),option=(x,i)=>h('option',{value:i,selected:i===at},label(x)),heads=groupOf?[...new Set(list.map(groupOf))]:[];
   return h('div',{class:'rot'},h('button',{'aria-label':'Previous',onclick:()=>go(at-1)},'◀'),
-    h('select',{'aria-label':'Rotation',onchange:e=>onPick(list[+e.target.value])},list.map((x,i)=>h('option',{value:i,selected:i===at},label(x)))),
+    h('select',{'aria-label':groupOf?'Stage':'Rotation',onchange:e=>onPick(list[+e.target.value])},heads.length>1?heads.map(g=>h('optgroup',{label:g||'Other'},list.map((x,i)=>groupOf(x)===g?option(x,i):null))):list.map(option)),
     h('button',{'aria-label':'Next',onclick:()=>go(at+1)},'▶'),
     current?h('button',{class:'add',disabled:at===current.at,title:current.why+': '+label(list[current.at]),onclick:()=>go(current.at)},current.name):null,
     h('span',{class:'mute small'},(at+1)+' of '+list.length));
@@ -259,7 +262,7 @@ function versionOn(section,group,wanted){
 /* the same for an enemy opened from a stage page: from is that page's address, "aa/2/normal/3.7"; without a version the current values */
 function versionFrom(from){
   const [section,group,diff,wanted]=String(from||'').split('/');
-  return diff===undefined||section==='eow'?null:versionOn(section,+group,wanted||CURRENT);
+  return diff===undefined||farmKind(section)?null:versionOn(section,+group,wanted||CURRENT);
 }
 /* another variant picked on the page of an enemy: neither in the wave nor summoned there, so the rotation's versions say nothing about it */
 function otherVariant(en,ctx){
@@ -353,28 +356,10 @@ function peakPage(){
   out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:ownHash(k,v),2))));
   return out;
 }
-function echoPage(){
-  const all=rows('cocoon').filter(r=>r.CocoonType==='TYPE_WEEK');
-  if(!all.length)return h('div',{class:'note'},'No Echo of War rows in the data folder. They come from CocoonConfig, with names from MappingInfo.');
-  const ids=[...new Set(all.map(r=>r.ID))].sort((a,b)=>a-b);
-  const name=id=>{const r=all.find(x=>x.ID===id),mi=rows('mappingInfo').filter(x=>x.ID===r.MappingInfoID);const m=mi.find(x=>x.WorldLevel===undefined)||mi[0];return (m&&gameName(m.Name))||'Echo of War '+id};
-  const id=ids.includes(S.stageNav.group.eow)?S.stageNav.group.eow:ids[ids.length-1],at=ids.indexOf(id);
-  const out=h('div',null,rotationNav(ids,at,x=>name(x)+' ('+x+')',x=>{S.stageNav.group.eow=x;render()}));
-  /* the row per world level is Difficulty I–VI in game; world level 0 has a row but cannot be entered in game */
-  const wl=x=>x.WorldLevel??0,levels=all.filter(r=>r.ID===id).sort((a,b)=>wl(a)-wl(b)),key='eow:'+id;
-  if(!levels.length)return out.append(h('div',{class:'note'},'No difficulties for '+name(id)+'.')),out;
-  const roman=n=>['0','I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n);
-  const r=levels.find(x=>wl(x)===S.stageNav.diff[key])||levels[levels.length-1],label='Difficulty '+roman(wl(r));
-  out.append(h('h3',null,name(id)),h('div',{class:'small mute'},'CocoonConfig '+id+' · '+r.StaminaCost+' power · '+r.MaxChallengeCnt+' runs per week · Difficulty '+roman(wl(r))+' is world level '+wl(r)));
-  if(wl(r)===0)out.append(h('div',{class:'note small'},'World level 0: this row is in the data but cannot be reached in game.'));
-  out.append(diffButtons(levels.map(x=>[wl(x),'Difficulty '+roman(wl(x))+(wl(x)===0?' (not in game)':'')]),wl(r),k=>{S.stageNav.diff[key]=k;render()}));
-  out.append(h('div',{class:'nodes'},nodeCard({title:name(id)+' · '+label,ctxTitle:'Echo of War '+name(id)+' · '+label,events:r.StageIDList,elements:r.DamageType},new Set())));
-  return out;
-}
 function stagesPage(){
   const sec=SECTIONS.find(x=>x.key===S.stageNav.section)||SECTIONS[0];
   if(!rows('stage').length)return h('div',null,h('h2',null,sec.name),h('div',{class:'note'},'StageConfig and the mode tables are not in the data folder: '+STAGE_FILES+'.'));
-  here=null;const page=sec.key==='eow'?echoPage():sec.key==='aa'?peakPage():challengePage(sec);
+  here=null;const page=farmKind(sec.key)?farmPage(sec):sec.key==='aa'?peakPage():challengePage(sec);
   return h('div',null,h('h2',null,sec.name),h('div',{class:'small mute'},'Click an enemy to open it with this stage’s level and multipliers.'),
     h('label',{class:'small'},h('input',{type:'checkbox',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),page);
 }
@@ -388,4 +373,4 @@ function stageBanner(version,en){
     h('div',{class:'row'},h('button',{onclick:()=>openStagePath(c.from)},'Back to stage'),h('button',{title:'Shows the monster’s own values and removes the stage from the address',onclick:()=>{S.stageCtx=null;render()}},'Show without stage')));
 }
 
-export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, versionFrom, otherVariant, challengePage, peakPage, echoPage, stagesPage, stageBanner};
+export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, versionFrom, otherVariant, challengePage, peakPage, stagesPage, stageBanner};

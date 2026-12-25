@@ -41,6 +41,11 @@ const LOADERS={
   /* what a Currency Wars page that is not a list of entries shows (Expected Profit, the gambits, …), made by the build
      (core/cwseason.js); null without its tables */
   async cwpage(name){const [x,t]=await Promise.all([getJson('cwpage/'+name),getJson(`text/${lang}/cwpage/${name}`)]);addText(t);return x},
+  /* the farming stages of a kind (core/farm.js); null without their table */
+  async farm(key){const [x,t]=await Promise.all([getJson('farm/'+key),getJson(`text/${lang}/farm/${key}`)]);addText(t);return x},
+  /* what enemies give (core/drops.js), and what characters need for their upgrades (core/materials.js); null without their tables */
+  async drops(){const [x,t]=await Promise.all([getJson('drops'),getJson(`text/${lang}/drops`)]);addText(t);return x},
+  async materials(){const [x,t]=await Promise.all([getJson('materials'),getJson(`text/${lang}/materials`)]);addText(t);return x},
   async def(n){const [x,t]=await Promise.all([getJson('def/'+n),getJson(`text/${lang}/def/${n}`)]);addText(t);return x},
   /* the items (core/items.js): the index, whose entries join the others when it arrives, with their pictures (a list of its own, as it is
      as long as all the others'); a text for each, for the table; and their rows in pieces, with what belongs to each */

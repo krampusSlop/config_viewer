@@ -74,4 +74,8 @@ function takeOldTexts(list){
   }});
   return out;
 }
-export {CURRENT, versionId, rotationOf, pickVersion, oldValues, rowsOfVersion, changes, currentRow, takeOldTexts};
+/* the modes, each with a section of the Stages. of: what the game calls the place that a mode belongs to, in the sources of items ("Memory of Chaos are
+   Forgotten Hall stages that will periodically refresh", the game's help); its section has all of these stages, also those that do not change */
+const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory',of:'Forgotten Hall'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
+
+export {ENDGAME, CURRENT, versionId, rotationOf, pickVersion, oldValues, rowsOfVersion, changes, currentRow, takeOldTexts};

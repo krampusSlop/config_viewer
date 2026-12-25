@@ -4,6 +4,7 @@ import {S} from '../core/state.js';
 import {prefetch} from '../core/remote.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {hasItems} from '../core/items.js';
+import {FARM} from '../core/farm.js';
 import {hasLore, loreKey} from '../core/lore.js';
 import {hasAi, aiKey} from '../core/ai.js';
 import {isAiTab} from './aitabs.js';
@@ -11,8 +12,8 @@ import {hasBook, bookKey} from '../core/books.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
-  Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData')],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
-  Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
+  Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
+  Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans','drops'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
   'Battle Events':{overview:[...T('beConfig beData'),'scans'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
@@ -46,13 +47,13 @@ const CW_VIEW={servant:T('servant'),equipment:T('cwEquip cwConsumable cwItem cwT
 const TABLE_READS={torchflame:'cwTorch cwTraitConst cwTraitRemark',modifications:'cwClara cwClaraLink cwTraitBuffS2',market:'cwJadeGoods cwCategory',components:'cwWolfChoice cwEquip',hacking:'cwEnhance',cards:'cwEnhance',miracles:'cwGoods cwModify cwAhaMax cwAhaEquip',poems:'cwGoods cwModify',
   chimeras:'cwChimera cwChimeraPool',evolutions:'cwTraitBonus cwEvolution',trials:'cwTrial cwGives',rewards:'cwGives cwSubTrait',assignments:'cwTrial cwGives cwPal cwPalEff'};
 const STAGE=[...T('invasion invasionParam invasionBuff stageBuff monster monsterTemplate hardLevel eliteGroup infElite monsterSkill'),'stages','scans'];
-const BY_SECTION={eow:T('cocoon mappingInfo'),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters oldRotation'),pf:T('infGroup infWave infMonsters')};
+const BY_SECTION={...Object.fromEntries(FARM.map(({key})=>[key,['farm:'+key]])),aa:T('peakGroup peakLevel peakBoss infGroup infWave infMonsters oldRotation'),pf:T('infGroup infWave infMonsters')};
 const CHALLENGE=T('chGroup chMaze schedule scheduleGlobal chGroupExtra chMazeExtra chTierce oldRotation');
 function prefetchFor(){
   const keys=['defs','names','enums'];
   /* the table of the items needs nothing else; a search in everything also finds items */
   if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(S.query&&['all','status-effects'].includes(show)?['statuses']:[]),...(show==='all'&&S.query&&hasItems()?['items']:[]))}
-  else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['eow','aa'].includes(S.stageNav.section)?[]:CHALLENGE));
+  else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['moc','pf','as'].includes(S.stageNav.section)?CHALLENGE:[]));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&S.tab==='table'&&S.sel.cw.table)keys.push(...T('cwRole cwTrait cwItem cwProperty avatarProperty '+TABLE_READS[S.sel.cw.table]));
