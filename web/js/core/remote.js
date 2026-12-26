@@ -213,7 +213,7 @@ function makeItems(x,t){
 function makeUniverse(x,t){
   const first=S.ents.length,of=n=>x.modes.filter((m,i)=>n>>i&1).map(m=>m.key),modes=new Map([...new Set(x.mode)].map(n=>[n,of(n)]));
   S.uni={modes:x.modes.map((m,i)=>({...m,name:t.modes[i][0]||m.key,long:t.modes[i][1]||t.modes[i][0]||m.key,intro:t.intro[m.key]})),tabs:x.tabs.map(([k,tab],i)=>({kind:x.kinds[k],tab,name:t.tabs[i]})),
-    types:Object.fromEntries(Object.entries(x.types).map(([k,icon])=>[k,{icon,name:t.types[k]||'Path '+k}])),nameless:x.nameless};
+    types:Object.fromEntries(Object.entries(x.types).map(([k,icon])=>[k,{icon,name:t.types[k]||'Path '+k}])),nameless:x.nameless,lacks:x.lacks};
   return x.id.map((id,i)=>{const kind=x.kinds[x.kind[i]];
     return {group:'Universe',key:'Universe:'+kind+':'+id,id,label:t.names[i]||'No name ('+id+')',icon:x.icon[i]||undefined,kept:x.kept[i],
       un:{kind,modes:modes.get(x.mode[i]),tab:x.tabs[x.tab[i]][1],stars:x.stars[i]||undefined,abilities:x.abilities[i]==='1',piece:x.piece[i],at:x.at[i],n:i},row:{},score:0,no:first+i}});

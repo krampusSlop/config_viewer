@@ -3,6 +3,7 @@
    game: "i just want the prerequisite relationships to be clear (and resource costs etc.)". Model: core/cwmore.js
    advantageEntities; the section's other kinds: ui/cwmore.js. */
 import {S} from '../core/state.js';
+import {getBoot} from '../core/remote.js';
 import {rows} from '../core/text.js';
 import {versionOf} from '../core/classify.js';
 import {KIND, advantageTotals} from '../core/cwmore.js';
@@ -86,7 +87,7 @@ function advantageOverview(en,season){
   f('IsOCEffective',flag(r.IsOCEffective));
   f('Level config (JsonPath)',levelConfig(r));
   f('Parameters (EffectParamList)',(r.EffectParamList||[]).length?h('span',{class:'mono'},list(r.EffectParamList)):undefined);
-  f('Version',version?h('span',null,version,from('the last of Season '+own+'; a later version gave its place to another')):undefined);
+  f('Version',version?h('span',null,version,from(Object.hasOwn(getBoot().counts,'cwSeasonTalent')?'the last of Season '+own+'; a later version gave its place to another':'the current GridFightSeasonTalent is not in the data folder')):undefined);
   f('Seasons',own?String(own):h('span',null,'every season',from('a Permanent Advantage stays deployed')));
   out.append(h('dl',{class:'facts'},l),tableData([[(own?'GridFightSeasonTalent':'GridFightTalent')+' row'+(version?' ('+version+')':''),r]]));
   return out;

@@ -26,11 +26,12 @@ const told=v=>{const t=typeof v==='string'?richKeyText(v):richText(v);return t==
 
 /* ----- the tab ----- */
 /* what unlocks a part, in the game's words; #1 is a mission's name */
-const unlockWords=u=>{const t=u&&text(u.text);return t?t.replace(/<[^>]*>/g,'').replace('#1',()=>String(text(u.mission)??'#1').replace(/<[^>]*>/g,'')):undefined};
+const unlockWords=u=>{const t=u&&text(u.text);return t?t.replace(/<[^>]*>/g,'').replace('#1',()=>String(text(u.mission)??(u.no?'mission '+u.no:'…')).replace(/<[^>]*>/g,''))+(t.includes('#1')&&!u.mission&&!u.no?' (which one is not in the data folder)':''):undefined};
 const unlocked=u=>{const t=unlockWords(u);return t?h('div',{class:'small mute'},t):null};
 function loreTab(en){
   const x=loreOf(en),from=(...names)=>h('p',{class:'small mute'},'From '+names.join(', ')+'.');
   if(en.group==='Characters')return h('div',{class:'lore'},
+    x.mixed?h('p',{class:'note'},'This character has several Paths. MultiplePathAvatarAtlas, which says what parts each of them shows, is not in the data folder: these are the parts of all of them.'):null,
     x.parts.map(p=>h('section',null,h('h3',null,text(p.name)||'Story'),unlocked(p.unlock),told(p.text),
       (p.later||[]).map(l=>h('div',{class:'later'},h('div',{class:'cap'},'Later in its place'),unlocked(l.unlock),told(l.text))))),
     x.parts.some(p=>p.later)?h('p',{class:'small mute'},'“Later in its place”: the data names the part such a text replaces (ReplaceID), and what unlocks it. That the game then shows it instead of the first one is concluded from that name.'):null,

@@ -20,13 +20,13 @@ import {need} from './remote.js';
 
 /* ----- made by the build ----- */
 const by=(kind,key)=>new Map(rows(kind).map(r=>[r[key],r]));
-/* an unlock's ID -> what it says, in the game's words, and what #1 in them stands for */
+/* an unlock's ID -> what it says, in the game's words, and what #1 in them stands for (no: the mission's number, where MainMission lacks it) */
 function unlockReader(){
   const texts=by('storyUnlockText','UnlockID'),unlocks=by('storyUnlock','UnlockID'),missions=by('mission','MainMissionID');
   return id=>{
     const t=texts.get(id);if(!t)return undefined;
     const c=((unlocks.get(id)||{}).Conditions||[]).find(x=>x.Type==='FinishMainMission'),m=c&&missions.get(Number(c.Param));
-    return {text:t.UnlockDesc,mission:m&&m.Name};
+    return {text:t.UnlockDesc,mission:m&&m.Name,no:c&&!m?Number(c.Param):undefined};
   };
 }
 /* returns: entry -> its lore, or null without any */
@@ -40,7 +40,7 @@ function loreReader(){
     const at=new Map(list.map(r=>[r.StoryID,r])),first=r=>{for(let x=r,n=0;;n++){const y=at.get(x.ReplaceID);if(!y||n>9)return x;x=y}};
     const part=r=>({text:r.Story,unlock:r.Unlock?unlock(r.Unlock):undefined});
     const parts=list.filter(r=>first(r)===r).map(r=>{const later=list.filter(x=>x!==r&&first(x)===r).map(part);return {name:(names.get(r.StoryID)||{}).StoryName,...part(r),later:later.length?later:undefined}});
-    return parts.length?{parts,paths:shown.has(id)||undefined}:null;
+    return parts.length?{parts,paths:shown.has(id)||undefined,mixed:paths.has(id)&&!shown.size||undefined}:null;
   };
   const cone=id=>{const r=items.get(id);return r&&r.ItemMainType==='Equipment'&&text(r.ItemBGDesc)!==undefined?{text:r.ItemBGDesc}:null};
   /* a story's title is the piece's name again; one that is not is kept */

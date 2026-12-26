@@ -18,7 +18,7 @@
 import {S} from './state.js';
 import {rows, text, noTags} from './text.js';
 import {stem, val, isObj} from './decode.js';
-import {keptFrom} from './classify.js';
+import {keptFrom, UNIVERSE_TABLES} from './classify.js';
 import {gameName} from './entities.js';
 import {itemsByID} from './items.js';
 import {need, getBoot} from './remote.js';
@@ -52,7 +52,7 @@ const KINDS=Object.keys(KIND);
 const TAB={resonance:'Path Resonance',formation:'Resonance Formation',interplay:'Resonance Interplay',stars3:'3★',stars2:'2★',stars1:'1★',echo:'Boundary Equations',negative:'Negative',more:'Others in the index',
   sideDay:'Day',sideNight:'Night',giftCore:'Grand Miracles',giftEpic:'Extraordinary Miracles',giftRare:'Rare Miracles',giftCommon:'Ordinary Miracles',
   beaconPositive:'Positive',beaconNegative:'Negative',beaconSpecial:'Special',beaconTutorial:'Tutorial',styleBreak:'Break',styleDot:'DoT',styleUltimate:'Ultimate',styleFollow:'Follow-Up ATK',
-  unitActive:'Active',unitAttach:'Supplementary',unitPassive:'Passive',unitUltra:'Passive, Ultra',rarity3:'3★',rarity2:'2★',rarity1:'1★',all:'',hidden:'Kept from view',other:'Not in the game’s index'};
+  unitActive:'Active',unitAttach:'Supplementary',unitPassive:'Passive',unitUltra:'Passive, Ultra',rarity3:'3★',rarity2:'2★',rarity1:'1★',all:'',hidden:'Kept from view',other:'Not in the game’s index',noindex:'Index not in the data folder',notype:'Type not in the data folder'};
 const TAB_ORDER=Object.keys(TAB);
 
 /* ===== made by the build ===== */
@@ -239,6 +239,14 @@ function groupModes(lists,of,modes){
               of the Blessings, {small: …}, or a list of them
      parts    dialogues: {name, sub, npc, progress, story}
      abilities, rows (the table rows, for the raw data), refs (what #{miracle:9258} in the texts stands for) */
+/* What of the section the data folder lacks: tables, and files that the tables name ([folder, how many]). undefined with all files of a version. The
+   landing page and the build's log say it, as what needs them is left out or incomplete (user, 2026-12-26: "the site does work properly if data from
+   SU/DU … is missing right ?") */
+function lacksOf(){
+  const tables=Object.keys(UNIVERSE_TABLES).filter(t=>!S.tables[t]),n=new Map();
+  for(const f of absent.files){const d=f.split('/').slice(0,-1).slice(0,4).join('/')||'?';n.set(d,(n.get(d)||0)+1)}
+  return tables.length||n.size?{tables,files:[...n]}:undefined;
+}
 function universeData(stageAbilities){
   if(!rows('RogueMiracleDisplay').length&&!rows('RogueNPC').length&&!rows('RogueBuff').length&&!rows('RogueTournBuff').length)return null;
   absent.files.clear();absent.rows.clear();
@@ -256,10 +264,12 @@ function universeData(stageAbilities){
 
   /* the abilities that stage buffs name; levels: the names of the levels, where a buff has several and they do not all name the same */
   const abilitiesOf=(list,levels)=>{const all=stageAbilities(list);return all&&all.map(a=>{const at=levels?levels.filter((n,i)=>(list[i]||{}).InBattleBindingKey===a.name):[];return {...a,buffs:[...new Set(a.buffs)],of:levels&&at.length<levels.length?at.join(', '):undefined}})};
+  /* what the index does not have: that is only known with its table */
+  const notIn=t=>rows(t).length?{tab:'other',facts:[['In the game’s index','No']]}:{tab:'noindex',facts:[['In the game’s index','Not known: '+t+' is not in the data folder']]};
   /* ----- Blessings ----- */
   const buffsIn=t=>noting(t,'ID',many(rows('abilityParams').filter(r=>stem(r.__file)===t),r=>r.ID)),buffRows=buffsIn('RogueMazeBuff'),magicRows=buffsIn('RogueMagicMazeBuff'),lv=r=>r.Lv??1,buffAt=(id,n)=>{const l=buffRows.get(id)||[];return l.find(r=>lv(r)===n)||l[0]};
   const STARS={Common:1,Rare:2,Legendary:3},sortOf=new Map(['RogueNousAeon','RogueDLCAeon','RogueAeon'].flatMap(rows).map(r=>[r.RogueBuffType,r.Sort])),pathOrder=t=>sortOf.get(t)??90+t%100;
-  const ofPath=t=>({tab:'type'+t,tabName:(typeRow.get(t)||{}).RogueBuffTypeSubTitle,tabOrder:pathOrder(t)});
+  const ofPath=t=>({tab:'type'+t,tabName:(typeRow.get(t)||{}).RogueBuffTypeSubTitle||'Path '+t,tabOrder:pathOrder(t)});
   const typeRow=new Map([...rows('RogueTournBuffType'),...rows('RogueBuffType')].map(r=>[r.RogueBuffType,r]));
   /* levels: a Blessing's rows, by level; the second is the enhanced one */
   const blessing=(kind,levels,x)=>{
@@ -285,8 +295,7 @@ function universeData(stageAbilities){
       for(const c of cross?rows(cross):[]){const p=[aeon.get(c.MainAeonID),aeon.get(c.SubAeonID)];
         for(const id of inGroup(c.BuffGroup))put(id,mode,'interplay',[['Paths',p.map((a,i)=>a?{type:a.RogueBuffType,n:i?c.SubAeonNum:c.MainAeonNum}:'Path '+(i?c.SubAeonID:c.MainAeonID))]],(p[0]||{}).Sort)}
     }
-    const word=t=>[...rows('RogueBuffType')].length?RES[t]:t;
-    for(const [id,x] of found)blessing('resonance',base.get(id)||[],{modes:x.modes,tab:x.tab,order:(x.order||0)*10,facts:[['Kind',word(x.tab)],...x.facts]});
+    for(const [id,x] of found)blessing('resonance',base.get(id)||[],{modes:x.modes,tab:x.tab,order:(x.order||0)*10,facts:[['Kind',RES[x.tab]],...x.facts]});
     const left=[...base.values()].filter(l=>l[0].BattleEventBuffType&&!found.has(l[0].MazeBuffID)).length;if(left)warn.push(left+' Path Resonances are in no mode’s groups and left out');
   }
   {
@@ -308,7 +317,7 @@ function universeData(stageAbilities){
       const b=buffAt(r.MazeBuffID,1),d=display.get(r.FormulaDisplayID),m=ofTourn(r.TournMode),i=icons.get(r.MainBuffTypeID)||{},echo=r.FormulaCategory==='PathEcho',stars=LEVEL[r.FormulaCategory];if(!b)continue;
       if(!echo&&!stars)warn.push('an Equation of a kind the site does not know: '+r.FormulaID+' '+r.FormulaCategory);
       const needs=[{type:r.MainBuffTypeID,n:r.MainBuffNum},...(r.SubBuffTypeID?[{type:r.SubBuffTypeID,n:r.SubBuffNum}]:[])],story=r.FormulaStoryJson?read(r.FormulaStoryJson):null;
-      add('equation',r.FormulaID,{modes:m?[m]:[],tab:echo?'echo':stars?'stars'+stars:'other',order:(echo?0:-(stars||0)*1e4)+pathOrder(r.MainBuffTypeID)*100+pathOrder(r.SubBuffTypeID||0)%100,stars,name:b.BuffName,icon:echo?i.UltraFormulaIcon:i.FormulaIcon,row:r,
+      add('equation',r.FormulaID,{modes:m?[m]:[],tab:echo?'echo':stars?'stars'+stars:r.FormulaCategory||'–',order:(echo?0:-(stars||0)*1e4)+pathOrder(r.MainBuffTypeID)*100+pathOrder(r.SubBuffTypeID||0)%100,stars,name:b.BuffName,icon:echo?i.UltraFormulaIcon:i.FormulaIcon,row:r,
         detail:{texts:[{cap:'Effect',levels:[{text:b.BuffDesc,params:nums(b.ParamList),terms:d&&(d.ExtraEffect||[]).length?d.ExtraEffect:undefined}]},...(said(b.BuffSimpleDesc)?[{cap:'Short description',short:true,levels:[{text:b.BuffSimpleDesc,params:nums(b.ParamList)}]}]:[])],
           lore:d&&said(d.FormulaStory)?d.FormulaStory:undefined,needs,facts:[['Kind',echo?'Boundary Equation':[(stars||'?')+'★',{small:r.FormulaCategory}]],...(r.IsInHandbook?[]:[['In the game’s index','No']])],
           parts:story?[{story}]:undefined,abilities:abilitiesOf([b]),rows:shown([r,b,d])}});
@@ -330,16 +339,16 @@ function universeData(stageAbilities){
     };
     const nameless=[];
     for(const l of many(list,r=>r.UnlockHandbookMiracleID&&index.has(r.UnlockHandbookMiracleID)?modeOf.get(group(r.MiracleID))+'|'+r.UnlockHandbookMiracleID:'own|'+r.MiracleID).values()){
-      const r=l[0],m=modeOf.get(group(r.MiracleID)),i=index.get(r.UnlockHandbookMiracleID);
+      const r=l[0],m=modeOf.get(group(r.MiracleID)),i=index.get(r.UnlockHandbookMiracleID),no=notIn('RogueHandbookMiracle');
       if(!said((display.get(r.MiracleDisplayID)||{}).MiracleName)){nameless.push(r.MiracleID);continue}
-      make('curio',l,{modes:m?[m]:[],tab:i?'all':'other',order:i?-i.Order:1e6+r.MiracleID,index:i,facts:i?[['Entry of the game’s index',i.MiracleHandbookID]]:[['In the game’s index','No']]});
+      make('curio',l,{modes:m?[m]:[],tab:i?'all':no.tab,order:i?-i.Order:1e6+r.MiracleID,index:i,facts:i?[['Entry of the game’s index',i.MiracleHandbookID]]:no.facts});
     }
     const chars=by('RogueTournHexAvatarBaseType','MiracleID'),fact=x=>[...((x.AvatarType||[]).length?[['Path of characters',x.AvatarType.map(p=>({path:p}))]]:[]),...((x.AvatarDamageType||[]).length?[['Type of characters',x.AvatarDamageType.map(p=>({element:p}))]]:[])];
     for(const l of many(rows('RogueTournMiracle'),r=>r.TournMode+'|'+(r.HandbookMiracleID&&tournIndex.has(r.HandbookMiracleID)?r.HandbookMiracleID:'own'+r.MiracleID)).values()){
       const r=l[0],m=ofTourn(r.TournMode),i=tournIndex.get(r.HandbookMiracleID),w=chars.get(r.MiracleID),stars=STARS[r.MiracleCategory],c=r.MiracleCategory;
-      const facts=[...(i?[['Entry of the game’s index',r.HandbookMiracleID]]:[['In the game’s index','No']])];
+      const no=notIn('RogueTournHandbookMiracle'),facts=i?[['Entry of the game’s index',r.HandbookMiracleID]]:no.facts;
       if(w)make('weighted',l,{modes:m?[m]:[],order:r.MiracleID,index:i,facts:[...fact(w),...facts]});
-      else make('curio',l,{modes:m?[m]:[],tab:!i?'other':stars?'stars'+stars:c==='Negative'?'negative':'more',order:r.MiracleID,stars,index:i,facts:[['Rarity',stars?[stars+'★',{small:c}]:c||'–'],...facts]});
+      else make('curio',l,{modes:m?[m]:[],tab:!i?no.tab:stars?'stars'+stars:c==='Negative'?'negative':'more',order:r.MiracleID,stars,index:i,facts:[['Rarity',stars?[stars+'★',{small:c}]:c||'–'],...facts]});
     }
     /* since Season 3 the Weighted Curios are a table of their own; their effect is a stage buff's text (MazeBuff) */
     const hexShown=by('RogueTournHexDisplay','HexDisplayID'),stageBuff=by('stageBuff','ID');
@@ -372,7 +381,7 @@ function universeData(stageAbilities){
       for(const [m,l] of per){
         const all=l.flatMap(x=>dialogues(x.npc).filter(d=>d.progress===x.progress));all.forEach(x=>used.add(key(x)));
         const type=du?(typeName.get(r.TypeDisplayID)||{}).DisplayContent:r.EventType,pic=images.get(r.ImageID);
-        entry(all,{modes:m?[m]:[],tab:type?typeKey(type):'all',tabName:type,order:r.Order??r.Priority??r.EventHandbookID,name:r.EventTitle,index:r,picture:pic&&pic.ImagePath,
+        entry(all,{modes:m?[m]:[],tab:type?typeKey(type):'notype',tabName:type,order:r.Order??r.Priority??r.EventHandbookID,name:r.EventTitle,index:r,picture:pic&&pic.ImagePath,
           facts:[['Type',type?{t:type}:'–'],['Entry of the game’s index',r.EventHandbookID]]});
       }
     }
@@ -386,9 +395,10 @@ function universeData(stageAbilities){
       const m=modeOf.get(group(id)),n=rest.map(x=>names.get(x.d.TalkNameID)).find(n=>n&&said(n.Name));
       if(!n){const t=(graphOf(npcs.get(id).NPCJsonPath)||{}).DialogueType||'';nameless[t]=(nameless[t]||0)+1;continue}
       const pic=images.get(n.ImageID);
-      entry(rest,{modes:m?[m]:[],tab:'other',order:1e6+id,name:n.Name,picture:pic&&pic.ImagePath,facts:[...(said(n.SubName)?[['Type',{t:n.SubName}]]:[]),['In the game’s index','No']]});
+      const no=notIn(table(npcs.get(id))==='RogueTournNPC'?'RogueTournHandBookEvent':'RogueHandBookEvent');
+      entry(rest,{modes:m?[m]:[],tab:no.tab,order:1e6+id,name:n.Name,picture:pic&&pic.ImagePath,facts:[...(said(n.SubName)?[['Type',{t:n.SubName}]]:[]),...no.facts]});
     }
-    for(const x of tabs.values())if(x.kind==='occurrence'&&x.tab!=='other')x.order=-x.n;
+    for(const x of tabs.values())if(x.kind==='occurrence'&&!['other','noindex','notype'].includes(x.tab))x.order=-x.n;
     if(Object.keys(nameless).length)out.nameless=nameless;
   }
 
@@ -403,7 +413,7 @@ function universeData(stageAbilities){
     const no=[...titans.keys()],ofNode=by('RogueTournTitanTalent','ID'),DAY={Day:'Day',Night:'Night'},talents=many(rows('RogueTournTitanTalent'),r=>r.TitanType),boons=many(rows('RogueTournTitanBless'),r=>r.TitanType);
     for(const r of rows('RogueTournTitanBless')){const b=buffAt(r.MazeBuffID,1),t=titans.get(r.TitanType);if(!b)continue;
       const shows=r.BlessBattleDisplayCategoryList||[];
-      add('boon',r.TitanBlessID,{modes:[titanMode],tab:'titan'+r.TitanType,tabName:(t||{}).TitanTitle,tabOrder:no.indexOf(r.TitanType),order:no.indexOf(r.TitanType)*1000+r.TitanBlessLevel*100,stars:r.TitanBlessLevel,name:b.BuffName,icon:b.BuffIcon||(t||{}).RogueTitanTalentIcon,row:r,
+      add('boon',r.TitanBlessID,{modes:[titanMode],tab:'titan'+r.TitanType,tabName:(t||{}).TitanTitle||'Titan '+r.TitanType,tabOrder:no.indexOf(r.TitanType),order:no.indexOf(r.TitanType)*1000+r.TitanBlessLevel*100,stars:r.TitanBlessLevel,name:b.BuffName,icon:b.BuffIcon||(t||{}).RogueTitanTalentIcon,row:r,
         detail:{texts:[{cap:'Effect',levels:[{text:b.BuffDesc,params:nums(b.ParamList),terms:(r.ExtraEffectIDList||[]).length?r.ExtraEffectIDList:undefined}]},...(said(b.BuffSimpleDesc)?[{cap:'Short description',short:true,levels:[{text:b.BuffSimpleDesc,params:nums(b.ParamList)}]}]:[])],
           facts:[['Titan',{k:'titan',id:r.TitanType}],['Level',r.TitanBlessLevel],...(shows.length?[['Shown in battle for',shows.map(x=>DAY[x]||x).join(', ')]]:[])],abilities:abilitiesOf([b]),rows:shown([r,b])}})}
     for(const [id,r] of titans){
@@ -469,12 +479,12 @@ function universeData(stageAbilities){
     for(const r of rows('RogueDLCAeonDice')){const a=aeonOfDie.get(r.AeonDiceID),p=a&&typeRow.get(a.RogueBuffType);
       add('die',r.AeonDiceID,{modes:['sd'],order:a?a.Sort:r.AeonDiceID,name:p?{before:'Audience Die: ',of:p.RogueBuffTypeSubTitle}:undefined,icon:r.DiceIcon,row:r,detail:{texts:[...effectOf('Effect',r.DiceShortDesc,r.DescParam,r.ExtraEffect),...effectOf('At the start',r.DiceStartEffectDesc,r.StartDescParam,r.ExtraEffect)],
         facts:a?[['Path',{type:a.RogueBuffType}]]:[],links:[['Its faces',[...(faces.get(r.AeonDiceID)||[])].sort((x,y)=>x.Sort-y.Sort).map(f=>({k:'face',id:f.AeonSurfaceDiceID}))]],rows:shown([r,a])}})}
-    for(const r of rows('RogueDLCAeonDiceSurface'))add('face',r.AeonSurfaceDiceID,{modes:['sd'],tab:'die'+r.AeonDiceID,tabName:(typeRow.get((aeonOfDie.get(r.AeonDiceID)||{}).RogueBuffType)||{}).RogueBuffTypeSubTitle,tabOrder:(aeonOfDie.get(r.AeonDiceID)||{}).Sort,order:r.AeonDiceID*100+r.Sort,stars:r.Rarity,name:r.DiceSurfaceName,icon:r.DiceSurfaceIcon,row:r,detail:{texts:effectOf('Effect',r.DiceSurfaceDesc,r.DescParam,r.ExtraEffect),
+    for(const r of rows('RogueDLCAeonDiceSurface'))add('face',r.AeonSurfaceDiceID,{modes:['sd'],tab:'die'+r.AeonDiceID,tabName:(typeRow.get((aeonOfDie.get(r.AeonDiceID)||{}).RogueBuffType)||{}).RogueBuffTypeSubTitle||'Die '+r.AeonDiceID,tabOrder:(aeonOfDie.get(r.AeonDiceID)||{}).Sort,order:r.AeonDiceID*100+r.Sort,stars:r.Rarity,name:r.DiceSurfaceName,icon:r.DiceSurfaceIcon,row:r,detail:{texts:effectOf('Effect',r.DiceSurfaceDesc,r.DescParam,r.ExtraEffect),
       facts:[['Die',{k:'die',id:r.AeonDiceID}],['Rarity',r.Rarity+'★']],rows:shown([r])}});
     const tag=by('RogueNousDiceBranchTag','TagID'),values=many(rows('RogueNousDiceBranchValue'),r=>r.BranchID),nous=by('RogueNousAeon','AeonID');
     for(const r of rows('RogueNousDiceBranch')){
       const t=tag.get(r.BranchTag),n=x=>({k:'face',id:x});
-      add('die',r.BranchID,{modes:['gg'],tab:'branch'+r.BranchTag,tabName:t&&t.BranchTagName,tabOrder:r.BranchTag,order:r.BranchID,name:r.BranchName,icon:r.BranchIcon,row:r,detail:{texts:[...effectOf('Initial effect',r.EffectDescParam1,r.ParamValue1,r.EffectExtraDesc),...effectOf('Passive effect',r.EffectDescParam2,r.ParamValue2,r.PassiveEffectExtraDesc),...effectOf('With it',r.EffectDescParam3,r.ParamValue3)],
+      add('die',r.BranchID,{modes:['gg'],tab:'branch'+r.BranchTag,tabName:t&&t.BranchTagName||'Kind '+r.BranchTag,tabOrder:r.BranchTag,order:r.BranchID,name:r.BranchName,icon:r.BranchIcon,row:r,detail:{texts:[...effectOf('Initial effect',r.EffectDescParam1,r.ParamValue1,r.EffectExtraDesc),...effectOf('Passive effect',r.EffectDescParam2,r.ParamValue2,r.PassiveEffectExtraDesc),...effectOf('With it',r.EffectDescParam3,r.ParamValue3)],
         lore:said(r.BranchIntroduction)?r.BranchIntroduction:undefined,facts:[...(t?[['Kind',{t:t.BranchTagName}]]:[]),['Faces it starts with',[r.DefaultUltraSurface,...(r.DefaultCommonSurfaceList||[])].filter(Boolean).map(n)],['Faces the game suggests',(r.SuggestiveSurfaceList||[]).map(n)]],
         table:{head:['Path','Path Boost'],rows:(values.get(r.BranchID)||[]).map(v=>[{type:(nous.get(v.AeonID)||{}).RogueBuffType},{text:v.BranchEffectDesc,params:nums(v.ParamList)}])},rows:shown([r,t,...(values.get(r.BranchID)||[])])}});
     }
@@ -505,7 +515,7 @@ function universeData(stageAbilities){
     if(!e.modes.length)e.modes=[];
   }
   const seen=new Set();for(const e of out){const k=e.kind+':'+e.id;if(seen.has(k))warn.push('two entries with one address: '+k);seen.add(k)}
-  return {modes,entries:out,tabs:[...tabs.values()].sort((a,b)=>KINDS.indexOf(a.kind)-KINDS.indexOf(b.kind)||a.order-b.order),warnings:warn,nameless:out.nameless,absent:{files:[...absent.files],rows:[...absent.rows.values()]},types:Object.fromEntries([...typeRow].map(([k,r])=>[k,{name:r.RogueBuffTypeSubTitle,icon:r.RogueBuffTypeIcon,order:pathOrder(k)}]))};
+  return {modes,entries:out,tabs:[...tabs.values()].sort((a,b)=>KINDS.indexOf(a.kind)-KINDS.indexOf(b.kind)||a.order-b.order),warnings:warn,nameless:out.nameless,lacks:lacksOf(),absent:{files:[...absent.files],rows:[...absent.rows.values()]},types:Object.fromEntries([...typeRow].map(([k,r])=>[k,{name:r.RogueBuffTypeSubTitle,icon:r.RogueBuffTypeIcon,order:pathOrder(k)}]))};
 }
 
 /* ----- the files for the browser ----- */
@@ -526,16 +536,18 @@ function universeFiles(u){
     const k=e.kind+'|'+first(e),last=pieces[pieces.length-1];if(!last||last.k!==k||last.list.length>=(PIECE_OF[e.kind]||PIECE)){pieces.push({k,list:[]});raw.push([])}
     const p=pieces[pieces.length-1],{rows,...d}=e.detail;where.set(e,[pieces.length-1,p.list.length]);p.list.push(d);raw[raw.length-1].push(rows.map(([t,r])=>[t,own(r)]));
   }
-  const index={kinds:KINDS,modes:u.modes.map(m=>({key:m.key,season:m.season,icon:m.icon})),tabs:u.tabs.map(t=>[KINDS.indexOf(t.kind),t.tab]),types:Object.fromEntries(Object.entries(u.types).map(([k,t])=>[k,t.icon])),nameless:u.nameless,
+  const index={kinds:KINDS,modes:u.modes.map(m=>({key:m.key,season:m.season,icon:m.icon})),tabs:u.tabs.map(t=>[KINDS.indexOf(t.kind),t.tab]),types:Object.fromEntries(Object.entries(u.types).map(([k,t])=>[k,t.icon])),nameless:u.nameless,lacks:u.lacks,
     kind:list.map(e=>KINDS.indexOf(e.kind)),id:list.map(e=>e.id),mode:list.map(e=>e.modes.reduce((n,m)=>n|1<<no.get(m),0)),tab:list.map(e=>tabNo.get(e.kind+'|'+e.tab)),stars:list.map(e=>e.stars||0),icon:list.map(e=>e.icon||''),
     piece:list.map(e=>where.get(e)[0]),at:list.map(e=>where.get(e)[1]),abilities:list.map(e=>e.detail.abilities?1:0).join(''),kept:Object.fromEntries(list.map((e,i)=>[i,e.kept]).filter(x=>x[1]))};
   const of=list.map(e=>{const {rows,refs,...d}=e.detail;return [...textsIn(d)].map(([k,t])=>{if(!words.has(k))words.set(k,[words.size,t]);return words.get(k)[0]})});
   const newest=u.modes[0]&&u.modes[0].key,kinds=KINDS.filter(k=>list.some(e=>e.kind===k&&e.modes.includes(newest)));
   return {list,index,kinds,pieces:pieces.map(p=>p.list),raw,words:[...words.values()].map(x=>x[1]),of};
 }
+/* a mode's short and long name; a season whose name can't be found goes by its number */
+const modeNames=m=>[seasonName(m)||(m.season?'Season '+m.season:''),gameName(m.season?m.name:m.long)||(m.season?(gameName(m.of)||'Divergent Universe')+', season '+m.season:'')];
 /* a name in the current language: a text, words of ours, or both */
 const nameOf=x=>!x?'':typeof x==='string'?x:x.of?(gameName(x.of)?(x.before||'')+gameName(x.of)+(x.after||''):''):gameName(x)||'';
-const universeNames=(u,files)=>({names:files.list.map(e=>nameOf(e.name)),tabs:u.tabs.map(t=>nameOf(t.name)),modes:u.modes.map(m=>[seasonName(m),gameName(m.season?m.name:m.long)||'']),types:Object.fromEntries(Object.entries(u.types).map(([k,t])=>[k,gameName(t.name)||''])),intro:Object.fromEntries(u.modes.filter(m=>said(m.intro)).map(m=>[m.key,text(m.intro)]))});
+const universeNames=(u,files)=>({names:files.list.map(e=>nameOf(e.name)),tabs:u.tabs.map(t=>nameOf(t.name)),modes:u.modes.map(modeNames),types:Object.fromEntries(Object.entries(u.types).map(([k,t])=>[k,gameName(t.name)||''])),intro:Object.fromEntries(u.modes.filter(m=>said(m.intro)).map(m=>[m.key,text(m.intro)]))});
 /* "Divergent Universe: Protean Hero" as "Protean Hero"; the others have a short name of their own */
 function seasonName(m){
   const name=gameName(m.name)||'',of=m.season&&gameName(m.of);

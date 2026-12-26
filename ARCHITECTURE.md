@@ -370,6 +370,16 @@ folder changes nothing, with these exceptions:
   shows for that text.
 - `SkillTreePointPreset_*.json` (skill-tree presets of trial characters) are recognised by content.
 - Files it does not recognise are listed on the home page under "Source files not used".
+- **What is not there** (user, 2026-12-26: "the site does work properly if data from SU/DU or any of the other newly added sections is missing
+  right ?"; before: "make sure this doesn't fall apart if old files are not included"): a page leaves out what needs a missing table or file, and all others
+  stay as they are. A sentence must not turn a missing table into a statement about the game: not "It has no description in the data" or "In the
+  game's index: No", but which table is not in the data folder. Pages see what there is by the names in `getBoot().counts` (a kind without a file has no
+  entry), the build by `S.tables`. A link whose page needs a file that is missing is plain text (`partLink` in `ui/autoorder.js`), or leads to "Nothing
+  here" (`itemLink` in `ui/items.js`), but is never dead. Checked with copies of the site: ten whose data folder lacked a whole section
+  (Simulated and Divergent Universe, each of the two, their dialogues, autoplay, the Survival Index with the factions, the enemies' AI files, items and
+  stories, the Currency Wars tables since the Advantage Layout, all of these), one without the folders of old versions, and 36 in which each of the 158 tables
+  of these sections was missing twice, always with others; in each 1,507 pages of all kinds were opened. A new table should go through the same: build without it, and
+  read the pages that use it.
 
 The site was built and tested with a hand-picked data folder (tables, the configs and ability files it uses, and the
 TextMaps of 13 languages). Pointing `dataDir` at a whole game data dump has not been tried: it would bring thousands of
@@ -1224,6 +1234,10 @@ abilities, …}`; they are loaded when the section is opened and stay out of the
   under each choice what follows it. For 527 of the 3,950 choices of 4.8, mostly those with odds, no file says what follows; the page says so, and lists the outcomes
   that only events lead to ("12 outcomes without a choice that leads there"). In a choice's text, `#2`, `#5`, `#6`, `#7` are its `DescValue` to `DescValue4`, `#1` one
   of several words (`DynamicMap`); since Season 3 a row of `RogueDialogueOption` has them in order. A task of a kind that the reader does not know is named on the page.
+- **Missing tables and files:** all of the section's are optional. `lacksOf` lists the tables, and the files that tables name, that the data folder lacks: the
+  landing page and the lists say it in a folded note, the build in a warning. With all files of a version there is none. Whether an entry is in the game's index is "Not
+  known" without the index's table (`notIn`; group "Index not in the data folder"), an index entry without its type is in "Type not in the data folder", and
+  groups whose name is missing are "Path 129", "Die 1", "Kind 2". A season whose name can't be found is "Season 3".
 - **Files that no table names** are left out: 45 of occurrences in 4.8 (`Config/Level/Rogue/RogueNPC`). 18 of them would be occurrences that Protean Hero does not have
   here, and 4 such of Unknowable Domain, with names of other modes' (Nomadic Miners, The Cremators, …). Nothing says whether they are in the game.
 - **What kind of Domain an occurrence appears in** is not shown: no file says it (looked for at length, 2026-12), and it differs between modes. The type is what the

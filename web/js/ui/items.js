@@ -31,10 +31,11 @@ function openItems(category,query=''){
 }
 /* the address of the table, for the path above a page's title */
 const itemsAddress=category=>'#/search?show=items'+(category?'&category='+category:'');
-/* a link to an item by its ID, where its name is known without the items: they are loaded when it is clicked */
+/* a link to an item by its ID, where its name is known without the items: they are loaded when it is clicked. An item that is not
+   among them (its table can be missing) gets the page that says so */
 const itemLink=(id,label,icon)=>{
   const kids=[imgEl(icon,'','thumb'),label||'Item '+id];
-  return hasItems()?h('button',{class:'link',title:'Item '+id,onclick:()=>{const e=itemById(id);if(e)openEntity(e)}},kids):h('span',{title:'Item '+id},kids);
+  return hasItems()?h('button',{class:'link',title:'Item '+id,onclick:()=>{const e=itemById(id);if(e)openEntity(e);else location.hash='#/items/'+id}},kids):h('span',{title:'Item '+id},kids);
 };
 /* an item of a reward (RewardData: core/cwseason.js questReader, core/items.js rewardReader): a link with how many; the stars, level and
    Superimposition where they say something */
@@ -106,7 +107,7 @@ function itemPage(en){
   if(desc!==undefined)out.append(h('div',{class:'cap'},desc===lore?'Description and lore':'Description'),textBody(r.ItemDesc));
   if(lore!==undefined&&lore!==desc)out.append(h('div',{class:'cap'},'Lore'),prose(lore));
   if(about)out.append(...about);
-  if(desc===undefined&&lore===undefined&&!about)out.append(h('p',{class:'mute'},'It has no description in the data.'));
+  if(desc===undefined&&lore===undefined&&!about)out.append(h('p',{class:'mute'},book&&!Object.hasOwn(getBoot().counts,'bookSeries')?'Its description is in BookSeriesConfig, which is not in the data folder.':'It has no description in the data.'));
   if(choices)out.append(h('p',{class:'small mute'},'The player chooses a wording in these texts. Shown is the first; there '+(choices.length>1||choices[0].length>2?'are':'is')+': '+choices.map(l=>l.map(gameName).filter(Boolean).map(t=>'“'+t+'”').join(', ')).join('; ')+'.'));
   if(book)out.append(h('div',null,bookText(book)));
   if(gives)out.append(h('div',null,gift(gives)));

@@ -47,7 +47,7 @@ function factionFact(en){
   const {of,later}=profileOf(en),[now,...then]=factionsOf(en);if(!now)return [];
   const first=of&&S.ents.find(x=>x.group==='Characters'&&x.id===of),small=(...x)=>h('span',{class:'mute small'},x),name=x=>x.faction?text(x.faction):h('span',{class:'mute'},'number '+x.camp+', which has no name in the data');
   return [h('dt',{class:'add'},'Faction'),h('dd',{class:'add'},name(now),then.length?small(' at first'):null,first?small(' taken from ',entityLink(first),', the same character; the data has none for this Path'):null,
-    then.map(x=>h('div',null,name(x),small(' '+(unlockWords(x.unlock)||'Later; the data does not say what unlocks it')))),
+    then.map(x=>h('div',null,name(x),small(' '+(unlockWords(x.unlock)||'Later; what unlocks it is not in the data folder')))),
     later===null?h('div',{class:'mute small'},'Whether it changes during the story could not be read from the data (AtlasAvatarChangeInfo).'):null)];
 }
 function introFact(en){const {intro}=profileOf(en);return intro?[h('dt',{class:'add intro'},'Character Introduction'),h('dd',{class:'add intro'},prose(richText(intro)))]:[]}

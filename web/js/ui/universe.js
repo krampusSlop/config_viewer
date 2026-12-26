@@ -26,6 +26,8 @@ const plain=x=>noTags(gameName(x)||'').replace(/\\n/g,' ');
 
 /* ----- modes ----- */
 const modeOf=key=>uniModes().find(m=>m.key===key),modeName=key=>key===ALL_MODES?'all modes':modeOf(key).name,longName=key=>key===ALL_MODES?'All modes':modeOf(key).long;
+/* a season's long name with its number, which a season without a name has already (core/universe.js modeNames) */
+const withSeason=m=>m.season&&!m.long.endsWith(' '+m.season)?m.long+' (season '+m.season+')':m.long;
 /* short forms for the entries' lines when all modes are together */
 const SHORT={su:'SU',sd:'SD',gg:'G&G',ud:'UD'},shortOf=key=>SHORT[key]||(modeOf(key).season?'DU '+modeOf(key).season:key);
 const modesText=e=>e.un.modes.length?e.un.modes.map(modeName).join(', '):'no mode given';
@@ -57,7 +59,7 @@ function modeSelect(){
 /* the modes as buttons: the seasons of Divergent Universe, the modes of Simulated Universe, and all together */
 function modePicker(){
   const now=uniMode(),all=uniModes(),btn=(key,label,title)=>h('button',{class:now===key?'on':'','aria-pressed':String(now===key),title,onclick:()=>{if(now!==key)chooseMode(key)}},label);
-  const line=(label,kids)=>kids.length?h('div',{class:'row versions unimodes',role:'group','aria-label':label},h('span',{class:'small mute'},label),kids):null,of=l=>l.map(m=>btn(m.key,m.name,m.season?m.long+' (season '+m.season+')':m.long));
+  const line=(label,kids)=>kids.length?h('div',{class:'row versions unimodes',role:'group','aria-label':label},h('span',{class:'small mute'},label),kids):null,of=l=>l.map(m=>btn(m.key,m.name,withSeason(m)));
   return [line('Divergent Universe',of(all.filter(m=>m.season))),line('Simulated Universe',of(all.filter(m=>!m.season))),line('Both',[btn(ALL_MODES,'All modes','Everything together; short forms say which mode an entry belongs to')])];
 }
 
@@ -218,6 +220,11 @@ function nameless(){
   const l=Object.entries(uniInfo().nameless||{}),n=l.reduce((a,[,c])=>a+c,0);
   return n?' '+n+' more in the files of all modes have no name there and no page here ('+l.map(([k,c])=>c+(k?' of the type “'+k+'”':' without a type')).join(', ')+').':'';
 }
+/* what of the section's files the data folder lacks (core/universe.js lacksOf); nothing where it has all */
+function lacking(){
+  const l=uniInfo().lacks;if(!l)return null;const n=l.files.reduce((a,x)=>a+x[1],0),what=[l.tables.length?plural(l.tables.length,'table','tables'):null,n?plural(n,'file','files')+' that the tables name':null].filter(Boolean).join(' and ');
+  return folded('unilacks','Not in the data folder: '+what+'. What needs them is left out or incomplete',()=>h('div',{class:'inset small'},l.tables.length?h('p',null,'Tables: ',l.tables.join(', '),'.'):null,n?h('p',null,'Files in ',l.files.map(([d,c])=>d+' ('+c+')').join(', '),'.'):null));
+}
 /* what a category's page says above its table; how it is known which mode an entry belongs to is on the landing page */
 const INTRO={
   blessing:()=>'Where a value has two numbers (20%/30%), the second is that of the enhanced Blessing.',
@@ -238,11 +245,11 @@ const INTRO={
   talent:()=>'The upgrades that stay between runs, one page for each tree.',
 };
 function kindHome(kind){
-  const list=entriesOf(kind),K=KIND[kind];if(!list.length)return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},'None in '+longName(uniMode())+'.'));
+  const list=entriesOf(kind),K=KIND[kind];if(!list.length)return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},uniEnts().some(e=>e.un.kind===kind)?'None in '+longName(uniMode())+'.':'The site has none: their tables or files are not in the data folder, or it can’t read them.'),lacking());
   const groups=tabsOf(kind).map(t=>[t,list.filter(e=>e.un.tab===t.tab)]).filter(x=>x[1].length);
   /* the pieces of every table at once */
   mapAll(list,pageOf);
-  return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},plural(list.length,K.one,K.title)+' in '+longName(uniMode())+(groups.length>1?' ('+groups.map(([t,l])=>tabName(kind,t.tab)+' '+l.length).join(', ')+')':'')+'. ',INTRO[kind](list),' ',h('button',{class:'link',onclick:()=>filterBy({show:kind})},'Filter them on the search page'),'.'),
+  return h('div',null,h('h2',null,K.title),h('p',{class:'mute'},plural(list.length,K.one,K.title)+' in '+longName(uniMode())+(groups.length>1?' ('+groups.map(([t,l])=>tabName(kind,t.tab)+' '+l.length).join(', ')+')':'')+'. ',INTRO[kind](list),' ',h('button',{class:'link',onclick:()=>filterBy({show:kind})},'Filter them on the search page'),'.'),lacking(),
     groups.map(([t,l])=>[h('h3',{class:'plothead'},tabName(kind,t.tab)+' ('+l.length+')',' ',h('button',{class:'link small',onclick:()=>showGroup(kind,t.tab)},'in the sidebar')),uniTable(kind,l)]));
 }
 /* how the pages were made, and how sure each part is (the user wants every conclusion with its reason) */
@@ -264,10 +271,10 @@ function uniHome(){
     h('div',null,l.slice(0,6).map(e=>h('button',{class:'item',onclick:()=>openUni(e)},imgEl(e.icon,'','thumb'),e.label,same(e)?h('span',{class:'mute small'},' '+e.id):null,modeTag(e)))),
     h('button',{class:'link small',onclick:()=>showGroup(k,l[0].un.tab)},'Show them in the sidebar'))};
   return h('div',null,h('h2',null,TITLE),modePicker(),
-    h('p',{class:'mute'},longName(mode)+(M&&M.season?' (season '+M.season+')':'')+'. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:uniSearch},'search page'),', also in descriptions and dialogues.'),
+    h('p',{class:'mute'},(M?withSeason(M):longName(mode))+'. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:uniSearch},'search page'),', also in descriptions and dialogues.'),
     h('nav',{class:'chips cwcats','aria-label':'Categories'},kinds.map(([k,l])=>h('button',{title:'All of '+longName(mode)+', in a table',onclick:go(k)},KIND[k].title,h('span',{class:'mute'},' '+l.length)))),
     M&&M.intro?folded('uniintro|'+mode,'What the game says about '+M.long,()=>gameText(M.intro,[],[])):null,
-    folded('unibasis','How this is read, and how sure it is',basis),
+    lacking(),folded('unibasis','How this is read, and how sure it is',basis),
     h('div',{class:'cards'},kinds.map(card)));
 }
 
@@ -356,11 +363,11 @@ function overview(e,d){
   const same=namesakes(e),pic=imgEl(d.picture,e.label,'unipic');
   return h('div',null,pic,titled(long),short.length?folded('unishort|'+e.key,'Short description',()=>h('div',null,short.map(block))):null,
     facts([['Mode',e.un.modes.length?e.un.modes.map(longName).join(', '):'The data does not say which'],...(d.needs?[['Blessings it needs',value(d.needs)]]:[]),...(d.facts||[]).map(([k,v])=>[k,value(v)]),['ID',h('span',{class:'mono'},String(e.id))],
-      same.length?['Same name in other modes',same.map((x,i)=>[i?', ':'',link(x,modesText(x))])]:[undefined]]),
+      same.length?['Same name in other modes',same.map((x,i)=>[i?', ':'',link(x,modesText(x)),same.some(y=>y!==x&&modesText(y)===modesText(x))?h('span',{class:'mute small'},' '+x.id):null])]:[undefined]]),
     d.grid?grid(d.grid,d.refs):null,(d.links||[]).map(([k,l])=>listed(e,k,l)),d.table?[h('h3',null,d.table.head[1]),grid(d.table,d.refs)]:null,
     d.versions?[h('h3',null,'Its versions ('+d.versions.length+')'),h('p',{class:'small mute'},'The game’s index has one entry for all of these.'),h('table',{class:'unitable'},h('thead',null,h('tr',null,['Name','Effect','ID'].map(x=>h('th',null,x)))),
       h('tbody',null,d.versions.map(v=>h('tr',null,h('td',null,imgEl(v.icon,'','thumb'),plain(v.name)),h('td',{class:'small'},v.texts.filter(t=>!t.short).map(t=>levelsText(t,d.refs))),h('td',{class:'mono nw'},String(v.id))))))]:null,
-    d.nodes?[h('h3',null,'Nodes ('+d.nodes.length+')'),nodesTable(d.nodes,d.refs)]:null,
+    d.nodes&&d.nodes.length?[h('h3',null,'Nodes ('+d.nodes.length+')'),nodesTable(d.nodes,d.refs)]:null,
     d.lore?[h('h3',null,'Story'),uniText(d.lore,{refs:d.refs})]:null,storyParts(e,d),
     folded('uniraw|'+e.key,'Raw data',()=>tableData(rawOf(e))));
 }

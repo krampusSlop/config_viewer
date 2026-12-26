@@ -21,8 +21,10 @@ const listed=(items,last='and')=>items.flatMap((x,i)=>[i?(i===items.length-1?' '
 const entry=(group,id)=>S.ents.find(e=>e.group===group&&e.id===id),labelOf=(group,id)=>(entry(group,id)||{}).label||(group==='Battle Events'?'Battle Event ':'')+id;
 
 /* ----- the page of Mechanics, opened at one of its parts ----- */
-function openPart(id){const e=S.ents.find(x=>x.group==='Mechanics'&&x.id==='autoplay');if(!e)return;openEntity(e);afterRender(()=>{const x=document.getElementById(id);if(x){x.scrollIntoView({block:'start'});settlePlace()}})}
-const partLink=(id,label,title)=>h('button',{class:'link',title:title||'Opens the page Autoplay in Mechanics',onclick:()=>openPart(id)},label);
+/* it is only there with both of its files (core/mechanics.js): without it, no links to it */
+const partPage=()=>S.ents.find(x=>x.group==='Mechanics'&&x.id==='autoplay');
+function openPart(id){const e=partPage();if(!e)return;openEntity(e);afterRender(()=>{const x=document.getElementById(id);if(x){x.scrollIntoView({block:'start'});settlePlace()}})}
+const partLink=(id,label,title,mono)=>partPage()?h('button',{class:mono?'link mono':'link',title:title||'Opens the page Autoplay in Mechanics',onclick:()=>openPart(id)},label):h('span',{class:mono?'mono':null,title},label);
 
 /* ----- the kinds of Ultimates ----- */
 const DEFAULT='PROG_Default';
@@ -148,7 +150,7 @@ const haveTag=(n,group)=>[...new Map((tagInfo(n).has||[]).filter(([g])=>g===grou
 /* a tag; hover: who has it */
 function tagNode(n){
   const l=haveTag(n,'Characters').map(x=>x[0]),s=[...new Set((tagInfo(n).sets||[]).map(x=>isObj(x.value)&&!x.value.IsDynamic?fmt((x.value.FixedValue||{}).Value||0):null).filter(x=>x!==null))];
-  return h('button',{class:'link mono',title:(l.length?l.length+' characters have it: '+l.join(', ')+'.':'No character has it.')+(s.length?' Abilities set it to '+s.join(', ')+'.':'')+' Opens the list of all tags.',onclick:()=>openPart('aptag-'+n)},n);
+  return partLink('aptag-'+n,n,(l.length?l.length+' characters have it: '+l.join(', ')+'.':'No character has it.')+(s.length?' Abilities set it to '+s.join(', ')+'.':'')+(partPage()?' Opens the list of all tags.':''),true);
 }
 function tagTable(){
   const x=data(),HEAD=['Tag','Who has it','Rules of autoplay that ask for it','Abilities that set or ask it'],NONE=()=>h('span',{class:'mute'},'—');

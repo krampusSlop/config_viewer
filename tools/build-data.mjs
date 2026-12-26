@@ -214,6 +214,7 @@ async function build(id,tmp,log){
   const {universeData,universeFiles,universeNames,universeWords,textsWithTerms}=await imp('universe.js'),uni=universeData((await imp('cwmore.js')).stageAbilities),uniFiles=uni&&universeFiles(uni);
   if(uni){
     for(const w of uni.warnings)log('warning: Simulated and Divergent Universe: '+w);
+    if(uni.lacks)log('warning: Simulated and Divergent Universe: not in the data folder, what needs them is left out or incomplete: '+[uni.lacks.tables.length?'tables '+uni.lacks.tables.join(', '):'',...uni.lacks.files.map(([d,n])=>n+' files of '+d)].filter(Boolean).join('; '));
     write('universe/index',uniFiles.index);write('universe/words',uniFiles.of);gatherImages([uniFiles.index,uniFiles.pieces,uniFiles.raw]);
     uniFiles.pieces.forEach((p,n)=>{write('universe/'+n,p);writeText('universe/'+n,p);write('universe/raw/'+n,uniFiles.raw[n]);writeText('universe/raw/'+n,uniFiles.raw[n],p)});
     log('  Simulated and Divergent Universe: '+uniFiles.list.length+' entries in '+uniFiles.pieces.length+' files');
