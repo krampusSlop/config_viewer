@@ -6080,6 +6080,9 @@
  "-1668338764": [
   "MDF_DamageDownRatio"
  ],
+ "-1668138380": [
+  "MDF_ShieldIceDamageResistance"
+ ],
  "-1667871944": [
   "#Skill03_P1_BreakDamageAddedRatioConvert"
  ],
@@ -6727,6 +6730,9 @@
  ],
  "-1616521415": [
   "_Charged"
+ ],
+ "-1616352847": [
+  "MDF_ShieldCommonResistance"
  ],
  "-1615732966": [
   "_Lv4BattleEventSpeed"
@@ -9146,6 +9152,9 @@
  "-1428926611": [
   "#SkillEquip_P2_DotDamageAddedRatio"
  ],
+ "-1428914617": [
+  "MDF_TeamBlockPercent"
+ ],
  "-1428878770": [
   "SkillP01_P1_DamageAdded_Count"
  ],
@@ -9364,6 +9373,9 @@
  ],
  "-1411810488": [
   "DamageType_Flag_20016"
+ ],
+ "-1411713971": [
+  "@ChangeValue"
  ],
  "-1411668191": [
   "RainBowValue"
@@ -10699,6 +10711,12 @@
  ],
  "-1310186686": [
   "#Skill02_P4_EmergencyGain"
+ ],
+ "-1309888788": [
+  "@MaxHP"
+ ],
+ "-1309888777": [
+  "@MaxSP"
  ],
  "-1309867864": [
   "_MaxSP"
@@ -12626,6 +12644,9 @@
  "-1148562982": [
   "DV_FantasticStory_PlusAbility_2067_ADF_3"
  ],
+ "-1148494254": [
+  "_StoryWin"
+ ],
  "-1148346217": [
   "_RS_FirstTurnBarrierDone"
  ],
@@ -13517,6 +13538,9 @@
  "-1073855680": [
   "#SkillP01_P2_Weaken"
  ],
+ "-1073176676": [
+  "@MaxSpecialSP"
+ ],
  "-1072469946": [
   "Skill03_HaloLifeTime"
  ],
@@ -14105,6 +14129,9 @@
  "-1030513106": [
   "MDF_Weight_01"
  ],
+ "-1030509054": [
+  "_LinkNumber"
+ ],
  "-1030155919": [
   "MDF_AllDamageReduce_Sub"
  ],
@@ -14566,6 +14593,12 @@
  ],
  "-1000847761": [
   "#Skill03_P1_Layer"
+ ],
+ "-1000084691": [
+  "@CurrentHP"
+ ],
+ "-1000084664": [
+  "@CurrentSP"
  ],
  "-999987091": [
   "#SkillP01_P4_SpeedRatio"
@@ -17725,6 +17758,9 @@
  ],
  "-741973777": [
   "MDF_StarSpeed"
+ ],
+ "-741675534": [
+  "MDF_ShieldImaginaryDamageResistance"
  ],
  "-741625860": [
   "#SkillTree_PointB1_P3_PercentageRatio"
@@ -21277,6 +21313,9 @@
  ],
  "-456108482": [
   "#PassiveSkill04_P10_HPLockRatio"
+ ],
+ "-456045141": [
+  "MDF_ShieldThunderDamageResistance"
  ],
  "-455908924": [
   "ATK_Ratio"
@@ -26927,6 +26966,9 @@
  "-9482389": [
   "SummonMonsterHP"
  ],
+ "-9465014": [
+  "MDF_ShieldQuantumDamageResistance"
+ ],
  "-9306705": [
   "#Skill03_P2_ShieldValue"
  ],
@@ -28792,6 +28834,9 @@
  ],
  "132222339": [
   "ADF_Hunt_MaxLayer"
+ ],
+ "132466803": [
+  "MDF_ShieldFireDamageResistance"
  ],
  "132666206": [
   "_CurrentTargetDamageTotal"
@@ -32050,6 +32095,9 @@
  ],
  "375104091": [
   "MDF_dirty_part_num"
+ ],
+ "375175611": [
+  "MDF_ShieldWindDamageResistance"
  ],
  "375203163": [
   "FluteButtonState"
@@ -35443,6 +35491,9 @@
  ],
  "654000212": [
   "#Skill02_P2_BreakDamage"
+ ],
+ "654174730": [
+  "MDF_SingleBlockStyle"
  ],
  "654337656": [
   "Self_Killer_AfterSkill"
@@ -40022,6 +40073,9 @@
  "1010727654": [
   "#PassiveSkillInitiate_P4_ARankAward"
  ],
+ "1011383664": [
+  "MDF_ShieldPhysicalDamageResistance"
+ ],
  "1011465410": [
   "#Skill02_P4_BeingAttackRatio"
  ],
@@ -40363,6 +40417,9 @@
  ],
  "1038897348": [
   "MonsterWaveID"
+ ],
+ "1039142883": [
+  "@CurrentSpecialSP"
  ],
  "1039671212": [
   "TDF_TotalStanceDamageOnTarget"
@@ -43546,6 +43603,9 @@
  ],
  "1284203464": [
   "#SkillPC01_P1_InitialLayer"
+ ],
+ "1284679918": [
+  "PerformanceInstanceGuid"
  ],
  "1285269603": [
   "#SkillMaze_P1_Frozen_Chance"
