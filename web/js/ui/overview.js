@@ -16,6 +16,7 @@ import {need} from '../core/remote.js';
 import {itemLink} from './items.js';
 import {stars} from './farm.js';
 import {gameName} from '../core/entities.js';
+import {hasJoins, joinLines} from './autoorder.js';
 
 /* a Battle Event's own texts (BattleEventConfig), #1, #2, … filled from its ParamList: the description (DescrptionText,
    a text key) and the action bar's (ActionBarDescrptionText), the latter only where its wording differs (for 120 of
@@ -73,6 +74,8 @@ function overview(en){
     const defs=uniqueBy(cr.defs,d=>d.name);
     if(defs.length)f('Created in',h('span',null,defs.map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
     if(!cr.monsters.length&&!defs.length)f('Created by',h('span',{class:'mute'},'no fixed EventID for it in the abilities (it may be created by a stage, or by an ID from a parameter)'));
+    /* in which step of the start of a fight, before or after the characters (user, 2026-12-26) */
+    if(hasJoins())facts.push(h('dt',{class:'add'},'Joins the fight'),h('dd',{class:'add joinlines'},joinLines(en.id)));
   }
   /* enemies that turn a character into this event character */
   const givers=en.group==='Characters'&&en.sub==='Event'?characterGivers(en.id):{monsters:[],defs:[]},turned=givers.defs.length>0;

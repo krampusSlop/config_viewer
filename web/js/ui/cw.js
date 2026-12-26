@@ -3,7 +3,7 @@
    Armor pages (#/cw/plot-armor/ID) and the section's search page with filters (#/cw/search). Model: core/cw.js. */
 import {S} from '../core/state.js';
 import {rows, text, richText} from '../core/text.js';
-import {val, stem} from '../core/decode.js';
+import {val, stem, isObj} from '../core/decode.js';
 import {isLoaded, need, load, Pending, mapAll} from '../core/remote.js';
 import {ALL_SEASONS, tabOf, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, hasVersions, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
 import {skillRows, levelsOf, rowAtLevel, pickRow, linkedEntities, entityLink} from '../core/queries.js';
@@ -23,8 +23,10 @@ import {kindOrder, kindHome, kindPage, kindTable, kindWhy, kindLink, QUALITY_NAM
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {seasonPage} from './cwseason.js';
 import {servantPage} from './cwservants.js';
+import {AUTO_TABS, isAutoTab, versionAutoplay} from './autoplay.js';
+import {hasAutoTabs} from '../core/autoplay.js';
 
-const CW_TAB_KEYS=['overview','abilities','recipes','text','offfield','table'];
+const CW_TAB_KEYS=['overview','abilities','recipes','text','autoplay','aifile','offfield','table'];
 /* landing pages: the section's (equipment), Plot Armor's, the characters', each kind's of core/cwmore.js, and the pages that are
    not lists of entries (core/cwseason.js: the gambits, Ascension Levels, the guides, Expected Profit) */
 const VIEWS=['home','equipment','plot','chars',...KINDS,...PAGES];
@@ -316,18 +318,18 @@ function roleSwitches(en,v,tab,perStar=true){
   const sides=!['offfield','table'].includes(tab)&&en.cw.versions.length>1?h('div',{class:'versions',role:'group','aria-label':'On-Field or Off-Field'},en.cw.versions.map(x=>{const on=x===v;
     return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(!on){S.cwVersion[en.key]=x;render()}}},VERSION_NAME[x])})):null;
   /* stars: the skills (and their values) differ by star */
-  const star=roleStar(en),stars=perStar&&['abilities','text'].includes(tab)&&en.cw.stars.length>1?h('div',{class:'versions',role:'group','aria-label':'Star'},en.cw.stars.map(n=>{const on=n===star;
+  const star=roleStar(en),stars=(perStar&&['abilities','text'].includes(tab)||isAutoTab(tab)&&v==='Front'&&isObj(en.auto))&&en.cw.stars.length>1?h('div',{class:'versions',role:'group','aria-label':'Star'},en.cw.stars.map(n=>{const on=n===star;
     return h('button',{class:on?'on':'','aria-pressed':String(on),title:n+'-star'+(isServantEntry(en)?'':' (GridFightRoleStar)'),onclick:()=>{if(!on){S.cwStar[en.key]=n;render()}}},n+'★')})):null;
   return costs||sides||stars?h('div',{class:'row cwpair cwswitch'},costs,sides,stars):null;
 }
 function rolePage(en){
   const season=seasonOf(en),v=roleVersion(en),head=h('div',{class:'head'}),pic=imgEl(en.icon,en.label,'portrait');if(pic)head.append(pic);
-  const offField=en.cw.versions.includes('Back'),special=tableName(en),tab=['abilities','text'].includes(S.tab)||offField&&S.tab==='offfield'||special&&S.tab==='table'?S.tab:'overview';
+  const offField=en.cw.versions.includes('Back'),special=tableName(en),tab=['abilities','text'].includes(S.tab)||hasAutoTabs(en)&&isAutoTab(S.tab)||offField&&S.tab==='offfield'||special&&S.tab==='table'?S.tab:'overview';
   head.append(h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},[en.cw.cost+'-Cost Character',en.cw.versions.length>1?(['offfield','table'].includes(tab)?versionsText(en):VERSION_NAME[v]):VERSION_NAME[en.cw.versions[0]]+' only','Season '+season].join(' · '))));
-  const tabs=h('div',{class:'tabs',role:'tablist'},[['overview','Overview'],['abilities','Abilities'],['text','Skill text'],...(offField?[['offfield','Off-Field Eidolon/Light Cone']]:[]),...(special?[['table',special]]:[])].map(([k,l])=>h('button',{class:tab===k?'on':'',role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
+  const tabs=h('div',{class:'tabs',role:'tablist'},[['overview','Overview'],['abilities','Abilities'],['text','Skill text'],...(hasAutoTabs(en)?AUTO_TABS:[]),...(offField?[['offfield','Off-Field Eidolon/Light Cone']]:[]),...(special?[['table',special]]:[])].map(([k,l])=>h('button',{class:tab===k?'on':'',role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
   /* the version at the chosen star: its config and skills (core/cw.js roleView) */
-  const view=roleView(en,v,roleStar(en));
-  return h('div',null,head,roleSwitches(en,v,tab),tabs,tab==='abilities'?roleAbilities(view):tab==='text'?roleSkillText(view):tab==='offfield'?roleOffField(en):tab==='table'?roleTablePage(en,season):roleOverview(en,v,season));
+  const view=()=>roleView(en,v,roleStar(en));
+  return h('div',null,head,roleSwitches(en,v,tab),tabs,tab==='abilities'?roleAbilities(view()):tab==='text'?roleSkillText(view()):isAutoTab(tab)?versionAutoplay(tab,en,v,roleStar(en)):tab==='offfield'?roleOffField(en):tab==='table'?roleTablePage(en,season):roleOverview(en,v,season));
 }
 function roleAbilities(view){
   const w=view.cwv;

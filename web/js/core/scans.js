@@ -1,9 +1,9 @@
-import {isObj, val} from './decode.js';
+import {isObj, val, evaluate} from './decode.js';
 import {S} from './state.js';
 import {uniqueBy} from './entities.js';
 
-/* a fixed Battle Event ID of a CreateBattleEvent task, or null */
-const createdEventId=o=>/CreateBattleEvent$/.test(o.$type||'')&&isObj(o.EventID)&&!o.EventID.IsDynamic?Number(val(o.EventID.FixedValue))||null:null;
+/* the Battle Event ID of a CreateBattleEvent task, or null where it needs an input. Some are written as a formula that holds only the number (96101) */
+const createdEventId=o=>/CreateBattleEvent$/.test(o.$type||'')&&isObj(o.EventID)?Number(o.EventID.IsDynamic?evaluate(o.EventID,new Map()):val(o.EventID.FixedValue))||null:null;
 /* the character that an AttachAvatarChange task turns a character into (a fixed NewAvatarID), or null */
 const newCharacterId=o=>/AttachAvatarChange$/.test(o.$type||'')&&isObj(o.NewAvatarID)&&!o.NewAvatarID.IsDynamic?Number(val(o.NewAvatarID.FixedValue))||null:null;
 /* the IDs idOf finds in a monster's abilities: its config's listed abilities and the modifiers they add (not other modes'

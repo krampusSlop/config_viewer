@@ -2,7 +2,9 @@
    abilities tab and such"). What they show is collected by the build (core/lore.js). Also the tabs of the Viewer's pages. */
 import {hasLore, loreOf} from '../core/lore.js';
 import {hasAi} from '../core/ai.js';
+import {hasAuto} from '../core/autoplay.js';
 import {AI_TABS} from './aitabs.js';
+import {AUTO_TABS} from './autoplay.js';
 import {text, richText, richKeyText, keyText} from '../core/text.js';
 import {h} from './dom.js';
 import {imgEl} from './images.js';
@@ -11,7 +13,7 @@ import {prose} from './prose.js';
 /* ----- tabs ----- */
 /* a Mechanics page and an item's have none: there the chosen tab waits for the next entry */
 const NO_TABS=['Mechanics','Items'];
-const tabsOf=en=>NO_TABS.includes(en.group)?[]:[['overview','Overview'],['abilities','Abilities'],['text','Skill text'],...(hasAi(en)?AI_TABS:[]),...(hasLore(en)?[['lore',en.group==='Characters'?'Story':'Lore']]:[])];
+const tabsOf=en=>NO_TABS.includes(en.group)?[]:[['overview','Overview'],['abilities','Abilities'],['text','Skill text'],...(hasAi(en)?AI_TABS:hasAuto(en)?AUTO_TABS:[]),...(hasLore(en)?[['lore',en.group==='Characters'?'Story':'Lore']]:[])];
 /* the tab a page shows when this one is chosen */
 const tabOn=(en,tab)=>tabsOf(en).some(([k])=>k===tab)?tab:'overview';
 /* the chosen tab once this entry is opened from another: the same where the entry has it (not Recipes, which only Currency Wars has,

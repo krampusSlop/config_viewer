@@ -674,7 +674,7 @@ function tauntIn(hits,does,type,own){
    Taunt means for it (tauntIn), besides: one without damage or anything known that goes to somebody chosen -> its other tasks at such ones, ownMarks: a skill -> its
    own marks -> [target], where these are fewer than in marks, fresh: a file -> what is not known in it (newIn), lost: hash -> what stands in for a first value that is left out (usualFirst), scores:
    group -> definition, names: effect -> its status row, targets: name -> {def, file}, what the names of targets in all this stand for} */
-const filesOf=en=>[...new Set([en.template&&en.template.AIPath,...(en.variants||[]).map(v=>v.OverrideAIPath)].filter(Boolean).map(stem))];
+const filesOf=en=>[...new Set([en.template&&en.template.AIPath,en.aiPath,...(en.variants||[]).map(v=>v.OverrideAIPath)].filter(Boolean).map(stem))];
 function aiPiece(en,statusOf){
   const files={};for(const n of filesOf(en))if(S.ai.has(n))files[n]=S.ai.get(n).d;
   if(!Object.keys(files).length)return null;

@@ -127,6 +127,14 @@ function classify(name,d){
        target is picked; TargetAliasConfig, what the names of targets stand for */
     if(typeof d.AIName==='string'&&Array.isArray(d.DecisionList))return 'ai';
     if(isObj(d.GroupsMap)&&Object.values(d.GroupsMap).some(g=>isObj(g)&&Array.isArray(g.Factors)))return 'aiScore';
+    /* the points of a character's abilities on autoplay (core/autoplay.js): SkillMap, with or without rules of its own; a Novaflare version's can be empty,
+       and one of Currency Wars can have an empty GroupsMap alone */
+    if(isObj(d.SkillMap||d.GroupsMap)&&Object.keys(d).every(k=>k==='SkillMap'||k==='GroupsMap'))return 'aiScore';
+    /* PriorityConfig: which kind of Ultimate goes first; StageCommonTemplate: how a fight begins, task by task */
+    if(isObj(d.ConfigList)&&isObj(d.ConfigList.AIUltraSkillPriority)&&isObj(d.ConfigList.AIUltraSkillPriority.PriorityKeys))return 'priorities';
+    /* GameCoreConstValue: numbers of fights; read is only who belongs to which group of characters */
+    if(Array.isArray(d.CharacterIDGroups)&&d.CharacterIDGroups.some(g=>isObj(g)&&g.Group&&Array.isArray(g.IDList)))return 'charGroups';
+    if(Array.isArray(d.OnStartSequece)&&JSON.stringify(d.OnStartSequece).includes('.CreatePlayerTeam"'))return 'stageTemplate';
     if(isObj(d.AliasDict))return 'targetAlias';
     /* JsonEnumDefineConfig: {"ConfigList":{enum name:{"Values":{name:number}}}} */
     if(isObj(d.ConfigList)&&isObj(d.ConfigList.DamageTag)&&isObj(d.ConfigList.DamageTag.Values))return 'enums';
@@ -147,7 +155,9 @@ function classify(name,d){
   if(Array.isArray(d)&&isObj(d[0])){
     const has=(...k)=>k.every(x=>d.slice(0,50).some(r=>x in r)),table=stem(name);
     /* same shape as the normal tables but a different set of data, so mixing them in duplicates or overwrites rows */
-    if(table==='AvatarConfigEnhanced'||/^Monster\w*(Unique|Test)\w*Config$/.test(table))return 'other';
+    /* Novaflare versions: by shape these rows would join AvatarConfig; only their AIPath is read (core/autoplay.js) */
+    if(table==='AvatarConfigEnhanced')return 'avatarNova';
+    if(/^Monster\w*(Unique|Test)\w*Config$/.test(table))return 'other';
     /* only these two exact tables; other modes have their own tables of the same shape */
     if(table==='EliteGroup')return 'eliteGroup';
     /* skills granted through skill pools; by shape it would pass for character skills */

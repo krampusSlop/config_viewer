@@ -7,6 +7,7 @@
 - `web/js/core/`: the model, no page drawing needed. Runs in Node (build) and in the browser.
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
   `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
+  `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
   loads those files, and through them nearly every `ui` module, in Node: a module may use what only a browser has (`document`,
@@ -22,6 +23,8 @@
   Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
+  Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
+  the tags; also on the Overview of battle events and on the page Mechanics: Autoplay), `scoring` (the points in words); see "Autoplay" below.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
@@ -61,6 +64,9 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `item/<n>` + `text/<lang>/item/<n>` | the items' rows in pieces of 100, with what belongs to each (`itemMore` in `core/items.js`: where to get it and the stages this leads to, the characters that need it, what using or salvaging it gives, its other rarities, a relic's set, whose Eidolons it unlocks, refills, wordings to choose from) |
 | `ai/<n>` | what an enemy does on its turns: its AI files, and what the build found in its abilities, modifiers and task templates (`aiPiece` in `core/aiscan.js` says what is in one). 1 KB compressed, the largest 3 KB. Enemies with the same content share one (in 4.8: 493 for 665 enemies); an entry's `ai` in `boot` says which |
 | `text/<lang>/ainames` | the names of the effects in all of these, one file (2 KB compressed) |
+| `auto/<n>` | the points by which a character, memosprite or battle event chooses on autoplay: its abilities with their lists of rules, the rules, its tags, whom each ability can be aimed at (`autoPiece` in `core/autoplay.js`). 1 to 2 KB compressed; entries with the same content share one (in 4.8: 408 for 420 entries). An entry's `auto` in `boot` says which, `autoNova` that of its Novaflare version. Of a Currency Wars character or servant `auto` is that of its On-Field version (`{star: number}` if the stars differ, which they do not in 4.8), and `autoBack` the ID of the Battle Event that it is Off-Field, if that one has points |
+| `autoplay` + `text/<lang>/autoplay` | what holds for all (`autoIndex`): the kinds of Ultimates with their numbers and who has which, the steps of the start of a fight, what creates each battle event and in which step, the tags with who has, sets and asks them. 15 + 4 KB compressed |
+| `text/<lang>/autonames` | the names of the effects in the rules, one file (1 KB compressed) |
 | `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
 | `book/<n>` + `text/<lang>/book/<n>` | the texts of 10 readables with their series and world (`bookReader` in `core/books.js`), 3 to 8 MB per language, so they are loaded with the page of one; the 1s in `book` of the index `items` count them |
 | `imagepaths`, `itemimagepaths` | the pictures the data names, and those only items use; the server and `build-site` make `images.json` and `itemimages.json` from them (which of them exist) |
@@ -99,6 +105,7 @@ browser's history and in `from=`, lead to the same stage (`toItsMode` in `ui/sta
 `3.4` for "3.4 – 3.5"), `#/stages/pf/2027/20274/current` with the current values; without that part the page picks (see "Past versions of
 endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
 `tab=order`, `tab=targets` and `tab=aifile` are the tabs on an enemy's turns; on the last, `at=7` is the 7th decision of its AI file and `at=list` the list of skills in the tables.
+`tab=autoplay` and `tab=aifile` are those of characters, memosprites and battle events that have points for autoplay (`#/cw/character/ID` and `#/cw/servant/ID` have them, too, with `version=`), `#/mechanics/autoplay` the page about all of them.
 `#/items/ID` is an item's page (no tabs), `#/items` the table of all items, which is a part of the search page:
 `#/search?show=items&category=tab105,readables&type=Gift&rarity=5&sort=max&dir=asc&q=TEXT`. `category` is `tab` and the ID of a
 tab of the game's inventory, or a key in `core/items.js`; `type`, `effect` (food: its ItemGroup, `effect=2000,2003`), `world` (readables: the number in BookSeriesWorld, `world=2,5`) and
@@ -243,7 +250,15 @@ folder changes nothing, with these exceptions:
     gives it. An enemy whose file is not there lacks the three tabs, and nothing else changes.
   - `TargetAliasConfig` (an `AliasDict`): what the general names of targets stand for. Those of one enemy are defined in its ability file (`GlobalTargetAlias`). Of two
     definitions of a name the general file's counts, else a current file's before one in the folder of an older version (`alias` in `core/indexer.js`).
-  - *Scores* (`ConfigAI/ComplexSkillAIGlobalGroup/…`; a `GroupsMap` with `Factors`): by which an enemy's skill picks its target. Only the file with those that enemies' configs name.
+  - *Scores* (`ConfigAI/ComplexSkillAIGlobalGroup/…`; a `GroupsMap` with `Factors`, a `SkillMap`, or both): by which an enemy's skill picks its target, and by which characters,
+    memosprites and battle events choose on autoplay (see "Autoplay"). A character's file is the one its row names (`AIPath`); names of rules are unique over all files.
+- **What everybody else does on autoplay** (user, 2026-12-26; all optional, see "Autoplay"): besides the scores
+  - `PriorityConfig` (a `ConfigList` with `AIUltraSkillPriority`): the kinds of Ultimates with their numbers, and two more lists of priorities.
+  - `GameCoreConstValue` (a list `CharacterIDGroups`): who is in a group of characters that a rule names. Nothing else of it is read.
+  - `StageCommonTemplate` (an `OnStartSequece` that creates the player's team): how a fight begins, task by task. Of several, the one that most stages name counts.
+  - `AvatarConfigEnhanced` (the Novaflare versions): only its `AIPath` is read, in the build.
+  - The scores that `AIPath` of `GridFightRoleStar` and `GridFightServantStar` names (`…/GridFight/3.5/…`, `4.7/…`): those of the Currency Wars characters and servants. Without them
+    their pages show the points of the normal game, and say that the file is not there.
 - **Older versions:** a folder at the top of the data folder named after a game version (`4.6`, `4.7`) holds what that version was the last to have
   (user, 2026-12-12; for everything since 2026-12-23, `tools/update_data.mjs` makes them). Each is optional. Nothing in it takes the place of
   something current:
@@ -357,7 +372,8 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
   new entries that lack what others have (skills, stats, effects, an enemy's AI file), entries that have less than before or another name, words and fields the
   site's code does not know, hashes without a name, names of abilities and modifiers that no file defines, and what enemies do on their turns that their pages do
-  not know (`newInPiece` in `core/aiscan.js`; see "Enemies' turns"). New tables whose names begin like those of
+  not know (`newInPiece` in `core/aiscan.js`; see "Enemies' turns"), the same for the rules of autoplay (`unknownIn` in `ui/scoring.js`), and new tasks at the start of a fight
+  (`startTasks` in `core/autoplay.js`; see "Autoplay"). New tables whose names begin like those of
   all endgame modes ("Challenge…") are there too, as they may be of a new mode: of the 19 versions from 2.7 to 4.8 four had some, one of them
   3.6 with Anomaly Arbitration. A new mode that shares a table with one the site knows shows as "Endgame rotations: <its type> <ID>", and the
   pages of the known mode leave it out (`ChallengeGroupType`). An upload that looks half finished gets
@@ -540,6 +556,45 @@ that change the order or only the targets. In 4.8, 665 of the 666 enemies have t
   that begin with `StageAbility_`, the names of the groups (`AllEnemy`, `AllLightTeam`, …),
   the names for the enemy itself (`Caster`, `ModifierOwnerEntity`, those ending in `_Self`), a team of four, `_FateRin` (the event that is played with two characters),
   and `SelectAvatar`, the kind of battle event in which the player selects a character.
+
+## Autoplay
+What a character, memosprite or battle event does on autoplay (user, 2026-12-26). Two tabs: "Autoplay" (which ability is used, on whom, and who goes first when several are ready) and "AI file",
+the file itself in the look of the enemies' tab. A page in Mechanics has what holds for all: everybody by kind, the start of a fight step by step, the tags. The Overview of a battle event says when it
+joins a fight. In 4.8, 107 characters, 7 memosprites, 192 battle events, and in Currency Wars 138 of 140 characters (102 On-Field, 79 Off-Field) and all 12 servants have points. One battle event has a file like an enemy's (60005, of the Engine of Creation in the fight with
+Cocolia) and so the enemies' three tabs; it is found by what its file does, not by its ID (`byPoints`). Currency Wars characters and servants have the tabs, too (below).
+- **Where it comes from:** no text of the game says any of this. The head of `core/autoplay.js` lists the files. An ability has up to two lists of rules with weights: `ComplexSkillAIPreCheck` (is it used?) and
+  `ComplexSkillAI` (on whom?); a rule is a list of factors: what is looked at, and how many points which value gives.
+- **Currency Wars** (user, 2026-12-26: "yes, add them"): On-Field, a character or servant has the file that its table row names (`AIPath` of `GridFightRoleStar` / `GridFightServantStar`), the same at every star
+  in 4.8; the build takes each star by itself (`autoViews`). What this file leaves out comes from the file it builds on, as for a Novaflare version (`filesOf`, `bases` of a piece): the character's own in the
+  normal game, and before that the Novaflare version's where the trial character is that one (`cw.nova`). Concluded: 55 of the 102 files are empty, and those characters would have no points at all otherwise.
+  The page names the files, and says of each ability whether its points are as in the normal game, changed, or only here; in 4.8 25 of the 99 characters' files change something. An ability that the config
+  does not have is left out. Off-Field they are Battle Events: the tab shows what that one's page does. Names in the order and the lists of tags (`autoorder`) are those of the normal game, and Currency Wars
+  only where it differs ("in Currency Wars also: …").
+  - A Plot Armor can set tags on the character who has it (4.8: only Wild Gale Fist, 100306). The points with it stand under the table, for the characters that the game lists for it (`SuitableAvatarList`);
+    whether others can get it is not in the files, so their pages only say which rules need it (`plots` in `viewOf`).
+- **How sure it is** stands on the pages, under "How this is read, and how sure it is" (`NOTES` in `ui/autoplay.js` and `ui/autoorder.js`), each conclusion with its reason. Something that is found out
+  about it goes there, too. Tested in game by the user (4.8, 2026-12-25 and 26): of what is ready, the lowest number of its kind goes first, none counts as 0; with the same number the one that joined the
+  fight first; decided again after each one; and that the priority `Assist` counts before all points. The notes on the pages name the fights.
+- **The Assist Skill that Himeko • Nova gives her team** (user, 2026-12-26, tested in six fights): who uses it is a check in the game's own code (`SourceHimokeNovaAssist`), and the files only say what it is given.
+  `assistSection` in `ui/autoplay.js` shows its groups of characters in their order, who is in them (`GameCoreConstValue`), what the game calls them (the ability whose linked characters are all in the group), which
+  effects are no crowd control for it (`CtrlExcludeModifierNames`; in 4.8 Grudge Ablaze, which otherwise is), and which abilities set another order: the text that `OverrideGroupsKey` names, `texts` of the piece
+  `autoplay` (in 4.8 two versions of a Bond of Currency Wars). What the check does with them comes from the tests alone, so that part is written in the page, with its version (`FIGHTS`).
+- **When a battle event joins:** the files have no number for it. The steps are those tasks of the template that bring something into a fight, counted in its order (`STEP`, `fightSteps`), and a battle event joins in
+  the step of what creates it (`joinsOf`): the stage, a buff (its `InBattleBindingType` names the step; none counts as `StageAbility`, concluded), an ability of a stage, of an enemy or of a character ("6+": its step or later).
+  Callbacks that only a running fight has are in `DURING`; one that is in no list gives no step, and the page says so. Which of two in the same step is first is not in the files.
+- **Formulas:** an ID that a file writes as a formula is worked out where it holds nothing but a number, or where a table gives the parameters of its ability (`#ADF_1`). The page always shows the
+  formula, too (user, 2026-12-26). Those that no table settles are listed below the steps.
+- **Points in words** (`ui/scoring.js`): the factors of a rule are joined from left to right, a factor with `Mul` multiplies all that the rule gave before, and a rule with `Mul` multiplies with the sum of
+  its parts. So a row of a table can come from several factors (`rowsOfRule`). What is settled for this character by its tags is left out, and named below the table; a tag that one of its abilities
+  switches is not settled.
+- **What an update brings:** `SOURCES`, `ENDS`, `SCORE` and `ABILITY` in `ui/scoring.js` list each kind of block with the fields and choices that are read. Nothing is read as if it were like something else: a
+  source with anything else in it is shown as the file has it; a rule that has it in what joins its parts is not calculated, and its points and the sum are "?". `update_data.mjs` names it. Once it is clear
+  what it does: write the rule where its kind is handled, then add it to its list.
+  - Tested: each of 197 kinds and choices made unknown in turn: the page says so, or it is one that nothing on the tab goes by. Two readings rest on what 4.8 never writes out (`CompareType: Greater`,
+    `InBattleBindingType: StageAbility`); the script says so if a later version does.
+  - No words in 4.8 for the sources `SourceMaxSkillTagWeight`, `SourceValueEvaluator`, and one `SourceRetarget`.
+- **Tested against the raw files** by separate scripts: every rule, ability and tag, the kinds and steps of all battle events; and the words of all 2,051 scores read back as numbers, in
+  1.3 million made-up situations. An update from 4.7 brought exactly the files that 4.8 has.
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").
@@ -876,7 +931,7 @@ home cards and search page; links to them (`openEntity`) open the section.
   other values, in all 84 Off-Field versions), so their pages have no level picker and say so instead of the level note.
   Currency Wars' own skills (a row with a name or text of its own; all Off-Field skills) come first on the Skill text
   tab and their groups first on the Abilities tab, then replacing skills that borrow the replaced skill's text, then the
-  character's own (`cwOwnSkill` in `core/cw.js`; user, 2026-12-12).
+  character's own (`cwOwnSkill` in `core/cw.js`; user, 2026-12-12). The tabs Autoplay and AI file of both versions, of characters and servants, are in "Autoplay" above.
 - **Servants** (user, 2026-12-14: "add servants to CW section"; called so as in the Viewer: memosprites). Kind `servant` of
   `KIND` in `core/cwmore.js` (sidebar entry right after the characters, landing page, search), but with pages like the
   characters' (`ui/cwservants.js`): On-Field and Off-Field versions, stars, Overview, Abilities and Skill text. Model in

@@ -153,6 +153,7 @@ function boxes(v,ctx){
 }
 /* which table names the file, and who else has it */
 function sourceNote(v){
+  if(v.en.aiPath)return h('div',{class:'note small'},mono(v.path),', named by AIPath of its config ',mono(v.en.config+'.json'),'. Nearly all others with a config name the general file of autoplay instead.');
   const r=v.en.row||{},t=v.en.template||{},same=[...rows('monsterTemplate').filter(x=>x.AIPath===v.path&&x!==t).map(x=>x.MonsterTemplateID),...rows('monster').filter(x=>x.OverrideAIPath===v.path&&!v.en.ids.includes(x.MonsterID)).map(x=>x.MonsterID)];
   const others=[...new Set(same.map(id=>S.ents.find(e=>e.group==='Monsters'&&(e.id===id||e.ids.includes(id)))).filter(e=>e&&e!==v.en&&e.key!==v.en.key))],links=()=>others.map((e,i)=>[i?', ':'',monsterLink(e.ids[0]),mute(' '+e.ids[0])]);
   return h('div',{class:'note small'},mono(v.path),v.own?[', named by this variant (OverrideAIPath of MonsterConfig '+r.MonsterID+'; its template names ',t.AIPath===v.path?'the same':mono(stem(t.AIPath||'none')),').']:', named by AIPath of MonsterTemplateConfig '+t.MonsterTemplateID+'.',
@@ -173,4 +174,4 @@ function aiFileTab(en){
   return h('div',{class:'aifiletab'},sourceNote(v),boxes(v,ctx),h('div',{class:'split'},nav,view));
 }
 
-export {MEANING, aiFileTab, openPart, partInView, placeOf};
+export {block, MEANING, aiFileTab, openPart, partInView, placeOf};

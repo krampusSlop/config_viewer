@@ -211,3 +211,14 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 .dropmap :is(td,th){padding:4px 10px 4px 0}.dropmap :is(td,th):not(:first-child){text-align:center;min-width:42px;padding:4px 6px;white-space:nowrap}.dropmap .yes{color:var(--accent)}
 @media (max-width:760px){#main .dropmap{display:table;font-size:13px}.dropmap :is(td,th):first-child{padding-right:4px}.dropmap :is(td,th):not(:first-child){min-width:0;padding:4px 2px}}
 @media (max-width:380px){#main .dropmap :is(td .link,td,th):first-child{overflow-wrap:anywhere}}
+
+/* the Autoplay tabs and the page Autoplay in Mechanics (ui/autoplay.js, ui/autoorder.js) */
+.pts,.ptable .num,.turntable td.num{color:var(--num);font-variant-numeric:tabular-nums}.ptable{width:100%}.ptable .num,.turntable .num{text-align:right;white-space:nowrap;padding-right:0}.turntable .num{padding-left:18px}.ptable th.num,.turntable th.num{color:inherit}
+.ptable td{padding:4px 14px 4px 0}.ptable .what[title]{cursor:help}.ptable tr.end td{background:color-mix(in srgb,var(--sunk) 55%,transparent)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:10px 36px;align-items:start}.two h4{font:600 13px/1.4 var(--head);margin:8px 0 2px}.two h4 .mute{font:12px var(--body)}
+.abil h3 .aim{margin-left:12px;font:12px var(--body)}.abil h3 .mute{font:12px var(--body)}.abil+.abil{margin-top:14px}.grouphead{font:600 15px/1.4 var(--head);margin:26px 0 0}.joinhead{font:600 13px/1.4 var(--head);margin:12px 0 2px}
+.kinds li{padding:3px 9px;font-size:12px}.kinds li.on{outline:2px solid var(--accent);background:var(--accent-bg)}.joinlines>div+div{margin-top:3px}
+.stepno{display:inline-block;min-width:15px;padding:0 3px;border-radius:8px;background:var(--sunk);color:var(--mute);font-size:11px;line-height:15px;text-align:center;cursor:help;font-variant-numeric:tabular-nums}
+.ordertable{width:100%;table-layout:fixed}.ordertable td{max-width:none}.ordertable :is(td,th){width:24%;overflow-wrap:anywhere}.ordertable :is(td,th):first-child{width:28%}.steptable :is(td,th):first-child,.tagtable :is(td,th):first-child{width:18%}.steptable :is(td,th):nth-child(2){width:26%}.tagtable :is(td,th):nth-child(2){width:36%}.steptable tr.on td{background:var(--accent-bg)}
+@media (max-width:760px){#main .ordertable,.ordertable>tr,.ordertable>tr>td{display:block;width:auto}.ordertable>tr.aphead{display:none}.aitable.ordertable>tr>td{border-bottom:0;padding:3px 0}.aitable.ordertable>tr{border-bottom:1px solid var(--line);padding:4px 0}.ordertable>tr>td:nth-child(n){width:auto}
+  .ordertable [data-head]::before{content:attr(data-head);display:block;color:var(--mute);font-size:12px}.kinds li{font-size:11px}}

@@ -471,8 +471,8 @@ const after=(s,now)=>s===undefined?now:s.from?undefined:typeof s.value==='number
 const phasesOf=en=>{const c=en.config&&S.configs.get(en.config);return c?Math.max((c.d.PhaseList||[]).length,c.d.MaxMonsterPhase||0,1):1};
 /* in the browser: whether an enemy has a piece with its AI file and all else that the build found (core/aiscan.js aiPiece), and its key */
 const hasAi=en=>en.ai!==undefined,aiKey=en=>'ai:'+en.ai;
-/* the AI file of a variant: {piece, path, file: its name, d: what is in it (undefined: not in the data folder), own: whether the variant names it} */
-function aiFileOf(en){const piece=need(aiKey(en)),own=(en.row||{}).OverrideAIPath,path=own||(en.template||{}).AIPath,file=path?stem(path):undefined;return {piece,path,file,d:file&&piece.files[file],own:!!own}}
+/* the AI file of a variant, or the one a battle event's config names (aiPath: tools/build-data.mjs): {piece, path, file: its name, d: what is in it (undefined: not in the data folder), own: whether the variant names it} */
+function aiFileOf(en){const piece=need(aiKey(en)),own=(en.row||{}).OverrideAIPath,path=own||(en.template||{}).AIPath||en.aiPath,file=path?stem(path):undefined;return {piece,path,file,d:file&&piece.files[file],own:!!own}}
 /* what goes for one variant: its file, list: the IDs of its skill list, ownList: whether the variant has its own, sections, decisions, … */
 function aiOf(en,skills){
   const t=en.template||{},r=en.row||{},x=aiFileOf(en),{piece,d}=x;

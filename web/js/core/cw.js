@@ -324,6 +324,8 @@ function servantView(en,v,star){
     /* the field's name is the game's own */
     cwv:{v,star,r,ids:ids([...(r.SkillOverrideDest||[]),...(r.ServantShowSkiilIDList||[])]),shown:r.ServantShowSkiilIDList||[],own:(en.row.SkillIDList||[]).filter(id=>!replaced.has(id))}});
 }
+/* the Battle Event of an Off-Field version (Lingsha's row at 4 stars names none, those at 1 to 3 do) */
+const offFieldEvent=en=>(isServantEntry(en)?backServantRows(en.id).map(r=>r.ServantBEID):roleStars(en).map(r=>r.BEID)).find(Boolean);
 const cwView=(en,v,star)=>isServantEntry(en)?servantView(en,v,star):roleView(en,v,star);
 /* a character's servant and a servant's character, as entries (both have the character's ID) */
 const servantOf=en=>kindById('servant',en.id);
@@ -416,4 +418,4 @@ const inRecipeSeason=(r,season)=>season===undefined||!r.seasons.length||r.season
 const madeBy=(id,season)=>cwRecipes().filter(r=>r.out===id&&inRecipeSeason(r,season));
 const usedIn=(id,season)=>cwRecipes().filter(r=>r.cost.includes(id)&&inRecipeSeason(r,season));
 
-export {tabOf, ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, isServantEntry, hasVersions, servantEntities, servantView, cwView, servantOf, linkedView, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};
+export {tabOf, ALL_SEASONS, seasonName, kindEnts, kindById, CW_GROUP, PLOT_GROUP, ROLE_GROUP, COST_TABS, CW_TABS, TAB_NAME, TAB_OF, TAB_NOTE, isCw, isPlot, typeName, atlasBanList, cwEntities, plotEntities, plotAbilityBasis, plotTag, plotTagName, roleName, roleEntities, roleById, roleEnts, constIds, roleView, roleStars, isServantEntry, hasVersions, servantEntities, servantView, cwView, offFieldEvent, servantOf, linkedView, roleSkillLevel, roleLevelNote, cwOwnSkill, frontSkillRows, cwEnts, equipEnts, plotEnts, cwById, plotById, cwSeasons, latestSeason, cwSeason, inSeason, seasonOf, cwRecipes, madeBy, usedIn};

@@ -44,7 +44,8 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    rotation read}; tables: file -> {kind, id: the field, rows: ID -> how many,
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
-   as it takes some seconds; farmTypes: the kinds of farming stages that the site does not know (core/farm.js) */
+   as it takes some seconds; unread: kinds in the rules of autoplay that its pages have no words for -> the rules; start: the tasks a fight begins with;
+   farmTypes: the kinds of farming stages that the site does not know (core/farm.js) */
 /* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode. Of Forgotten Hall's two sections the
    table has both (modeOf): Memory of Chaos and Memory */
 const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?(modeOf(r)||m).name:r.ChallengeGroupType||stem(r.__file)};
@@ -72,6 +73,8 @@ async function readFolder({dir,turns}){
   const place=r=>r&&tables[r.__file]?[[r.__file,r[tables[r.__file].id]]]:[],entry=(group,id,label,own,parts)=>entries.push({key:group+':'+id,group,id,label:label||'',rows:own.flatMap(place),parts});
   const filled=(o,not=[])=>Object.keys(o||{}).filter(k=>!not.includes(k)&&![undefined,null,'',false].includes(o[k])&&!(Array.isArray(o[k])&&!o[k].length));
   const all=(kind,key,f=x=>x)=>new Set(rows(kind).map(r=>f(r[key]))),stats={Characters:all('avatarPromo','AvatarID'),'Light Cones':all('equipPromo','EquipmentID')},ranks=all('avatarRank','RankID',x=>Math.floor(x/100));
+  /* what characters, memosprites and battle events go by on autoplay, also those of Currency Wars (core/autoplay.js) */
+  const {autoPiece,autoViews,pointsIn,priority,rulesIn,startTasks,typeWritten}=await core('autoplay'),{unknownIn,unknownInAbility}=await import('../web/js/ui/scoring.js'),pointsOf=e=>autoViews(e).map(v=>autoPiece(v)).filter(Boolean);
   const aiFiles=e=>[(e.template||{}).AIPath,...e.variants.map(v=>v.OverrideAIPath)].filter(Boolean);
   for(const e of S.ents){
     /* of an ability file: its path, which is another in the folder of an older version */
@@ -79,7 +82,7 @@ async function readFolder({dir,turns}){
     part('abilities',!e.cw&&group!=='Ability files'&&e.score);part('config',e.config&&S.configs.has(e.config));part('stats',stats[group]&&stats[group].has(id));part('Eidolons',group==='Characters'&&ranks.has(id));
     part('skills',/^(Characters|Servants|Light Cones|Battle Events|Monsters)$/.test(group)&&skillRows(e).length);
     part('effects',group==='Relics'&&relicRows(e).some(x=>keyText(x.SkillDesc)!==undefined||x.AbilityName));
-    part('AI file',group==='Monsters'&&aiFiles(e).length&&aiFiles(e).every(p=>S.ai.has(stem(p))));
+    part('AI file',group==='Monsters'?aiFiles(e).length&&aiFiles(e).every(p=>S.ai.has(stem(p))):pointsOf(e).some(p=>!p.lost));
     entry(group,id,e.label,[e.row,e.cfgRow,e.dataRow,e.template],parts);
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
   }
@@ -115,7 +118,12 @@ async function readFolder({dir,turns}){
     for(const s of ((S.configs.get(e.config)||{}).d||{}).SkillList||[])for(const g of (s.ComplexSkillAI||{}).Groups||[])if(g.GroupName&&!S.aiScores.has(g.GroupName))lacking.add(g.GroupName);
     if(turns)for(const x of newInPiece(aiPiece(e)))add(unknown,x,e.label+' '+e.id);
   }
-  return {entries,tables,hashes,failed,lacking,unknown,farmTypes:unknownTypes()};
+  /* the same for the points of autoplay: rules that are nowhere; kinds in rules without words on the pages (ui/scoring.js); and the tasks a fight begins with */
+  const unread=new Map();
+  for(const e of S.ents)for(const p of pointsOf(e))for(const [k,q] of Object.entries(pointsIn(p))){for(const n of rulesIn(q))if(!p.own[n]&&!p.rules[n])lacking.add(n);for(const y of [...unknownInAbility(q),...['AIUltraSkillPriority','AISkillPrecheckPriority'].flatMap(f=>{const w=q[f]??(q.ComplexSkillAIPreCheck||{})[f];return w&&priority(f)[w]===undefined?[f+': '+w]:[]})])add(unread,y,stem(p.path)+' '+k)}
+  for(const [n,rule] of S.aiScores)for(const x of unknownIn(rule,priority('AIUpperGroupPriority')))add(unread,x,n);
+  if(typeWritten())add(unread,'InBattleBindingType: StageAbility is written out now, so a buff without a type may join a fight in another step','web/js/core/autoplay.js');
+  return {entries,tables,hashes,failed,lacking,unknown,unread,start:startTasks(),farmTypes:unknownTypes()};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -398,6 +406,8 @@ check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe o
   if(n.length)check('New hashes in configs and abilities that are not in hashes.json: '+num(n.length)+'. Without a name',FULL?nameless:[num(nameless.length)]);}
 check('Used by abilities, but defined in none of the game’s files',[...after.lacking].filter(n=>!start.lacking.has(n)));
 check('New in what enemies do on their turns, and not known to their pages, which show it as the files have it or name it as unsure',[...after.unknown].filter(([x])=>!start.unknown.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
+check('New in the rules of autoplay, and shown as the files have it',[...after.unread].filter(([x])=>!start.unread.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
+check('New tasks at the start of a fight; one that brings something into it needs a word in STEP (web/js/core/autoplay.js)',after.start.filter(x=>!start.start.includes(x)));
 check('Files that could not be read',after.failed);
 if(todo.length){say('\nTo look at:');for(const [t,l] of todo)say('  '+t+(l.length>1?' ('+num(l.length)+')':'')+': '+some(l,8))}
 /* half finished? Of the tables here that changed with each of the last five updates before, nearly all change with a whole one */

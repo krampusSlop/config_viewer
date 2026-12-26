@@ -8,6 +8,7 @@ import {render} from './app.js';
 import {ctxFromLink} from './stages.js';
 import {ALL_SEASONS, cwById, plotById, roleById, kindById, hasVersions, cwSeason, latestSeason, inSeason} from '../core/cw.js';
 import {KIND, KINDS, KIND_ABILITIES, KIND_TEXT} from '../core/cwmore.js';
+import {hasAutoTabs} from '../core/autoplay.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
@@ -53,16 +54,16 @@ function urlOf(){
   if(S.mode==='cw'){
     /* Plot Armor has Overview and Abilities */
     /* tabs: equipment Overview, Abilities, Recipes; Plot Armor Overview, Abilities; characters Overview, Abilities, Skill
-       text and, with an Off-Field version, Off-Field Eidolon/Light Cone; some a table of their own (cw.table) */
+       text, with points for autoplay Autoplay and AI file and, with an Off-Field version, Off-Field Eidolon/Light Cone; some a table of their own (cw.table) */
     /* Bonds, Investment Strategies, Affixes and Store Items (KIND_ABILITIES) have Overview and Abilities, servants (KIND_TEXT)
-       also Skill text, the other kinds of core/cwmore.js Overview only; some Bonds and a Voyage Companion a table of their own too (cw.table) */
+       also Skill text, Autoplay and AI file, the other kinds of core/cwmore.js Overview only; some Bonds and a Voyage Companion a table of their own too (cw.table) */
     const q=[],e=S.sel&&S.sel.cw?S.sel:null,equip=e&&!e.cw.plot&&!e.cw.char&&!e.cw.kind;
-    const tab=!e?'overview':(equip?['abilities','recipes']:e.cw.plot?['abilities']:e.cw.kind?[...(KIND_ABILITIES.has(e.cw.kind)?['abilities']:[]),...(KIND_TEXT.has(e.cw.kind)?['text']:[]),...(e.cw.table?['table']:[])]:['abilities','text',...(e.cw.versions.includes('Back')?['offfield']:[]),...(e.cw.table?['table']:[])]).includes(S.tab)?S.tab:'overview';
+    const tab=!e?'overview':(equip?['abilities','recipes']:e.cw.plot?['abilities']:e.cw.kind?[...(KIND_ABILITIES.has(e.cw.kind)?['abilities']:[]),...(KIND_TEXT.has(e.cw.kind)?['text']:[]),...(hasAutoTabs(e)?['autoplay','aifile']:[]),...(e.cw.table?['table']:[])]:['abilities','text',...(hasAutoTabs(e)?['autoplay','aifile']:[]),...(e.cw.versions.includes('Back')?['offfield']:[]),...(e.cw.table?['table']:[])]).includes(S.tab)?S.tab:'overview';
     if(e&&tab!=='overview')q.push('tab='+tab);
     if(hasVersions(e)&&e.cw.versions.length>1&&S.cwVersion[e.key]===e.cw.versions[1])q.push('version=off-field');
     /* a Bond's version (Phantasmoon Games: Experience), the first unless another was picked */
     if(e&&e.cw.kind==='bond'&&(e.cw.versions||[]).indexOf(S.cwVersion[e.key])>0&&tab==='overview')q.push('version='+S.cwVersion[e.key]);
-    if(hasVersions(e)&&['abilities','text'].includes(tab)&&S.cwStar[e.key]&&S.cwStar[e.key]!==e.cw.stars[0]&&e.cw.stars.includes(S.cwStar[e.key]))q.push('star='+S.cwStar[e.key]);
+    if(hasVersions(e)&&(['abilities','text'].includes(tab)||['autoplay','aifile'].includes(tab)&&typeof e.auto==='object')&&S.cwStar[e.key]&&S.cwStar[e.key]!==e.cw.stars[0]&&e.cw.stars.includes(S.cwStar[e.key]))q.push('star='+S.cwStar[e.key]);
     if(e&&tab==='abilities'&&S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}
     if(!e&&hasRank(S.cwView)&&S.cwRank)q.push('rank='+S.cwRank);
     if(cwSeason()!==latestSeason())q.push('season='+cwSeason());

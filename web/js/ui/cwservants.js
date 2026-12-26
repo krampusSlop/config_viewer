@@ -13,18 +13,20 @@ import {tableData} from './format.js';
 import {openEntity} from './text.js';
 import {abilitiesTab, levelPicker} from './ability.js';
 import {render} from './app.js';
+import {AUTO_TABS, isAutoTab, versionAutoplay} from './autoplay.js';
+import {hasAutoTabs} from '../core/autoplay.js';
 import {VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, openVersion, plainText, from} from './cw.js';
 
 function servantPage(en){
-  const v=roleVersion(en),star=roleStar(en),perStar=en.cw.own.includes(v),role=roleById(en.id),view=servantView(en,v,star),tab=['abilities','text'].includes(S.tab)?S.tab:'overview';
+  const v=roleVersion(en),star=roleStar(en),perStar=en.cw.own.includes(v),role=roleById(en.id),view=servantView(en,v,star),tab=['abilities','text'].includes(S.tab)||hasAutoTabs(en)&&isAutoTab(S.tab)?S.tab:'overview';
   const head=h('div',{class:'head'}),pic=imgEl(en.icon,en.label,'portrait');if(pic)head.append(pic);
   head.append(h('div',null,h('h2',null,en.label),h('div',{class:'mute small'},'Servant of ',h('button',{class:'link',title:'Currency Wars character '+en.id,onclick:()=>openVersion(role,v,star)},role.label),
     ' · '+(en.cw.versions.length>1?VERSION_NAME[v]:versionsText(en))+' · Season '+seasonOf(en))));
-  const tabs=h('div',{class:'tabs',role:'tablist'},[['overview','Overview'],['abilities','Abilities'],['text','Skill text']].map(([k,l])=>h('button',{class:tab===k?'on':'',role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
+  const tabs=h('div',{class:'tabs',role:'tablist'},[['overview','Overview'],['abilities','Abilities'],['text','Skill text'],...(hasAutoTabs(en)?AUTO_TABS:[])].map(([k,l])=>h('button',{class:tab===k?'on':'',role:'tab','aria-selected':String(tab===k),onclick:()=>{S.tab=k;render()}},l)));
   /* what is on screen, said above the abilities and skills as on the characters' pages */
   const which=VERSION_NAME[v]+' version'+(perStar?', '+star+'-star':', the same at every star')+'.';
   return h('div',null,head,roleSwitches(en,v,tab,perStar),tabs,
-    tab==='abilities'?h('div',null,h('p',{class:'small mute'},which),abilitiesTab(view)):tab==='text'?servantText(view,which,perStar):servantOverview(en,v,role));
+    tab==='abilities'?h('div',null,h('p',{class:'small mute'},which),abilitiesTab(view)):tab==='text'?servantText(view,which,perStar):isAutoTab(tab)?versionAutoplay(tab,en,v,star):servantOverview(en,v,role));
 }
 function servantText(view,which,perStar){
   const back=view.cwv.v==='Back';

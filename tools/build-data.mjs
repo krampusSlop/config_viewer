@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -129,7 +129,7 @@ async function build(id,tmp,log){
   const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
 
   /* tables only the build reads (the browser gets what is made from them): not written */
-  const BUILD_ONLY=new Set(['abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
+  const BUILD_ONLY=new Set(['avatarNova','abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
@@ -339,13 +339,52 @@ async function build(id,tmp,log){
   /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
      in one file. aiAt: entry -> piece */
   const aiAt=new Map();
-  {const made=new Map(),names={};
-    for(const e of state.ents)if(e.group==='Monsters'){
+  {const made=new Map(),names={},{byPoints}=await imp('autoplay.js');
+    /* a battle event's config can name a file like an enemy's, too (one does in 4.8, the Engine of Creation of the fight with Cocolia: 60005) */
+    for(const e of state.ents)if(e.group==='Battle Events'){const c=e.config&&state.configs.get(e.config),p=c&&c.d.AIPath,f=p&&state.ai.get(stem(p));if(f&&!byPoints(f.d))e.aiPath=p}
+    for(const e of state.ents)if(e.group==='Monsters'||e.aiPath){
       const p=aiPiece(e,statusOf);if(!p)continue;const k=JSON.stringify(p);
       if(!made.has(k)){made.set(k,made.size);write('ai/'+made.get(k),p);Object.assign(names,p.names)}
       aiAt.set(e,made.get(k));
     }
     if(made.size)writeText('ainames',names);
+  }
+  /* what characters, memosprites and battle events do on autoplay (core/autoplay.js): a piece for each, one for all with the same, and one for all of it: the
+     order of the Ultimates, the tags, the start of a fight. autoAt: entry -> [its piece, that of its Novaflare version]; of a Currency Wars character or
+     servant that of its On-Field version, or {star: piece} where the stars differ (none do in 4.8); backAt: the Battle Event of its Off-Field version, if
+     that one has a piece */
+  const autoAt=new Map(),backAt=new Map();
+  {const {autoPiece,autoIndex,autoViews}=await imp('autoplay.js'),made=new Map(),names={},list=[],votes=new Map();
+    const keep=p=>{const k=JSON.stringify(p);if(!made.has(k)){made.set(k,made.size);write('auto/'+made.get(k),p);Object.assign(names,p.names)}return made.get(k)};
+    for(const e of state.ents)if(['Characters','Servants','Battle Events'].includes(e.group)){
+      const p=autoPiece(e,statusOf);if(!p)continue;const v=hasNova(e)?novaView(e):e,q=v===e?null:autoPiece(v,statusOf);
+      autoAt.set(e,[keep(p),q?keep(q):undefined]);list.push([e,p,q]);
+    }
+    /* cwHas: ability -> the entries of Currency Wars that have it On-Field; a modifier without an ability of its own belongs to those whose abilities
+       mention it, first the ones in its file, as two files can have one of the same name */
+    const cwHas=new Map(),abilitiesOf=d=>{
+      const out=new Set(),seen=new Set(),go=x=>{
+        if(seen.has(x))return;seen.add(x);const ab=x.kind==='ability'?x.name:x.parent;if(ab){out.add(ab);return}
+        const by=[...(state.back.get(x.name)||new Map()).values()],near=by.filter(y=>y.file===x.file);(near.length?near:by).forEach(go);
+      };go(d);return [...out];
+    },cwOf=d=>[...new Set(abilitiesOf(d).flatMap(n=>[...cwHas.get(n)||[]]))];
+    /* the Bond, Plot Armor and so on of Currency Wars that starts an ability, and the name of the version of the Bond that does */
+    const startsOf=d=>{const l=abilitiesOf(d);return state.ents.flatMap(e=>e.cw&&e.cw.kind?(e.cw.abilities||[]).filter(a=>[a.name,...a.more].some(n=>l.includes(n))).map(a=>({key:e.key,of:a.of,name:a.of?((state.tables.cwSubTrait||[]).find(x=>x.ID===a.of)||{}).SubTraitName:undefined})):[])};
+    const plotOf=new Map(state.ents.flatMap(e=>e.cw&&e.cw.plot?(e.cw.abilities||[]).flatMap(a=>[a.name,...a.more].map(n=>[n,e.id])):[]));
+    for(const e of state.ents)if(hasVersions(e)){
+      const of=autoViews(e).map(v=>[v.cwv.star,v,autoPiece(v,statusOf)]).filter(x=>x[2]);if(!of.length)continue;
+      const no=of.map(([star,,p])=>[star,keep(p)]);autoAt.set(e,[no.every(x=>x[1]===no[0][1])?no[0][1]:Object.fromEntries(no)]);list.push([of[0][1],of[0][2]]);
+      for(const n of new Set(of.flatMap(([,v])=>abilityGroups(v).groups.flatMap(g=>g.event?[]:g.names)))){if(!cwHas.has(n))cwHas.set(n,new Set());cwHas.get(n).add(e.key)}
+    }
+    for(const e of state.ents)if(hasVersions(e)&&e.cw.versions.includes('Back')){const id=offFieldEvent(e),be=id&&state.ents.find(x=>x.group==='Battle Events'&&x.id===id);if(be&&autoAt.has(be))backAt.set(e,id)}
+    /* whose abilities a file has: the entry whose config lists the most of them, as a config can also list one of another's file (Archer's one of Rin
+       Tohsaka's); only: the version that has them, where just one of the two does */
+    for(const g of ['Characters','Servants','Monsters','Battle Events'])for(const e of state.ents)if(e.group===g)for(const x of hasNova(e)?[e,novaView(e)]:[e]){
+      const cfg=x.config&&state.configs.get(x.config);if(!cfg)continue;
+      for(const n of [...(cfg.d.SkillAbilityList||[]).flatMap(s=>s.AbilityList||[]),...(cfg.d.SkillList||[]).map(s=>s.EntryAbility)])for(const d of state.defs.get(n)||[]){if(!votes.has(d.file))votes.set(d.file,new Map());const m=votes.get(d.file),v=m.get(e)||{e,n:0,of:new Set()};m.set(e,v);v.n++;v.of.add(x===e?'Normal':'Novaflare')}
+    }
+    const whose=new Map([...votes].map(([f,m])=>{const {e,of}=[...m.values()].reduce((a,b)=>b.n>a.n?b:a);return [f,{e,only:hasNova(e)&&of.size===1?[...of][0]:undefined}]}));
+    if(list.length){const x=autoIndex(list,all,giving,d=>({...whose.get(d.file),cw:cwOf(d),plot:plotOf.get(d.kind==='ability'?d.name:d.parent)}),startsOf);write('autoplay',x);writeText('autoplay',x);writeText('autonames',names);log(`  autoplay: ${list.length} entries in ${made.size} pieces, ${x.ultras.length} Ultimates, ${Object.keys(x.tags).length} tags, ${Object.keys(x.joins).length} battle events with what creates them`)}
   }
   perFile.forEach((list,n)=>{
     const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={},status={},inputs={},adf={},be={},buffParams=buffReads(list.filter(i=>!all[i].parent).map(i=>all[i].body),{});
@@ -435,7 +474,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),ai:aiAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),ai:aiAt.get(e),aiPath:e.aiPath,auto:(autoAt.get(e)||[])[0],autoNova:(autoAt.get(e)||[])[1],autoBack:backAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}
@@ -443,7 +482,7 @@ async function build(id,tmp,log){
     return o;
   });
   write('search',search);
-  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,auto:autoAt.size>0||undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
   write('imagepaths',[...images].sort());
   write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 

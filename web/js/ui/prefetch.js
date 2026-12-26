@@ -9,18 +9,21 @@ import {FARM} from '../core/farm.js';
 import {hasLore, loreKey} from '../core/lore.js';
 import {hasAi, aiKey} from '../core/ai.js';
 import {isAiTab} from './aitabs.js';
+import {hasAuto, hasAutoTabs, autoKey} from '../core/autoplay.js';
+import {isAutoTab} from './autoplay.js';
+import {roleVersion} from './cw.js';
 import {hasBook, bookKey} from '../core/books.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
   Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
   Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans','drops'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
-  'Battle Events':{overview:[...T('beConfig beData'),'scans'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
+  'Battle Events':{overview:[...T('beConfig beData'),'scans','autoplay'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},
   /* by page (core/mechanics.js) */
-  Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel')},
+  Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel'),autoplay:['autoplay']},
   'Skill pools':{overview:T('commonSkill'),abilities:T('commonSkill elationSkill'),text:T('commonSkill extraEffect elationSkill')},
   'Ability files':{overview:[],abilities:T('avatar avatarSkill'),text:[]},
   'Currency Wars equipment':{overview:T('cwEquip cwConsumable cwItem cwCategory cwTag cwCraft cwSeasonCraft cwProperty avatarProperty extraEffect cwConst cwPlot cwEquipRecRole cwRecEquip cwRole'),abilities:T('cwEquip cwItem'),recipes:T('cwEquip cwConsumable cwItem cwCraft cwSeasonCraft')},
@@ -58,12 +61,17 @@ function prefetchFor(){
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&S.tab==='table'&&S.sel.cw.table)keys.push(...T('cwRole cwTrait cwItem cwProperty avatarProperty '+TABLE_READS[S.sel.cw.table]));
+  /* Off-Field it is a battle event */
+  else if(S.mode==='cw'&&S.sel&&S.sel.cw&&hasAutoTabs(S.sel)&&isAutoTab(S.tab)){
+    const e=S.sel,back=roleVersion(e)==='Back',be=back&&S.ents.find(x=>x.group==='Battle Events'&&x.id===e.autoBack);
+    keys.push('autoplay',...(back?be?[autoKey(be)]:[]:typeof e.auto==='number'?[autoKey(e)]:[]),...(back?T('beConfig beData beSkill'):[...T('cwRoleStar avatar avatarSkill cwServantStar cwServantSkill servant servantSkill'),'cwskills']));
+  }
   else if(S.mode==='cw'&&S.sel&&S.sel.cw)keys.push(...BY_GROUP[S.sel.group][S.tab]||BY_GROUP[S.sel.group].overview);
   else if(S.mode==='cw'&&S.cwView==='plot')keys.push(...T('cwPlotTag cwPlotBuff'));
   else if(S.mode==='cw'&&S.cwView==='chars')keys.push(...T('cwRole cwTrait cwRoleDisplay cwRoleTag'));
   else if(S.mode==='cw'&&CW_VIEW[S.cwView])keys.push(...CW_VIEW[S.cwView]);
   else if(S.mode==='viewer'&&S.sel){
-    const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece,...(hasBook(e)?[bookKey(e)]:[])]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:hasAi(e)&&isAiTab(S.tab)?[aiKey(e),...T('monster monsterTemplate monsterSkill')]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
+    const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece,...(hasBook(e)?[bookKey(e)]:[])]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:hasAi(e)&&isAiTab(S.tab)?[aiKey(e),...T('monster monsterTemplate monsterSkill')]:hasAuto(e)&&isAutoTab(S.tab)?[autoKey(e),'autoplay',...T({Characters:'avatar avatarSkill skillTree',Servants:'servant servantSkill avatar','Battle Events':'beConfig beData beSkill'}[e.group])]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
     if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
     if(e.group==='Monsters'&&(S.stageCtx||S.wantStage))keys.push(...T('oldRotation'));
   }

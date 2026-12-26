@@ -63,6 +63,11 @@ const LOADERS={
   /* what an enemy does on its turns (core/ai.js), and the names of the effects in it: one small file for all enemies */
   async ai(n){const [x]=await Promise.all([getJson('ai/'+n),load('ainames')]);return x},
   async ainames(){addText(await getJson(`text/${lang}/ainames`))},
+  /* the points by which an entry chooses on autoplay (core/autoplay.js), with the names of the effects in them; and what holds for all: the order of the
+     Ultimates, the tags, the start of a fight. null without the files */
+  async auto(n){const [x]=await Promise.all([getJson('auto/'+n),load('autonames')]);return x},
+  async autonames(){addText(await getJson(`text/${lang}/autonames`))},
+  async autoplay(){if(!boot.auto)return null;const [x,t]=await Promise.all([getJson('autoplay'),getJson(`text/${lang}/autoplay`)]);addText(t);return x},
   config:n=>getJson('config/'+n),
   async names(){return new Map(Object.entries(await getJson('names')).map(([k,v])=>[Number(k),v]))},
   async enums(){return new Map((await getJson('enums')).map(([n,e])=>[n,new Map(e)]))},

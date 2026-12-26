@@ -53,6 +53,10 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
    - "Used by abilities, but defined in none of the game's files": nothing to do, the game has no more on them.
    - "New in what enemies do on their turns, and not known to their pages, …": the tabs "Skill order", "Targets" and "AI file"
      of these enemies show it as it is in the files, or say that they are unsure, until the site's code has a rule for it.
+   - "New in the rules of autoplay, and shown as the files have it": the same for the tab "Autoplay" of characters (also in Currency
+     Wars), memosprites and battle events; points that depend on it are "?".
+   - "New tasks at the start of a fight": if one of them brings something into the fight, it is a step that the site does not
+     count yet (`STEP` in `web/js/core/autoplay.js`).
 5. "New tables that are like others here, not copied" are used by nothing on the site yet. Copy one by hand if it should be.
 6. New hashes without a name stay numbers on the site. When a name is found, it goes into `hashes.json` in `dataDir` and
    into `resources/hashes.json`, which have to stay the same.
