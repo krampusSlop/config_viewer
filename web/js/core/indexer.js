@@ -74,12 +74,15 @@ function addKept(){
     const kind=kindOf.get(stem(path))||classify(stem(path)+'.json',d),id=idField(d);
     if(kind==='other')continue;
     const list=S.tables[kind]=S.tables[kind]||[],have=new Set(list.map(r=>r[id]));
+    /* a table whose columns have scrambled names (core/universe.js) can have other ones by now: then its rows go by its own first column */
+    const twins=new Map();for(const r of list)if(stem(r.__file)===stem(path)){if(!twins.has(r.__file))twins.set(r.__file,[]);twins.get(r.__file).push(r)}
+    for(const l of twins.values())if(!l.some(r=>id in r)){const own=idField(l);for(const r of l)have.add(r[own])}
     list.push(...inOrder(d,kind).filter(r=>!have.has(r[id])).map(r=>withOldTexts({...r,__file:path},versionOf(path))));
   }
 }
 
 function rebuild(){
-  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aiRuleFiles=new Map();S.aiPoints=new Map();S.stageTemplates=new Map();S.priorities=null;S.charGroups=new Map();S.aliases=new Map();
+  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aiRuleFiles=new Map();S.aiPoints=new Map();S.stageTemplates=new Map();S.priorities=null;S.charGroups=new Map();S.aliases=new Map();S.graphs=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
   const always=['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread'],strings=new Set(always);
   /* names behind the 32-bit hashes of config and ability files (DynamicHashes, {"Hash": n}, the keys of declared inputs):
@@ -96,10 +99,19 @@ function rebuild(){
   };
   const resolved=new Map();
   const current=new Set([...S.files.keys()].filter(p=>!versionOf(p)).map(stem));
+  /* the dialogue files of Simulated and Divergent Universe, by path and by name: which version each is of (none: the current one) */
+  const graphOf=new Map();
   /* what a name of targets stands for: for all enemies and characters (targetAlias), or defined by the abilities of one, for all files (its AI file,
      others' abilities). The first counts, a current file's before one of an older version's folder */
   const alias=(n,def,file)=>{const had=S.aliases.get(n);if(!had||versionOf(had.file)&&!versionOf(file))S.aliases.set(n,{def,file})};
   const addDef=(kind,name,body,file,parent)=>{if(!name)return;if(!S.defs.has(name))S.defs.set(name,[]);S.defs.get(name).push({id:file+'|'+kind+'|'+(parent||'')+'|'+name,kind,name,body,file,parent})};
+  /* of the 250,000 sentences of all the game's stories only those that the dialogues here say (core/universe.js) */
+  const sentences=[...S.files.values()].filter(x=>x.kind==='TalkSentenceConfig');
+  if(sentences.length){
+    const said=new Set(),walk=o=>{if(Array.isArray(o))o.forEach(walk);else if(isObj(o)){if(o.TalkSentenceID!==undefined)said.add(o.TalkSentenceID);for(const k in o)if(typeof o[k]==='object')walk(o[k])}};
+    for(const x of S.files.values())if(x.kind==='graph')walk(x.d);
+    for(const x of sentences)x.d=x.d.filter(r=>said.has(r.TalkSentenceID));
+  }
   for(const [path,{kind,d}] of S.files){
     if(kind==='textmap'){S.textmap=addTexts(S.textmap||{},path,d);continue}
     /* of an older version's folder: its tables come later (addKept), other files only where no current one has their name */
@@ -113,6 +125,11 @@ function rebuild(){
     if(kind==='charGroups'){for(const g of d.CharacterIDGroups)S.charGroups.set(g.Group,g.IDList||[]);continue}
     if(kind==='stageTemplate'){S.stageTemplates.set(path,d);gather(d);continue}
     if(kind==='targetAlias'){for(const [n,a] of Object.entries(d.AliasDict))S.aliases.set(n,{def:a,file:path});gather(d);continue}
+    /* the dialogues of occurrences (core/universe.js): by the path that names them and, for a data folder laid out otherwise, by their name */
+    if(kind==='rogueNpc'||kind==='rogueOptions'||kind==='graph'){
+      const v=versionOf(path);
+      for(const k of [path.replace(/^\d+\.\d+\//,''),stem(path)]){const had=graphOf.get(k);if(!graphOf.has(k)||!v||had&&newestFirst(v,had)<0){graphOf.set(k,v);S.graphs.set(k,d)}}
+      continue}
     if(kind==='enums'){for(const [n,e] of Object.entries(d.ConfigList))S.enums.set(n,new Map(Object.entries(e.Values||{}).map(([k,v])=>[v,k])));continue}
     if(kind==='pool'){gather(d);for(const p of d.PoolList){if(!isObj(p)||!p.UniqueName)continue;addDef('pool',p.UniqueName,p,path);S.pools.push({name:p.UniqueName,pool:p,file:path})}continue}
     if(kind==='ability'){

@@ -8,6 +8,7 @@
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
   `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
   `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
+  `universe` (build, but for the functions at its end) makes the entries of Simulated and Divergent Universe; see the chapter of that name;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
   loads those files, and through them nearly every `ui` module, in Node: a module may use what only a browser has (`document`,
@@ -32,6 +33,7 @@
   Stages: `stages` (the endgame modes, and the blocks for a stage's fight that all stage pages use), `farm` (the stages of the Survival Index),
   with `core/farm.js`; see "Farming stages (Survival Index)". What enemies give: `drops`, with `core/drops.js`; see "What enemies give".
   What characters need for their upgrades is in `core/materials.js`, shown by `items` and `overview`; see "Items".
+  Simulated Universe and Divergent Universe: `universe` (the whole section: sidebar, tables, entries, dialogues, search); see the chapter of that name.
 - `tools/`: `build-data`, `build-site`, `serve`, `config` (reads `settings.ini`; only `dataDir` has to be set), and two that are run by hand and read
   the history of the game's files (`history`): `update_data`, which brings the data folder to a new version of the game (see "Updating the data
   folder"), and `endgame_history`, which it runs as well (see "Past versions of endgame rotations"). Both take from `rotations` which rows of the
@@ -75,6 +77,10 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `farm/<key>` + `text/<lang>/farm/<key>` | the stages of a kind in the Survival Index (`farmData` in `core/farm.js`; `ornament`, `golden`, `crimson`, `shadow`, `cavern`, `eow`): names, places, levels, rewards with their amounts, buffs, and which StageConfig rows their fights are; 2 to 8 KB compressed with the text, as their tables are far larger. `null` when the data folder lacks the kind's table: the page then names it |
 | `drops` + `text/<lang>/drops` | what every enemy gives at each Equilibrium Level, and in how many fights (`dropsData` in `core/drops.js`; see "What enemies give"): 7 KB compressed with the text. `null` without `MonsterDrop` |
 | `materials` + `text/<lang>/materials` | the two materials a character needs from a Stagnant Shadow and an Echo of War (`materialsData` in `core/materials.js`; see "Items"): 2 KB compressed with the text. `null` without the tables of the costs |
+| `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
+| `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
+| `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
+| `universe/words` + `text/<lang>/universe/words` | all texts of the section once each, and which of them each entry has, for its search page (0.5 MB compressed; loaded with the first search for a word) |
 | `scans` | max HP flags, linked HP, corrosion modifiers that stop at the Dirty HP threshold, the character with Elation Debt and its values, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
 | `names`, `enums` | hash names, enum names |
 
@@ -134,7 +140,13 @@ Advantage Layout (`#/cw/advantage/1031`; a season's: `#/cw/advantage/s2-2011`) (
 `#/cw/search?q=TEXT&show=plot&index=basic&etags=1,6&ematch=all&ptags=1,7&pmatch=all&pdiff=0,3&group=miracles,trail&plane=1,3&season=all` its search page
 with filters (see "Currency Wars" below; `tags=`, `match=`, `diff=` are still read as `ptags=` …, `btype=` and `quality=` as
 `group=`); `season=` is left out for the latest season, `season=all` is all seasons together.
-The way up (user, 2026-12-12): every page but the home page, `#/cw` and the stage pages has a path above its title
+`#/universe` is the landing page of Simulated and Divergent Universe (`S.uniView` "home"), `#/universe/curios` the table of a category and `#/universe/curios/9093` an
+entry; the categories' words are the `path`s of `KIND` in `core/universe.js` (`blessings`, `path-resonances`, `equations`, `curios`, `weighted-curios`, `occurrences`,
+`golden-bloods-boons`, `titans`, `masks`, `miracles`, `domains`, `beacons`, `scepters`, `components`, `dice`, `dice-faces`, `ability-trees`). An ID can be a word
+(`titans/Moneta`, `ability-trees/sd-1`), and `occurrences/728801-1` is one dialogue of an occurrence whose dialogues have several entries. `tab=abilities&def=NAME` as
+in the Viewer. `mode=sd` (`su`, `sd`, `gg`, `ud`, `du1` …, `all`) is there only where the address alone would open another one: without it that is the newest season, or
+an entry's own mode. `#/universe/search?q=TEXT&show=curios&group=stars3,negative&rarity=2` is its search page.
+The way up (user, 2026-12-12): every page but the home page, `#/cw`, `#/universe` and the stage pages has a path above its title
 (`ui/crumbs.js`: "Currency Wars › Store Items", "Viewer › Characters"; real links, so they open in new tabs), and the top
 bar's button of the section you are in goes to its landing page (from another section it returns to where you were there).
 `#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&sort=hp&dir=asc`): entries with IDs and what matched,
@@ -216,12 +228,14 @@ folder changes nothing, with these exceptions:
   (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, and for readables `LocalbookConfig`, `BookSeriesConfig`, `BookSeriesWorld`, all optional: `ITEM_TABLES`;
   the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories
   (`StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
-  optional: `LORE_TABLES`), `AvatarPropertyConfig` (the game's stat names) and
+  optional: `LORE_TABLES`), those of Simulated and Divergent Universe (73 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
+  their names; the update script puts them in `configs/universe`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
-  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js` and `core/drops.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js`, `core/drops.js` and
+  `core/universe.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give,
   `cwSupplies`, what every run starts with, and `cwNpcQuest`, the quests that count NPCs. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -259,10 +273,16 @@ folder changes nothing, with these exceptions:
   - `AvatarConfigEnhanced` (the Novaflare versions): only its `AIPath` is read, in the build.
   - The scores that `AIPath` of `GridFightRoleStar` and `GridFightServantStar` names (`…/GridFight/3.5/…`, `4.7/…`): those of the Currency Wars characters and servants. Without them
     their pages show the points of the normal game, and say that the file is not there.
+- **Dialogues of Simulated and Divergent Universe** (user, 2026-12-26; all optional): three kinds of files, found by content (`rogueNpc`: a `DialogueList`;
+  `rogueOptions`: an `OptionList`; `graph`: an `OnStartSequece`). A table names the first kind (`NPCJsonPath`), which names the other two, by their paths in the game.
+  The build looks for them by that path, else by the file's name alone (`S.graphs`; no two have the same name), so they may lie in any folder. An entry whose dialogue
+  is not there says so. `TalkSentenceConfig` has the sentences of all the game's stories (43 MB, 250,000); the build keeps only those that these dialogues say
+  (`core/indexer.js`).
 - **Older versions:** a folder at the top of the data folder named after a game version (`4.6`, `4.7`) holds what that version was the last to have
   (user, 2026-12-12; for everything since 2026-12-23, `tools/update_data.mjs` makes them). Each is optional. Nothing in it takes the place of
   something current:
-  - *Tables:* the rows whose ID no current row has join the current ones, from the newest version first (`addKept` in `core/indexer.js`). Their page
+  - *Tables:* the rows whose ID no current row has join the current ones, from the newest version first (`addKept` in `core/indexer.js`; where the columns have
+    scrambled names, which can be others by now, each file's own first column is its ID). Their page
     begins with "The files of the current version no longer have this. It is shown as it was in version 4.7, the last one that had it."
     (`kept` of an entity in `boot`, `keptFrom` in `classify.js`, `keptNote` in `ui/format.js`).
   - `OLD_TABLES` (`classify.js`) are kept apart, for pages of their own that need more than that: `GridFightAffixConfig` as `cwAffixOld`,
@@ -369,6 +389,13 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
   which rules it chooses files and rows is at the top of the script. `hashes.json` stays as it is.
 - **Farming stages** (2026-12-25) are entries, too, a group for each kind. Tried with a made-up 4.9 without six of them (one of each kind): each stays on the site, "until 4.8",
   with its rewards, buff and fights from `4.8/`. A changed drop list is under "To look at" ("… that have no “amounts” any more"), and so is a kind that the site does not know.
+- **Simulated and Divergent Universe** (2026-12-26): its modes and entries are entries, too, so a season that the game takes out stays, with its tables' rows and
+  dialogues in the folder of its last version. New dialogue files come by what names them: a new occurrence's file by its table, the dialogues and choices by that file.
+  Rows that a page looks for and that the update takes away (a sentence, a choice) are kept with their texts: the pages note what they look for in vain (`absent` in
+  `core/universe.js`), and the script takes from it what the game's files have. Tables with scrambled column names are kept whole, as their names can only be told from
+  the whole table. Several occurrences can share a page; one that only moved to another's page is not counted as gone. Under "To look at": new tables with "Rogue" in
+  their names (there may be a new kind of thing in a new season), what `core/universe.js` warns of (a mode without a name, columns it can't read), and tasks in
+  dialogues that it does not know.
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
   new entries that lack what others have (skills, stats, effects, an enemy's AI file), entries that have less than before or another name, words and fields the
   site's code does not know, hashes without a name, names of abilities and modifiers that no file defines, and what enemies do on their turns that their pages do
@@ -390,6 +417,10 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
 - **With AI files** (2026-12-24): 4.7 to 4.8, and 4.3 to 4.8 in one go, brought exactly the 388 files that are in the data folder. A made-up 5.0 with a new enemy (its AI
   file in a new folder, a score file of its own, a condition that does not exist), and without the enemy Moonlit Pegasus: the new one has its tabs, with the condition
   named as not known; Pegasus keeps its own, from `4.8/`; the others' stay the same.
+- **With Simulated and Divergent Universe** (2026-12-26): 4.7, 4.6 and 4.4 to 4.8 in one go brought all of its files that are in the data folder; so did 4.2, with 30
+  more that no table names (new files of a folder that is here). A made-up 4.9 without Season 1, one Mask, one Miracle, a sentence and a choice, with other names for
+  the scrambled columns and with a Season 4 that has one occurrence with a task that does not exist: everything gone is kept, nothing is there twice, the new occurrence
+  has its page, the task is named there and in the list, and all other entries are the same but for the number of what they link to.
 - **One run at a time:** a second one on the same data folder stops, as both would use the same copy (`.made-by-update_data` in it has the process number).
 - **Something the game announces early** can be in the tables without a content: relic set 135 has names in 4.8, but no effect. `noEffect` in `ui/text.js`
   says so in place of the keys of texts that do not exist.
@@ -503,8 +534,11 @@ is in the link's hover text). That is so for modifiers in files for all (`Global
 Off-Field characters, and for the two kinds without a definition: made from a template, or a status whose name another modifier shows
 (`SetModifierOverrideNameForStatus`). For these `S.back` also has names that no definition has: what AddModifier makes from
 a template, and each status row's `ModifierName`. A mention can also be a check or a removal, so it says less than being listed.
-In 4.8, of 4,489 effects 2,154 are listed by an entry, 361 mentioned, 194 mentioned indirectly; for 1,780 the page says "none
-found". Those belong mostly to what has no Abilities tab here: Simulated Universe, consumables, buffs of endgame stages. The
+The entries of Simulated and Divergent Universe are only added to these (2026-12-26): they are looked for on the same way, the nearest that
+list or mention the effect, but take no other entry's place. In `statuses` they are negative numbers (-1 is the first in `universe/index`),
+which the page loads when it shows such an effect.
+In 4.8, of 4,489 effects 2,494 are listed by an entry, 461 mentioned, 231 mentioned indirectly (without that section 2,154, 361 and 194); for
+1,303 the page says "none found". Those belong mostly to what has no Abilities tab here: consumables, buffs of endgame stages. The
 column "File" says where they are. 130 effects have no name.
 
 ## Enemies' turns
@@ -1144,3 +1178,55 @@ home cards and search page; links to them (`openEntity`) open the section.
   page's data (`cwpage/profit`), so the large tables are never sent. The page explains no numbers (user, 2026-12-12), but links
   a condition to what it counts where the data tells: the ability that checks a BattleChallenge (`BattleAchievement`) or
   raises a saved value (`finishSources` in `core/cwseason.js`; `by` in the page's data), and the special table it is about (`QUEST_TABLE`).
+
+## Simulated and Divergent Universe
+A section of its own (user, 2026-12-26: "a simulated/divergent universe section, similar to currency wars / it should have categories such as blessings, curios,
+occurences etc."; top bar button "Simulated/Divergent Universe", on narrow windows "Universe"; `S.mode` `uni` and `unisearch`). The game calls these modes Rogue; the
+names of 226 of its tables begin so. Model: `core/universe.js`; pages: `ui/universe.js`. Its 3,365 entries (4.8) are of group "Universe", with `un: {kind, modes, tab, stars,
+abilities, …}`; they are loaded when the section is opened and stay out of the Viewer's lists and search page. Links to them (`openEntity`) open the section.
+- **Everything is made by the build** (`universeData`), from tables and dialogue files the browser never gets: a page needs several tables, and the sentences are in one
+  of 43 MB. An entry is what its page shows: texts by level with their numbers, facts, links, dialogues, abilities. The pages only draw that, so a new category needs a
+  block in `universeData`, a line in `KIND`, and one in `COLUMNS` and `INTRO` of `ui/universe.js`.
+- **Modes** are what seasons are in Currency Wars: the seasons of Divergent Universe (`du3`, …; from `RogueTournModule`, with the names of their event pages: a new one
+  appears by itself) and Simulated Universe, Swarm Disaster, Gold and Gears and Unknowable Domain (`OWN_MODES`: they have tables of their own). The newest season is
+  shown at first (`S.uniMode` undefined). The sidebar has them in a drop-down list, the landing page as buttons. "All" is all together. What tells an entry's mode:
+  - Divergent Universe: `TournMode` in the table row. Blessings have none: the seasons whose pools (`RogueTournBuffGroup`) list their tag. Occurrences: the season in
+    whose folder (`RogueEventTourn3`) most dialogues of their ID range are.
+  - Simulated Universe: Curios by the thousands of their ID, occurrences by its first digit. What a range is follows from the game's index, whose entries name their
+    modes: the one that all entries of a range have in common (`groupModes`). Certain for what is in the index, concluded for what is not. Blessings: the modes that
+    have their Path (`RogueAeon`, `RogueDLCAeon`, `RogueNousAeon`); that Swarm Disaster has none of Erudition is concluded.
+  - Without a mode, and said so: 4 Equations and 2 occurrences. They show under "All".
+- **Categories** (17), in the lists only where the chosen mode has some: Blessings, Path Resonances (with Formations and Interplays), Equations, Curios, Weighted
+  Curios, Occurrences; Golden Blood's Boons and Titans (Protean Hero); Masks, Miracles, Domains and Beacons (Arcadian Chronicles); Scepters and Components (Unknowable
+  Domain); Dice and Dice Faces (Swarm Disaster, Gold and Gears); Ability Trees. Their groups are the game's (Paths, stars, the types of its index); a category without
+  any has one group, "All …", as in Currency Wars. What the game's index leaves out is in a group "Not in the game's index".
+- **Stars:** the tables have words. Blessings and Curios: Common, Rare, Legendary are 1 to 3 stars; Equations: Rare, Epic, Legendary. The game's texts say "1-star" to
+  "3-star". A Boundary Equation is a `PathEcho`.
+- **Several rows, one page:** the rows of one index entry in one mode are versions of a Curio ("Its versions"). An occurrence's page has all dialogues that its index
+  entry names; those of the same occurrence that the index does not name follow below. The 73 dialogues without a name are on no page; the Occurrences page says how
+  many there are.
+- **Numbers in texts:** `#1[i]` is the first parameter of the row (all levels: "20%/30%"; a number is cut as the game's text says, with the full value on hover).
+  `#{miracle:9258}`, `#{room_comp_type:5}`, `#{room_attribute:128}` name a Curio, a Domain, a Beacon: a link. `#{blackboard:…}`, and numbers of a choice that are in no
+  file, are set during the run: "[…]", which says so on hover. Nothing is guessed.
+- **Dialogues** (`storyReader`): a file of `Act` is a graph of steps; a step says lines and ends with choices, the next step or the end. The page shows it as a story:
+  under each choice what follows it. For 527 of the 3,950 choices of 4.8, mostly those with odds, no file says what follows; the page says so, and lists the outcomes
+  that only events lead to ("12 outcomes without a choice that leads there"). In a choice's text, `#2`, `#5`, `#6`, `#7` are its `DescValue` to `DescValue4`, `#1` one
+  of several words (`DynamicMap`); since Season 3 a row of `RogueDialogueOption` has them in order. A task of a kind that the reader does not know is named on the page.
+- **Files that no table names** are left out: 45 of occurrences in 4.8 (`Config/Level/Rogue/RogueNPC`). 18 of them would be occurrences that Protean Hero does not have
+  here, and 4 such of Unknowable Domain, with names of other modes' (Nomadic Miners, The Cremators, …). Nothing says whether they are in the game.
+- **What kind of Domain an occurrence appears in** is not shown: no file says it (looked for at length, 2026-12), and it differs between modes. The type is what the
+  game's index gives. The user wants nothing there that is only likely: "either from testing that i know of or from the game data itself".
+- **Abilities tab:** entries whose stage buffs start abilities have one: Blessings, Path Resonances, Equations, Weighted Curios, Golden Blood's Boons, Scepters,
+  Components (`uniAbilities`, `abilityGroups` in `core/queries.js`). `#ADF_n` are the buff's parameters.
+- **Tables with scrambled column names** (`COLUMNS` in `core/universe.js`: Masks, Miracles, Domains, Beacons, their ability trees, and `RogueBuffGroup`): the names
+  changed with 4.1, 4.2 and 4.3, the order of the columns did not. They are read by the known names, else by their order, and only if number and kinds of values fit;
+  else the category is left out and the update script says so. What each column is was told from its contents: a Miracle's list of numbers is one of Masks, as the 130
+  Miracles that name a Mask in their text have exactly its ID.
+- **Words of ours:** the names of the modes, Paths, types and of nearly all entries are the game's, in every language. The site's own are the categories, "Grand
+  Miracles" for the rarity `Core` (concluded: the other three have a name in the game), the attacks of Scepters (`LIMIT`: Bounce, Blast, AoE ATK, Focus; confirmed by
+  the components' texts), and the names of the 24 Active components, which have none in the data ("<Scepter> (Active)").
+- **Search page:** names, IDs and all texts, also of dialogues, in the chosen mode; filters by category, its groups and rarity.
+- **Left out so far:** the Aeons' own scenes, Trailblaze Bonuses, worlds and difficulties, the weekly challenges, workbenches, ranks, what weakens bosses, and the
+  keywords' own list.
+- **Upkeep:** a new season needs nothing if it uses the tables of the last. New are most likely tables of its own (Season 2 brought Titans, Season 3 Masks to Beacons):
+  "To look at" of the update names them.

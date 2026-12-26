@@ -13,6 +13,8 @@ import {PAGE, PAGES} from '../core/cwseason.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 import {hasItems, itemEnts} from '../core/items.js';
+import {KIND as UNI, KINDS as UNI_KINDS, ALL_MODES, hasUniverse, uniEnts, uniById, uniModes, uniMode, setUniMode, inMode} from '../core/universe.js';
+import {NO_UNI_FILTER, uniFilterParams, readUniFilter} from './universe.js';
 import {ENDGAME} from '../core/endgame.js';
 import {FARM} from '../core/farm.js';
 import {tabOn} from './lore.js';
@@ -69,6 +71,14 @@ function urlOf(){
     if(cwSeason()!==latestSeason())q.push('season='+cwSeason());
     return '#/cw'+(e?(equip?'/equipment/':e.cw.char?'/character/':e.cw.kind?'/'+KIND[e.cw.kind].path+'/':'/plot-armor/')+e.id:VIEW_PATH[S.cwView]?'/'+VIEW_PATH[S.cwView]:'')+(q.length?'?'+q.join('&'):'');
   }
+  /* Simulated and Divergent Universe: #/universe, #/universe/curios (landing pages), #/universe/curios/ID, #/universe/search?q= with its filters */
+  if(S.mode==='unisearch'){const p=[S.query?'q='+enc(S.query):null,...uniFilterParams(S.uniFilter),modeParam()].filter(Boolean);return '#/universe/search'+(p.length?'?'+p.join('&'):'')}
+  if(S.mode==='uni'){
+    const e=S.sel&&S.sel.un?S.sel:null,q=[];
+    if(e&&S.tab==='abilities'&&e.un.abilities){q.push('tab=abilities');if(S.def){q.push('def='+enc(S.def.name));const same=S.defs.get(S.def.name)||[];if(same.length>1)q.push('n='+(same.indexOf(S.def)+1))}}
+    const m=modeParam(e);if(m)q.push(m);
+    return '#/universe'+(e?'/'+UNI[e.un.kind].path+'/'+enc(String(e.id)):UNI[S.uniView]?'/'+UNI[S.uniView].path:'')+(q.length?'?'+q.join('&'):'');
+  }
   const q=[];
   const e=S.sel;if(!e)return '#/';
   if(tabOn(e,S.tab)!=='overview')q.push('tab='+S.tab);
@@ -86,6 +96,11 @@ function urlOf(){
   if(c&&e.group==='Monsters'){q.push('stage='+(c.stageId??c.stage));if(c.wave)q.push('wave='+c.wave);if(c.group)q.push('group='+c.group);if(c.from)q.push('from='+c.from.replace(/\//g,'-'))}
   return '#/'+SLUG[e.group]+'/'+enc(e.group==='Ability files'?e.file:String(e.id))+(q.length?'?'+q.join('&'):'');
 }
+/* the chosen mode of Simulated and Divergent Universe, where it is not the one that the address opens by itself: the newest season, for an entry that
+   this one does not have its own first mode */
+const openMode=e=>{const first=uniModes()[0].key;return e&&!inMode(e,first)?e.un.modes[0]||ALL_MODES:first};
+const modeParam=e=>hasUniverse()&&uniMode()!==openMode(e)?'mode='+uniMode():null;
+const uniAddress=view=>{const m=modeParam();return '#/universe'+(UNI[view]?'/'+UNI[view].path:'')+(m?'?'+m:'')};
 /* the address of a Currency Wars landing page (a view of ui/cw.js VIEWS; without one, the section's) in the chosen season */
 const cwAddress=view=>'#/cw'+(VIEW_PATH[view]?'/'+VIEW_PATH[view]:'')+(cwSeason()!==latestSeason()?'?season='+cwSeason():'');
 /* sets S from an address; false if it names nothing known */
@@ -116,6 +131,19 @@ function readUrl(hash){
     if(q.def)S.wantDef={name:q.def,n:+q.n||1};
     return true;
   }
+  if(parts[0]==='universe'){
+    /* the modes and entries are loaded first (go below) */
+    if(hasUniverse())uniEnts();
+    const mode=hasUniverse()&&[ALL_MODES,...uniModes().slice(1).map(m=>m.key)].includes(q.mode)?q.mode:undefined;
+    if(parts[1]==='search'&&parts.length===2){Object.assign(S,{mode:'unisearch',query:q.q||'',uniFilter:readUniFilter(q),uniMode:mode,searchAll:{}});return true}
+    const kind=UNI_KINDS.find(k=>UNI[k].path===parts[1]);
+    if(parts.length===1||kind&&parts.length===2){Object.assign(S,{mode:'uni',sel:null,uniView:kind||'home',uniMode:mode});return true}
+    const e=kind&&parts.length===3?uniById(kind,parts[2]):null;if(!e)return false;
+    Object.assign(S,{mode:'uni',sel:e,tab:q.tab==='abilities'&&e.un.abilities?'abilities':'overview',uniMode:mode});
+    if(!inMode(e))setUniMode(e.un.modes[0]||ALL_MODES);
+    if(q.def)S.wantDef={name:q.def,n:+q.n||1};
+    return true;
+  }
   if(parts[0]==='stages'){
     const num=x=>/^\d+$/.test(x)?+x:x;
     if(parts[1]&&!SECTION_KEYS.includes(parts[1]))return false;
@@ -143,17 +171,19 @@ function readUrl(hash){
 
 /* the version in the address of a stage page */
 const versionIn=from=>String(from||'').split('/')[3]||'';
-const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
+const placeKey=()=>JSON.stringify(S.mode==='home'?['home']:S.mode==='unisearch'?['unisearch',S.query,uniFilterParams(S.uniFilter).join('&'),S.uniMode]:S.mode==='uni'?['uni',S.sel&&S.sel.key,S.sel?S.tab:S.uniView,S.def&&S.def.id,S.uniMode]:S.mode==='search'?['search',S.query,!!S.searchHidden,searchParams(S.searchFilter).join('&')]:S.mode==='cwsearch'?['cwsearch',S.query,filterKey(S.cwFilter),cwSeason()]
   :S.mode==='cw'?['cw',S.sel&&S.sel.key,S.sel?S.tab:S.cwView,S.def&&S.def.id,cwSeason(),!S.sel&&hasRank(S.cwView)?S.cwRank:undefined]:S.mode==='viewer'?['viewer',S.sel&&S.sel.key,S.tab,S.tab==='aifile'&&S.aiAt?S.aiAt.of+S.aiAt.id:S.def&&S.def.id,S.stageCtx&&S.stageCtx.stageId+'|'+S.stageCtx.title+'|'+versionIn(S.stageCtx.from),S.sel&&S.variant[S.sel.key]]
   :['stages',S.stageNav.section,S.stageNav.group[S.stageNav.section],S.stageNav.diff,S.stageNav.version]);
 const copy=x=>JSON.parse(JSON.stringify(x));
 /* plain data only, so it survives a reload */
-const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,aiAt:S.aiAt||null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar}});
+const snap=()=>({mode:S.mode,sel:S.sel&&S.sel.key,tab:S.tab,def:S.def?{name:S.def.name,id:S.def.id}:null,aiAt:S.aiAt||null,stageCtx:S.stageCtx?copy(S.stageCtx):null,stageNav:copy(S.stageNav),variant:{...S.variant},levels:{...S.levels},nova:{...S.nova},query:S.query||'',searchHidden:!!S.searchHidden,searchFilter:copy(S.searchFilter||NO_SEARCH_FILTER),cwSeason:S.cwSeason,cwView:S.cwView,cwRank:S.cwRank,cwFilter:copy(S.cwFilter),cwVersion:{...S.cwVersion},cwStar:{...S.cwStar},uniMode:S.uniMode,uniView:S.uniView,uniFilter:copy(S.uniFilter)});
 function applySnap(p){
   if(/^Items:/.test(p.sel||'')&&hasItems())itemEnts();
+  if(/^Universe:/.test(p.sel||'')&&hasUniverse())uniEnts();
   Object.assign(S,{mode:p.mode,sel:p.sel?S.ents.find(e=>e.key===p.sel)||null:null,tab:p.tab,def:null,wantDef:p.def,aiAt:p.aiAt||null,stageCtx:p.stageCtx,wantStage:null,stageNav:{version:{},...copy(p.stageNav)},variant:{...p.variant},levels:{...p.levels},nova:{...p.nova},skillLevel:null,query:p.query||'',searchHidden:!!p.searchHidden,/* a visit from before an update can lack a filter that came with it */
     searchFilter:copy({...NO_SEARCH_FILTER,...p.searchFilter}),searchAll:{},cwSeason:p.cwSeason,
-    cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})}});
+    cwView:VIEWS.includes(p.cwView)?p.cwView:'home',cwRank:p.cwRank,cwFilter:p.cwFilter?copy(p.cwFilter):copy(NO_FILTER),cwVersion:{...(p.cwVersion||{})},cwStar:{...(p.cwStar||{})},
+    uniMode:p.uniMode,uniView:UNI[p.uniView]?p.uniView:'home',uniFilter:copy({...NO_UNI_FILTER,...p.uniFilter})});
 }
 /* the stage page an address names ("as/3022/1"); without one, the last stage page. at: a stage to scroll to in a table of them */
 function openStagePath(from,at){
@@ -214,7 +244,7 @@ function go(st){
     else{const found=readUrl(location.hash);pendingScroll=0;S.notFound=found?null:location.hash}
   }catch(e){if(!(e instanceof Pending))throw e;loadAll(e.keys).then(()=>go(st),err=>{console.error(err);render()});return}
   /* the search box shows what a search page searched for */
-  if(S.mode==='search'||S.mode==='cwsearch')$('search').value=S.query;
+  if(S.mode==='search'||S.mode==='cwsearch'||S.mode==='unisearch')$('search').value=S.query;
   render();
   /* an address that names a decision of an AI file: from there on */
   if(!(st&&st.snap)&&S.aiAt)afterRender(partInView);
@@ -229,4 +259,4 @@ function startRouter(){
   go(st);
 }
 const goBack=()=>history.back(),goForward=()=>history.forward();
-export {stagePath, openStagePath, resolveStage, startRouter,trackPlace,settlePlace,afterRender,setRendering,dropAfter,resolveDef,goBack,goForward,urlOf,cwAddress,SLUG};
+export {stagePath, openStagePath, resolveStage, startRouter,trackPlace,settlePlace,afterRender,setRendering,dropAfter,resolveDef,goBack,goForward,urlOf,cwAddress,uniAddress,SLUG};

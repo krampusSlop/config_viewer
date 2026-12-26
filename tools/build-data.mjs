@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -122,7 +122,8 @@ async function build(id,tmp,log){
   };
   const pick=(keys,map)=>{const out={};for(const [k,h] of keys)if(Object.hasOwn(map,h))out[k]=map[h];return out};
   /* text/<language>/<name>: written now for the default language, at the end for the others */
-  const writeText=(name,value)=>{const keys=textKeys(value).filter(([,h])=>languages.length>1||Object.hasOwn(textmap,h));chunks.push({name,keys});write(`text/${lang}/${name}`,pick(keys,textmap))};
+  /* without: what is loaded before it anyway, whose texts need not come twice */
+  const writeText=(name,value,without)=>{const had=new Set(without?textKeys(without).map(([k])=>k):[]),keys=textKeys(value).filter(([k,h])=>!had.has(k)&&(languages.length>1||Object.hasOwn(textmap,h)));chunks.push({name,keys});write(`text/${lang}/${name}`,pick(keys,textmap))};
   const images=new Set();
   const gatherImages=o=>{if(Array.isArray(o))o.forEach(gatherImages);else if(o&&typeof o==='object')for(const k in o)gatherImages(o[k]);else if(typeof o==='string'&&IMAGE.test(o))images.add(o.toLowerCase())};
   /* rows keep their source file; consecutive rows of one file are stored together */
@@ -133,11 +134,12 @@ async function build(id,tmp,log){
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
-    'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission']);
+    'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
   for(const [kind,list] of Object.entries(state.tables)){
+    if(Object.hasOwn(UNIVERSE_TABLES,kind))continue;
     counts[kind]=list.length;list.forEach((r,i)=>rowAt.set(r,[kind,i]));
     if(BUILD_ONLY.has(kind))continue;
     gatherImages(list);
@@ -205,6 +207,16 @@ async function build(id,tmp,log){
       for(let i=0;i<list.length;i+=size,n++){const part=list.slice(i,i+size);part.forEach(([k],at)=>place.set(k,[n,at]));const data=part.map(([,x])=>x);write('lore/'+n,data);writeText('lore/'+n,data);gatherImages(data)}
       for(const [e,,k] of own)loreAt.set(e,place.get(k));
     }}
+
+  /* Simulated and Divergent Universe (core/universe.js): which entries there are, what their pages show (a category of a mode in one file, occurrences a few
+     at a time), the table rows behind that, which only the raw data needs, and which texts each entry has, for the section's search */
+  const {universeData,universeFiles,universeNames,universeWords,textsWithTerms}=await imp('universe.js'),uni=universeData((await imp('cwmore.js')).stageAbilities),uniFiles=uni&&universeFiles(uni);
+  if(uni){
+    for(const w of uni.warnings)log('warning: Simulated and Divergent Universe: '+w);
+    write('universe/index',uniFiles.index);write('universe/words',uniFiles.of);gatherImages([uniFiles.index,uniFiles.pieces,uniFiles.raw]);
+    uniFiles.pieces.forEach((p,n)=>{write('universe/'+n,p);writeText('universe/'+n,p);write('universe/raw/'+n,uniFiles.raw[n]);writeText('universe/raw/'+n,uniFiles.raw[n],p)});
+    log('  Simulated and Divergent Universe: '+uniFiles.list.length+' entries in '+uniFiles.pieces.length+' files');
+  }
 
   /* definitions: names and places in one index, bodies per source file */
   const all=state.index.all,defNo=new Map(all.map((d,i)=>[d,i])),files=[...new Set(all.map(d=>d.file))],fileNo=new Map(files.map((f,i)=>[f,i]));
@@ -449,26 +461,31 @@ async function build(id,tmp,log){
     return hasVersions(e)?e.cw.versions.map(v=>[cwView(e,v,e.cw.stars[0]||1),v]):[[e]];
   };
   const statusRows=['monsterStatus','avatarStatus','status'].flatMap(k=>state.tables[k]||[]),listedBy=new Map();
-  if(statusRows.length)state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))versionsOf(e).forEach(([v,version],n)=>{
+  const listDefs=(e,i)=>versionsOf(e).forEach(([v,version],n)=>{
     /* a listed name opens its first definition */
     const g=abilityGroups(v),named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
     for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,n?version:undefined)}
-  })});
+  });
+  if(statusRows.length)state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))listDefs(e,i)});
+  /* the entries of Simulated and Divergent Universe by their place in an index of their own: -1 is the first (ui/search.js). They are added to the
+     others, and take no place of theirs: the nearest that list or mention it are looked for among the others alone, and on the way there among these */
+  if(statusRows.length&&uni)uniFiles.list.forEach((e,i)=>{if(e.detail.abilities)listDefs({group:'Universe',key:'Universe:'+e.kind+':'+e.id,id:e.id,un:{kind:e.kind,abilities:e.detail.abilities},row:{}},-1-i)});
   const statusFiles=[...new Set(statusRows.map(r=>stem(r.__file||'')))];
   write('statuses',{files:statusFiles,list:statusRows.map(r=>{
     const defs=(state.defs.get(r.ModifierName)||[]).filter(d=>d.kind==='modifier'),by=new Map();
-    const add=d=>{for(const [i,version] of listedBy.get(d)||[])if(!by.has(i))by.set(i,[i,defNo.get(d),version])};
-    defs.forEach(add);
-    const ways={},seen=new Set([r.ModifierName]);
-    for(let level=[[r.ModifierName,[]]];!by.size&&level.length;){
+    const ways={},seen=new Set([r.ModifierName]);let found=[false,false];
+    const add=(d,way)=>{const l=[...listedBy.get(d)||[]].filter(([i])=>!found[+(i<0)]),no=defNo.get(d);for(const [i,version] of l)if(!by.has(i))by.set(i,[i,no,version]);if(l.length&&way.length&&!ways[no])ways[no]=way};
+    /* what one step brought: enough of the others (0), or of these entries (1) */
+    const done=()=>{const l=[...by.keys()];found=[l.some(i=>i>=0),l.some(i=>i<0)]};
+    defs.forEach(d=>add(d,[]));done();
+    for(let level=[[r.ModifierName,[]]];!found[0]&&level.length;){
       const next=[];
       for(const [name,way] of level)for(const d of (state.back.get(name)||new Map()).values()){
-        const no=defNo.get(d);add(d);if(way.length&&listedBy.has(d)&&!ways[no])ways[no]=way;
-        if(!seen.has(d.name)){seen.add(d.name);next.push([d.name,[no,...way]])}
+        add(d,way);if(!seen.has(d.name)){seen.add(d.name);next.push([d.name,[defNo.get(d),...way]])}
       }
-      level=next;
+      done();level=next;
     }
-    return [r.StatusID,statusFiles.indexOf(stem(r.__file||'')),r.StatusType||'',r.CanDispel?1:0,defs.length?defNo.get(defs[0]):r.ModifierName||'',[...by.values()].sort((a,b)=>a[0]-b[0]).map(x=>x[2]===undefined?x.slice(0,2):x),...(Object.keys(ways).length?[ways]:[])];
+    return [r.StatusID,statusFiles.indexOf(stem(r.__file||'')),r.StatusType||'',r.CanDispel?1:0,defs.length?defNo.get(defs[0]):r.ModifierName||'',[...by.values()].sort((a,b)=>(a[0]<0)-(b[0]<0)||Math.abs(a[0])-Math.abs(b[0])).map(x=>x[2]===undefined?x.slice(0,2):x),...(Object.keys(ways).length?[ways]:[])];
   })});
 
   const search=[];
@@ -482,7 +499,7 @@ async function build(id,tmp,log){
     return o;
   });
   write('search',search);
-  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,auto:autoAt.size>0||undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,auto:autoAt.size>0||undefined,universe:uni?{count:uniFiles.list.length,modes:uni.modes.length,kinds:uniFiles.kinds}:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
   write('imagepaths',[...images].sort());
   write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 
@@ -493,6 +510,7 @@ async function build(id,tmp,log){
     const [labels,skillNames]=names();write(`text/${l}/labels`,{entries:labels,itemCats:index?items.categoryNames(index.cats):[]});write(`text/${l}/skills`,skillNames);
     write(`text/${l}/statuses`,{names:statusRows.map(r=>gameName(r.StatusName)||''),effects:statusRows.map(r=>gameName(r.StatusEffect)||'')});
     if(index){write(`text/${l}/items`,items.itemNames(itemList,index));write(`text/${l}/itemtexts`,items.itemTexts(itemList))}
+    if(uni){write(`text/${l}/universe/index`,universeNames(uni,uniFiles));write(`text/${l}/universe/words`,universeWords(uniFiles))}
   };
   writeNames(lang);
 
@@ -516,7 +534,9 @@ async function build(id,tmp,log){
      const ids=r[listOf(kind,f)];if(!Array.isArray(ids)||!ids.length)continue;
      const key=v&&typeof v==='object'&&'Hash' in v?String(v.Hash):typeof v==='string'&&v.length<=100&&/^[A-Za-z][\w-]*$/.test(v)?v:null;if(!key)continue;
      const k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k})}
-   }}
+   }
+   /* and those of Simulated and Divergent Universe, whose terms are in other rows than the texts */
+   if(uni)for(const {text,terms:ids} of textsWithTerms(uniFiles.pieces)){const key=String(text.Hash),k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k})}}}
   const lookup=(map,key)=>{if(/^-?\d+$/.test(key))return map[key];if(!keyHash.has(key))keyHash.set(key,String(xxh64(key)));return map[keyHash.get(key)]};
   /* the underlined phrases as the page shows them, in order, without linked-skill phrases (✵, ∞) and empty ones */
   const underlines=raw=>[...noWrapTags(String(raw)).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'')

@@ -11,6 +11,8 @@ import {KIND} from '../core/cwmore.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {characterOrder} from '../core/entities.js';
 import {openCw, capital, OTHER_KINDS} from './cw.js';
+import {hasUniverse, KIND as UNI} from '../core/universe.js';
+import {openUni, TITLE} from './universe.js';
 import {itemCard} from './items.js';
 
 /* what the Viewer holds, one card per type */
@@ -37,7 +39,10 @@ function homePage(){
         equipEnts().length?h('button',{class:'item',onclick:()=>openCw(null,false,'equipment')},'Equipment'):null,plotEnts().some(e=>inSeason(e,cwSeason()))?h('button',{class:'item',onclick:()=>openCw(null,false,'plot')},'Plot Armor'):null,
         /* Bonds, Investment Strategies, … (core/cwmore.js), and the gambits, Ascension Levels, the guides, Expected Profit (core/cwseason.js) */
         OTHER_KINDS.filter(k=>kindEnts(k).some(e=>inSeason(e,cwSeason()))).map(k=>h('button',{class:'item',onclick:()=>openCw(null,false,k)},KIND[k].title)),
-        PAGES.map(p=>h('button',{class:'item',title:PAGE[p].hint,onclick:()=>openCw(null,false,p)},PAGE[p].title))):null),
+        PAGES.map(p=>h('button',{class:'item',title:PAGE[p].hint,onclick:()=>openCw(null,false,p)},PAGE[p].title))):null,
+      /* its entries are loaded when the section is opened: here only the categories of the mode it opens with */
+      hasUniverse()?h('section',{class:'card'},h('h3',null,h('button',{class:'link',title:'The section’s landing page',onclick:()=>openUni(null)},TITLE)),h('div',{class:'mute small'},b.universe.count.toLocaleString('en-US')+' entries in '+b.universe.modes+' modes'),
+        b.universe.kinds.map(k=>h('button',{class:'item',onclick:()=>openUni(null,false,k)},UNI[k].title))):null),
     h('p',{class:'mute small'},b.defCount.toLocaleString('en-US')+' definitions from '+b.fileCount.toLocaleString('en-US')+' files · data built '+b.built.slice(0,16).replace('T',' ')+' UTC'),
     b.skipped.length||b.failed.length?h('details',{class:'skipped small'},h('summary',null,'Source files not used ('+(b.skipped.length+b.failed.length)+')'),h('ul',null,[...b.failed,...b.skipped].map(x=>h('li',{class:'mono'},x)))):null);
 }

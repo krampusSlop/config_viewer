@@ -55,6 +55,13 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
      of these enemies show it as it is in the files, or say that they are unsure, until the site's code has a rule for it.
    - "New in the rules of autoplay, and shown as the files have it": the same for the tab "Autoplay" of characters (also in Currency
      Wars), memosprites and battle events; points that depend on it are "?".
+   - "New tables with “Rogue” in their names": maybe a new season of Divergent Universe with something of its own (Season 3
+     brought Masks and Miracles). Its Blessings, Equations, Curios and Occurrences show by themselves; what is in the new
+     tables needs code (`web/js/core/universe.js`).
+   - "In Simulated and Divergent Universe, and not known to the site's code": what the lines say, mostly that a mode has no name
+     or that the columns of a table can't be told apart. The entries in question are left out or shown without a mode.
+   - "New tasks in dialogues of the Universe": the pages of these occurrences name them. If one changes what is said or chosen,
+     `storyReader` in the same file needs it.
    - "New tasks at the start of a fight": if one of them brings something into the fight, it is a step that the site does not
      count yet (`STEP` in `web/js/core/autoplay.js`).
 5. "New tables that are like others here, not copied" are used by nothing on the site yet. Copy one by hand if it should be.

@@ -4,6 +4,7 @@ import {imgEl} from './images.js';
 import {isLoaded, need, load} from '../core/remote.js';
 import {render} from './app.js';
 import {isCwMode, renderCwList} from './cw.js';
+import {isUniMode, renderUniList} from './universe.js';
 import {characterOrder} from '../core/entities.js';
 import {viewerSearch} from './search.js';
 import {itemList} from './items.js';
@@ -14,6 +15,7 @@ const GROUPS=['Characters','Monsters','Battle Events','Servants','Light Cones','
 function renderList(){
   /* the Currency Wars section has its own list */
   if(isCwMode())return renderCwList();
+  if(isUniMode())return renderUniList();
   const q=$('search').value.trim().toLowerCase(),box=$('list'),side=box.parentElement,top=side.scrollTop;
   /* names and IDs are searched at once; file names once their list has arrived */
   const extra=isLoaded('search')?need('search'):null;

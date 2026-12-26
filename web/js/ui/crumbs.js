@@ -8,7 +8,9 @@ import {render} from './app.js';
 import {KIND} from '../core/cwmore.js';
 import {openCw} from './cw.js';
 import {GROUPS} from './sidebar.js';
-import {cwAddress} from './router.js';
+import {cwAddress, uniAddress} from './router.js';
+import {openUni, longName} from './universe.js';
+import {KIND as UNI, uniMode} from '../core/universe.js';
 import {openItems, itemsAddress} from './items.js';
 import {cwSeason, seasonName} from '../core/cw.js';
 
@@ -22,8 +24,11 @@ function showViewerGroup(g){
 const crumb=(label,href,go,title)=>h('a',{class:'link',href,title,onclick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go()}},label);
 function crumbs(){
   const cw=()=>crumb('Currency Wars',cwAddress(),()=>openCw(null),'The Currency Wars landing page'),home=()=>crumb('Viewer','#/',goHome,'The home page: what the Viewer holds');
+  const uni=()=>crumb('Universe',uniAddress(),()=>openUni(null),'The landing page of Simulated Universe and Divergent Universe');
   const e=S.sel,list=
-    S.notFound?[S.notFound.startsWith('#/cw')?cw():home()]:
+    S.notFound?[S.notFound.startsWith('#/cw')?cw():S.notFound.startsWith('#/universe')?uni():home()]:
+    S.mode==='unisearch'?[uni()]:
+    S.mode==='uni'?e?[uni(),crumb(UNI[e.un.kind].title,uniAddress(e.un.kind),()=>openUni(null,false,e.un.kind),'All of '+longName(uniMode())+', in a table')]:S.uniView==='home'?[]:[uni()]:
     S.mode==='cwsearch'?[cw()]:
     S.mode==='cw'?!e?S.cwView==='home'?[]:[cw()]:
       [cw(),e.cw.char?crumb('Characters',cwAddress('chars'),()=>openCw(null,false,'chars'),'All characters of '+seasonName(cwSeason())):

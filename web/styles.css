@@ -222,3 +222,13 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 .ordertable{width:100%;table-layout:fixed}.ordertable td{max-width:none}.ordertable :is(td,th){width:24%;overflow-wrap:anywhere}.ordertable :is(td,th):first-child{width:28%}.steptable :is(td,th):first-child,.tagtable :is(td,th):first-child{width:18%}.steptable :is(td,th):nth-child(2){width:26%}.tagtable :is(td,th):nth-child(2){width:36%}.steptable tr.on td{background:var(--accent-bg)}
 @media (max-width:760px){#main .ordertable,.ordertable>tr,.ordertable>tr>td{display:block;width:auto}.ordertable>tr.aphead{display:none}.aitable.ordertable>tr>td{border-bottom:0;padding:3px 0}.aitable.ordertable>tr{border-bottom:1px solid var(--line);padding:4px 0}.ordertable>tr>td:nth-child(n){width:auto}
   .ordertable [data-head]::before{content:attr(data-head);display:block;color:var(--mute);font-size:12px}.kinds li{font-size:11px}}
+
+/* Simulated and Divergent Universe (ui/universe.js): the modes, one line for each of the two; texts by level; the dialogues, a choice in each other's */
+.unimode{width:100%;margin:0 0 8px;padding:4px 8px}
+.unimodes{margin:8px 0 6px;gap:4px;flex-wrap:wrap;align-items:center}.unimodes button{padding:1px 8px;font-size:12.5px}.unimodes>.small{flex:0 0 130px}
+.unitable{width:100%;margin:4px 0 6px}.unitable td{padding:5px 14px 5px 0}.unitable .thumb{width:20px;height:20px}.unitable .desc{max-width:76ch}.unitable .desc+.desc{margin-top:4px}.unitable .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.unitable td,.unitable td .link{overflow-wrap:break-word}
+.unilevel{margin:4px 0}.unipage h3{margin:20px 0 6px}.unipage details{margin:6px 0}.unipic{display:block;max-width:min(100%,420px);max-height:260px;object-fit:contain;border-radius:8px;margin:0 0 8px}
+.story .say{margin:6px 0}.story .say .desc{display:inline;white-space:pre-line}.choices{margin:8px 0}.choices>*{margin:6px 0}.choice .title{font-weight:600}.choice .title mark,.story .desc mark{background:none;color:var(--num);font-weight:700}.choices>details>summary{border-radius:4px}.choices>details>summary:hover{background:var(--sunk)}
+.choice>.small{margin-left:14px}span.choice{display:inline-block;vertical-align:top;max-width:calc(100% - 20px)}.choices>div.choice{padding-left:16px}
+@media (max-width:760px){.wide{display:none}.unimodes>.small{flex:0 0 100%}}

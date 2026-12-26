@@ -9,18 +9,20 @@
    content is in no upload (hashes.json, or one that was edited) stays as it is. Others join them if the data folder has all the rest of their
    folder; if a field of a table names them, and the folder has the files that this field named before; if the site knows a table by its name, or
    by its layout when the folder has none of that kind yet; if a table is one more of a family of which most are there (ItemConfig…); if they define
-   an ability, modifier or template that the new files use, or the scores by which an enemy's skill picks its target; and if they are a part of a
-   language that is there. New tables that are like others, but none of these, are only listed.
+   an ability, modifier or template that the new files use, or the scores by which an enemy's skill picks its target; if they are dialogues that the
+   pages of Simulated and Divergent Universe look for, or files that these name; and if they are a part of a language that is there. New tables that
+   are like others, but none of these, are only listed.
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
    are the sources of items (ItemComefrom), which come and go one by one, and the whole tables of Affixes and Seasonal Advantages when an Affix is
-   gone or a season is over, as a season uses the IDs of the one before again. Files that the game no longer has move there too. So do the rows
-   that the pages of an endgame rotation read (rotations.mjs: stages, waves, buffs, dates), also while the rotation itself is still there, as a
+   gone or a season is over, as a season uses the IDs of the one before again; and those of Divergent Universe whose columns have scrambled names,
+   which can be read by their order alone. Files that the game no longer has move there too, and the sentences and choices that a dialogue still
+   says. So do the rows that the pages of an endgame rotation read (rotations.mjs: stages, waves, buffs, dates), also while the rotation itself is still there, as a
    mode that the game replaces can lose them in part. If versions were left out, each is gone through in turn, so that nothing is lost that was
    only in one of them.
    Then endgame_history.mjs does its part. All of this happens in a copy beside the data folder; only what is different is moved over, at the
    end and in one go, so a stop on the way changes nothing, and a running site rebuilds once.
-   What it also says: tables that may be of a new endgame mode, entries that have less than before, new ones that lack something, fields and words
+   What it also says: tables that may be of a new endgame mode or of a new season of Divergent Universe, entries that have less than before, new ones that lack something, fields and words
    that are new or gone where the site's code uses them, what enemies do on their turns that their pages do not know (web/js/core/aiscan.js), and
    whether the newest upload looks half finished (the first one of 4.8 had only a part of the new tables). */
 import fs from 'node:fs';
@@ -32,7 +34,8 @@ import {fileURLToPath} from 'node:url';
 import {ROOT,config,walk} from './config.mjs';
 import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj,xxh64} from '../web/js/core/decode.js';
-import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
+import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
+import {COLUMNS} from '../web/js/core/universe.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 import {modeOf} from '../web/js/core/endgame.js';
 
@@ -45,7 +48,9 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
    as it takes some seconds; unread: kinds in the rules of autoplay that its pages have no words for -> the rules; start: the tasks a fight begins with;
-   farmTypes: the kinds of farming stages that the site does not know (core/farm.js) */
+   farmTypes: the kinds of farming stages that the site does not know (core/farm.js); of Simulated and Divergent Universe (core/universe.js) absent:
+   {files, rows: [table, field, value]} that its pages look for in vain, noted: what the site's code can't place, tasks: those of dialogues that it
+   does not know -> the entries */
 /* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode. Of Forgotten Hall's two sections the
    table has both (modeOf): Memory of Chaos and Memory */
 const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?(modeOf(r)||m).name:r.ChallengeGroupType||stem(r.__file)};
@@ -100,6 +105,20 @@ async function readFolder({dir,turns}){
   for(const kind of FARM){const own=farmRows(kind),d=farmData(kind.key);
     for(const s of d?d.stages:[]){const l=s.levels.filter(x=>!x.shut),every=f=>l.length>0&&l.every(f);
       entry(kind.name,s.id,gameName(s.name),own.get(s.id).slice(0,1),filled({place:s.place,fights:every(x=>x.lv),rewards:every(({gives:g})=>[...g.sets,...g.mats,...g.also].length),amounts:every(x=>!x.gives.unread),buff:every(x=>x.buff)}))}}
+  /* Simulated and Divergent Universe: its modes, and its entries, each with its mode, as several have one of the same name */
+  const {universeData,nameOf:nameIn,seasonName,KIND}=await core('universe'),uni=universeData((await core('cwmore')).stageAbilities),tasks=new Map();
+  if(uni){
+    const called=new Map(uni.modes.map(m=>[m.key,seasonName(m)||m.key]));
+    for(const m of uni.modes)entry('Modes of the Universe',m.key,called.get(m.key),m.rows,filled({name:gameName(m.name)}));
+    for(const {kind,id,name,modes,icon,detail:d} of uni.entries){
+      const said=nameIn(name),of=modes.map(m=>called.get(m)).join(', '),label=said&&said+(of?' ('+of+')':'');
+      entry('Universe '+KIND[kind].title,id,label,d.rows.map(x=>x[1]),filled({name:said,mode:modes,icon,effect:(d.texts||[]).some(t=>t.levels.some(l=>keyText(l.text)!==undefined)),story:d.lore,dialogue:d.parts,steps:d.nodes,abilities:d.abilities,index:(d.facts||[]).some(f=>/index$/.test(f[0])&&f[1]!=='No')}));
+      /* a page can show several occurrences of one name, and another one more of them next time: covers are those that have no page of their own for that */
+      entries.at(-1).covers=(d.parts||[]).filter(p=>p.npc!==undefined).flatMap(p=>[p.npc,p.npc+'-'+p.progress]).map(x=>entries.at(-1).group+':'+x);
+      for(const p of d.parts||[])for(const t of p.story.unknown||[])add(tasks,t,label+' '+id);
+    }
+  }
+
   /* the hashes, found as the build finds them */
   const listed=new Set([...S.files.values()].filter(x=>x.kind==='hashes').flatMap(x=>Object.keys(x.d).map(Number))),hashes=new Map();
   const note=n=>{if(typeof n==='number')hashes.set(n,listed.has(n)?'list':S.names.has(n)?'files':'')},look=o=>{
@@ -123,7 +142,7 @@ async function readFolder({dir,turns}){
   for(const e of S.ents)for(const p of pointsOf(e))for(const [k,q] of Object.entries(pointsIn(p))){for(const n of rulesIn(q))if(!p.own[n]&&!p.rules[n])lacking.add(n);for(const y of [...unknownInAbility(q),...['AIUltraSkillPriority','AISkillPrecheckPriority'].flatMap(f=>{const w=q[f]??(q.ComplexSkillAIPreCheck||{})[f];return w&&priority(f)[w]===undefined?[f+': '+w]:[]})])add(unread,y,stem(p.path)+' '+k)}
   for(const [n,rule] of S.aiScores)for(const x of unknownIn(rule,priority('AIUpperGroupPriority')))add(unread,x,n);
   if(typeWritten())add(unread,'InBattleBindingType: StageAbility is written out now, so a buff without a type may join a fight in another step','web/js/core/autoplay.js');
-  return {entries,tables,hashes,failed,lacking,unknown,unread,start:startTasks(),farmTypes:unknownTypes()};
+  return {entries,tables,hashes,failed,lacking,unknown,unread,start:startTasks(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -192,11 +211,13 @@ function placeFor(p){
   }
   return (([...places].sort((a,b)=>b[1]-a[1])[0]||[d])[0]+'/'+base(p)).replace(/^\/+/,'');
 }
-const KNOWN=new Set([STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
+const KNOWN=new Set([STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
 /* the word that the names of all endgame modes' tables begin with: Challenge */
 const ENDGAME=Object.values(MODE).map(m=>m.tables).reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i)});
+/* and those of Simulated and Divergent Universe: each season of the latter brought its own tables, beside those that all have */
+const UNIVERSE='Rogue';
 function changes(a,b,A,B,model){
-  const change=[],gone=[],join=new Map(),left=[],modes=[],why=(p,w)=>{if(!at.has(p)&&!join.has(p))join.set(p,w)};
+  const change=[],gone=[],join=new Map(),left=[],modes=[],seasons=[],why=(p,w)=>{if(!at.has(p)&&!join.has(p))join.set(p,w)};
   for(const [g,l] of at){if(!B.has(g))gone.push(g);else if(B.get(g)!==A.get(g)||a===from&&l.some(f=>own.get(f)!==B.get(g)))change.push(g)}
   /* folders of which every file is here; layout files count for themselves */
   const dirs=new Map();for(const p of A.keys())if(JSON_FILE(p))for(let d=dirOf(p);d;d=dirOf(d)){const x=dirs.get(d)||{files:0,here:0,layouts:0};dirs.set(d,x);if(LAYOUT(p))x.layouts+=at.has(p);else{x.files++;x.here+=at.has(p)}}
@@ -229,7 +250,7 @@ function changes(a,b,A,B,model){
     const p=others.get(n),t=stem(p),d=parseGame(bytes.toString('utf8')),kind=classify(base(p),d);
     if(kind==='other'){
       const own=new Set(Array.isArray(d)?d.flatMap(r=>isObj(r)?Object.keys(r):[]):[]),[most,x]=stages.map(([x,f])=>[[...own].filter(k=>f.has(k)).length/Math.max(own.size,f.size,2),x]).sort((x,y)=>y[0]-x[0])[0]||[0];
-      const name=t+(most>=.6?' (like '+x+')':'');if(t.startsWith(ENDGAME))modes.push(name);else if(most>=.6)left.push(name);
+      const name=t+(most>=.6?' (like '+x+')':'');if(t.startsWith(ENDGAME))modes.push(name);else if(t.startsWith(UNIVERSE))seasons.push(name);else if(most>=.6)left.push(name);
       return;
     }
     const family=has.filter(x=>t.startsWith(x)&&kinds.get(x)===kind).sort((x,y)=>x.length-y.length)[0];
@@ -238,7 +259,18 @@ function changes(a,b,A,B,model){
     else if(family&&here.length>=all.length*.75&&!/Test/.test(t))why(p,'one more '+family);
     else left.push(t+' (like '+has.find(x=>kinds.get(x)===kind)+')');
   });
-  return {change,gone,join,left,modes};
+  return {change,gone,join,left,modes,seasons};
+}
+
+/* of the files that the pages look for in vain those that an upload has, with those that they name: an occurrence's file names its dialogues */
+function wanted(list,B){
+  const out=new Set();
+  for(let next=list.filter(p=>B.has(p)&&!at.has(p));next.length;){
+    next.forEach(p=>out.add(p));const named=new Set();
+    contents(next.map(p=>B.get(p)),(n,b)=>{for(const [,,p] of b.toString('latin1').matchAll(PATHS))if(B.has(p)&&!at.has(p)&&!out.has(p))named.add(p)});
+    next=[...named];
+  }
+  return out;
 }
 
 /* the files of an upload that define one of these abilities, modifiers, templates and scores, of those that are not here */
@@ -305,11 +337,11 @@ function rowsOfEntries(gone,A,before,now){
 /* tables that are kept whole */
 const WHOLE=Object.keys(OLD_TABLES).filter(t=>/^cw/.test(OLD_TABLES[t])),apart=e=>e.rows.length>0&&e.rows.every(([f])=>WHOLE.includes(stem(f)));
 /* the entries that a model lacks: by their key, or a season that they were in */
-const seasonsOf=e=>e.parts.filter(p=>/^Season /.test(p)),missingIn=(model,list)=>{const m=new Map(model.entries.map(e=>[e.key,new Set(e.parts)]));return list.filter(e=>!m.has(e.key)||seasonsOf(e).some(s=>!m.get(e.key).has(s)))};
-const total={change:new Set(),join:new Map(),gone:[],left:[],modes:[]},results=[];let a=from,A=mine,before=start,history;
+const seasonsOf=e=>e.parts.filter(p=>/^Season /.test(p)),missingIn=(model,list)=>{const m=new Map([...model.entries.flatMap(e=>(e.covers||[]).map(k=>[k,new Set()])),...model.entries.map(e=>[e.key,new Set(e.parts)])]);return list.filter(e=>!m.has(e.key)||seasonsOf(e).some(s=>!m.get(e.key).has(s)))};
+const total={change:new Set(),join:new Map(),gone:[],left:[],modes:[],seasons:[]},results=[];let a=from,A=mine,before=start,history;
 for(const b of steps){
   progress(a===b?'the newest files':'from '+a.version+' to '+b.version);
-  const B=filesOf(b),{change,gone,join,left,modes}=changes(a,b,A,B,before),saved=new Map(),result={sources:[]};results.push(result);
+  const B=filesOf(b),{change,gone,join,left,modes,seasons}=changes(a,b,A,B,before),saved=new Map(),result={sources:[]};results.push(result);
   const bring=list=>{const places=new Map();for(const g of list){if(!at.has(g))at.set(g,[placeFor(g)]);add(places,B.get(g),...at.get(g))}contents([...places.keys()],(n,bytes)=>{for(const f of places.get(n))put(f,bytes)})};
   bring([...change,...join.keys()]);
   /* files that the game no longer has: all rows of a table, others as they are; of a TextMap only the texts that are needed, below */
@@ -318,8 +350,9 @@ for(const b of steps){
     for(const f of at.get(g)){const p=path.join(NEXT,f);if(!g.startsWith(TABLES)&&!langOf(stem(g)))put(u.version+'/'+f,fs.readFileSync(p));fs.rmSync(p);removed.add(f);wrote.delete(f)}
   }
   let now=await reading(NEXT,called(b));
-  /* definitions that the new files use and that are in none of them */
+  /* definitions that the new files use and that are in none of them, and dialogues that the pages look for */
   const unknown=m=>[...m.lacking].filter(n=>!before.lacking.has(n)),more=unknown(now).length?defining(b,unknown(now)):new Map();
+  for(const p of wanted(now.absent.files,B))more.set(p,'a dialogue of the Universe');
   if(more.size){bring([...more.keys()]);for(const x of more)join.set(...x);now=await reading(NEXT,called(b))}
   /* Affixes and Seasonal Advantages */
   if(WHOLE.every(t=>tableOf(before,t))){
@@ -340,18 +373,27 @@ for(const b of steps){
   /* entries. If one of the same group and name came at the same time, only the ID is new */
   const keys=l=>new Set(l.map(e=>e.key)),had=keys(before.entries),has=keys(now.entries),came=new Set(now.entries.filter(e=>!had.has(e.key)&&e.label).map(e=>e.group+' '+e.label)),less=missingIn(now,before.entries);
   result.moved=less.filter(e=>!apart(e)&&!has.has(e.key)&&came.has(e.group+' '+e.label));const missing=less.filter(e=>!result.moved.includes(e));
-  for(const [t,l] of rowsOfEntries(missing.filter(e=>!apart(e)),A,before,now))save(lastWith(a,b,A,TABLE(t)),t,l,saved);
+  /* a table that is read by the order of its columns is only whole of use */
+  const keep=(t,l)=>save(lastWith(a,b,A,TABLE(t)),t,Object.hasOwn(COLUMNS,t)?rowsIn(A,t):l,saved);
+  for(const [t,l] of rowsOfEntries(missing.filter(e=>!apart(e)),A,before,now))keep(t,l);
   /* what the pages of endgame rotations read, too: a mode that the game replaces can lose its stages, waves and buffs while its own tables stay, or
      are kept as whole files (user, 2026-12-23: 5.0 replaces Pure Fiction) */
   const there=new Map(),cut=new Map(),isThere=(t,id)=>{if(!there.has(t))there.set(t,new Set(Object.entries(now.tables).filter(([f])=>stem(f)===t).flatMap(([,x])=>[...x.rows.keys()])));return there.get(t).has(id)};
   result.cut=before.entries.filter(e=>{const l=(e.reads||[]).filter(([t,id])=>!isThere(t,id));for(const [t,id] of l)add(cut,t,id);return l.length});
   for(const [t,l] of cut){const ids=new Set(l),id=tableOf(before,t)?.id;if(id)save(lastWith(a,b,A,TABLE(t)),t,rowsIn(A,t).filter(r=>ids.has(r[id])),saved)}
-  for(const [u,l] of saved)saveTexts(u,l);
+  /* rows that the pages of the Universe look for and that are gone: what a dialogue says and asks, its own or that of an occurrence just kept */
+  const last=b===steps.at(-1),count=()=>[...saved.values()].flat().length;let seen=now,n;
+  do{
+    n=count();if(n){for(const [u,l] of saved)saveTexts(u,l);seen=await reading(NEXT,called(b)+' and what was kept',last)}
+    const lost=new Map();for(const [t,f,k] of seen.absent.rows)add(lost,t+' '+f,k);
+    for(const [x,l] of lost){const [t,f]=x.split(' '),ids=new Set(l);
+      for(const T of new Set(Object.entries(before.tables).filter(([p,y])=>!versionOf(p)&&(y.kind===t||stem(p)===t)).map(([p])=>stem(p))))if(A.get(TABLE(T))!==B.get(TABLE(T))){const r=rowsIn(A,T).filter(r=>ids.has(r[f]));if(r.length)keep(T,r)}}
+  }while(count()>n);
   /* past rotations are compared with what is kept, too */
-  if(APPLY&&b===steps.at(-1))history=rotations(NEXT);
-  const last=b===steps.at(-1),after=saved.size||last?await reading(NEXT,called(b)+' and what was kept',last):now;
+  if(APPLY&&last)history=rotations(NEXT);
+  const after=last&&seen===now?await reading(NEXT,called(b),true):seen;
   result.lost=missingIn(after,missing);result.kept=missing.filter(e=>!result.lost.includes(e));result.folders=[...new Set([...saved.keys()].map(u=>u.version))].join(', ');
-  change.forEach(g=>total.change.add(g));for(const x of join)total.join.set(...x);total.gone.push(...gone);total.left.push(...left);total.modes.push(...modes);
+  change.forEach(g=>total.change.add(g));for(const x of join)total.join.set(...x);total.gone.push(...gone);total.left.push(...left);total.modes.push(...modes);total.seasons.push(...seasons);
   for(const g of gone)at.delete(g);
   before=after;a=b;A=B;
 }
@@ -377,6 +419,9 @@ for(const {kept,lost,moved,sources,folders:f,whole,over,cut} of results){
 }
 const todo=[],check=(title,l)=>{if(l.length)todo.push([title,l])};
 check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe of a new mode; the site does not know them',total.modes);
+check('New tables with “'+UNIVERSE+'” in their names, maybe of a new season of Divergent Universe; the site does not know them',total.seasons);
+check('In Simulated and Divergent Universe, and not known to the site’s code (web/js/core/universe.js)',after.noted.filter(x=>!start.noted.includes(x)));
+check('New tasks in dialogues of the Universe, which their pages name as unknown',[...after.tasks].filter(([x])=>!start.tasks.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
 /* entries that have less than before, and new ones that lack what nearly all others of their group have */
 {const less=new Map(),groups=new Map();for(const e of start.entries)add(groups,e.group,e);
   const usual=new Map([...groups].map(([g,l])=>[g,[...new Set(l.flatMap(e=>e.parts))].filter(p=>!/^Season /.test(p)&&l.filter(e=>e.parts.includes(p)).length>=l.length*.95)]));
@@ -388,7 +433,7 @@ check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe o
   for(const x of less)check(...x);
   check('Another name than before',after.entries.filter(e=>old.has(e.key)&&old.get(e.key).label!==e.label).map(e=>nameOf(old.get(e.key))+' → '+(e.label||'none')));}
 /* rows that are gone, of what is still there: the levels of a skill, the thresholds of a Bond */
-{const l=[];for(const [f,t] of Object.entries(start.tables))if(!versionOf(f)&&t.id){
+{const l=[];for(const [f,t] of Object.entries(start.tables))if(!versionOf(f)&&t.id&&t.kind!=='TalkSentenceConfig'){ // of the sentences only those are read that a dialogue says
     const n=tableOf(after,stem(f)),kept=new Set(Object.entries(after.tables).filter(([g])=>versionOf(g)&&stem(g)===stem(f)).flatMap(([,x])=>[...x.rows.keys()])),ids=[...t.rows].filter(([id,c])=>!kept.has(id)&&(!n||(n.rows.get(id)||0)<c)).map(([id])=>id);
     if(ids.length)l.push(stem(f)+' '+(FULL||ids.length<5?ids.join(', '):ids.slice(0,3).join(', ')+', … ('+num(ids.length)+')'));
   }
@@ -396,7 +441,8 @@ check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe o
 /* fields, and words in fields with few of them, that the site's code uses */
 {const code=new Set(walk(path.join(ROOT,'web/js'),n=>/\.js$/.test(n)).flatMap(f=>fs.readFileSync(path.join(ROOT,'web/js',f),'utf8').match(/\w+/g))),had=new Map(),fields=[],words=[];
   for(const t of Object.values(start.tables))for(const [k,l] of t.words)had.set(k,new Set([...had.get(k)||[],...l]));
-  for(const [f,t] of Object.entries(start.tables)){const n=!versionOf(f)&&tableOf(after,stem(f));if(!n)continue;
+  /* columns with scrambled names are read by their order too (core/universe.js), or come with a note of its own */
+  for(const [f,t] of Object.entries(start.tables)){const n=!versionOf(f)&&!Object.hasOwn(COLUMNS,stem(f))&&tableOf(after,stem(f));if(!n)continue;
     for(const k of t.fields)if(code.has(k)&&!n.fields.includes(k))fields.push(stem(f)+' '+k);
     /* not the names of abilities, files, texts, … */
     for(const [k,l] of n.words)if(code.has(k)&&had.has(k)&&!/(Name|Key|Path|ParamList|Ability|AbilityList|Icon|Config)$/.test(k)){const more=[...l].filter(w=>!had.get(k).has(w)&&!code.has(w)&&/^[A-Za-z]+$/.test(w));if(more.length)words.push(stem(f)+' '+k+': '+(FULL?more:more.slice(0,6)).join(', '))}}

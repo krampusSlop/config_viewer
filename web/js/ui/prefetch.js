@@ -13,6 +13,7 @@ import {hasAuto, hasAutoTabs, autoKey} from '../core/autoplay.js';
 import {isAutoTab} from './autoplay.js';
 import {roleVersion} from './cw.js';
 import {hasBook, bookKey} from '../core/books.js';
+import {hasUniverse, pageKey} from '../core/universe.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
@@ -60,6 +61,9 @@ function prefetchFor(){
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(ENDGAME.some(m=>m.type&&m.key===S.stageNav.section)?CHALLENGE:[]));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
+  /* what an entry's page shows is in a file whose number its index has */
+  else if(S.mode==='uni'&&hasUniverse())keys.push('universe',...(S.sel&&S.sel.un?[pageKey(S.sel)]:[]),...T('extraEffect'));
+  else if(S.mode==='unisearch'&&hasUniverse())keys.push('universe',...(S.query?['uniwords']:[]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&S.tab==='table'&&S.sel.cw.table)keys.push(...T('cwRole cwTrait cwItem cwProperty avatarProperty '+TABLE_READS[S.sel.cw.table]));
   /* Off-Field it is a battle event */
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&hasAutoTabs(S.sel)&&isAutoTab(S.tab)){

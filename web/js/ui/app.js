@@ -17,9 +17,11 @@ import {Pending, loadAll} from '../core/remote.js';
 import {homePage} from './home.js';
 import {searchPage} from './search.js';
 import {prefetchFor} from './prefetch.js';
-import {isCwMode, renderCwList, cwPage, cwSearchPage} from './cw.js';
+import {isCwMode, cwPage, cwSearchPage} from './cw.js';
 import {KIND, KINDS} from '../core/cwmore.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
+import {isUniMode, uniPage, uniSearchPage} from './universe.js';
+import {KIND as UNI} from '../core/universe.js';
 import {crumbs} from './crumbs.js';
 import {mechanicsPage} from './mechanics.js';
 import {itemPage} from './items.js';
@@ -38,15 +40,16 @@ let turn=0;
 /* the two versions of one Currency Wars equipment (Advanced / Privileged) count as one page; so does the search page
    with other filters */
 const pageOf=()=>S.notFound?'none':S.mode==='search'?'search|'+S.query:S.mode==='cwsearch'?'cwsearch|'+S.query:S.mode==='cw'?'cw|'+(S.sel&&S.sel.cw?(S.sel.cw.family?'family|'+S.sel.cw.family.join():S.sel.cw.plot||S.sel.cw.char||S.sel.cw.kind?S.sel.key:Math.min(S.sel.id,S.sel.cw.pair??S.sel.id)):'home|'+S.cwView)
+  :S.mode==='unisearch'?'unisearch|'+S.query:S.mode==='uni'?'uni|'+(S.sel?S.sel.key:'home|'+S.uniView)
   /* of stages in one table (ui/farm.js) an open row is no page of its own */
   :S.mode==='stages'?'stages|'+S.stageNav.section+'|'+((farmKind(S.stageNav.section)||{}).table?'':S.stageNav.group[S.stageNav.section]):S.mode==='viewer'&&S.sel?S.sel.key:'home';
-/* the Viewer and Currency Wars share the search box; each keeps its own text */
-const sectionOf=m=>m==='cw'||m==='cwsearch'?'cw':m==='stages'?'stages':'viewer';
+/* the Viewer, Currency Wars and Simulated and Divergent Universe share the search box; each keeps its own text */
+const sectionOf=m=>m==='cw'||m==='cwsearch'?'cw':m==='uni'||m==='unisearch'?'uni':m==='stages'?'stages':'viewer';
 const boxText={};let boxSection=null;
 function syncSearchBox(){
   const sec=sectionOf(S.mode);if(sec===boxSection)return;boxSection=sec;
-  $('search').value=S.mode==='search'||S.mode==='cwsearch'?S.query||'':boxText[sec]||'';
-  $('search').placeholder=sec==='cw'?'Search name, ID or tag':'Search name, ID or file';
+  $('search').value=['search','cwsearch','unisearch'].includes(S.mode)?S.query||'':boxText[sec]||'';
+  $('search').placeholder=sec==='cw'?'Search name, ID or tag':sec==='uni'?'Search name or ID':'Search name, ID or file';
 }
 const rememberBox=()=>{boxText[sectionOf(S.mode)]=$('search').value};
 let shown=null;
@@ -75,28 +78,31 @@ function render(){
   const show=page=>{
     document.body.classList.remove('waiting');
     const m=$('main'),p=pageOf(),y=p===shown?m.scrollTop:0,placeList=keepList(page,p===shown,asked);m.replaceChildren(...page);fitList(y);m.scrollTop=y;shown=p;
-    $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';$('modeCW').className=isCwMode()?'on':'';
+    $('modeViewer').className=S.mode==='viewer'?'on':'';$('modeStages').className=S.mode==='stages'?'on':'';$('modeCW').className=isCwMode()?'on':'';$('modeUni').className=isUniMode()?'on':'';
     /* what each section's button does from here (main.js) */
     $('modeViewer').title=S.mode==='viewer'||S.mode==='search'?'To the home page':'To where you were in the Viewer';$('modeCW').title=isCwMode()?'To the Currency Wars landing page':'To where you were in Currency Wars';
-    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.searchFilter&&S.searchFilter.show==='items'?'Items'+(S.query?': '+S.query:'')+' · ':S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':(VIEW_TITLE[S.cwView]?VIEW_TITLE[S.cwView]+' · ':''))+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':'')+'HSR Config Viewer';
+    $('modeUni').title=isUniMode()?'To the landing page of Simulated Universe and Divergent Universe':'Simulated Universe and Divergent Universe, where you were';
+    document.title=(S.mode==='viewer'&&S.sel?S.sel.label+' · ':S.mode==='stages'?'Stages · ':S.mode==='search'?(S.searchFilter&&S.searchFilter.show==='items'?'Items'+(S.query?': '+S.query:'')+' · ':S.query?'Search: '+S.query+' · ':'Search · '):S.mode==='cw'?(S.sel?S.sel.label+' · ':(VIEW_TITLE[S.cwView]?VIEW_TITLE[S.cwView]+' · ':''))+'Currency Wars · ':S.mode==='cwsearch'?(S.query?'Search: '+S.query+' · ':'')+'Currency Wars · ':S.mode==='uni'?(S.sel?S.sel.label+' · ':UNI[S.uniView]?UNI[S.uniView].title+' · ':'')+'Universe · ':S.mode==='unisearch'?(S.query?'Search: '+S.query+' · ':'')+'Universe · ':'')+'HSR Config Viewer';
     /* where each section was last, for its button in the top bar */
-    if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def,view:S.cwView};
+    if(S.mode==='viewer'&&S.sel)S.last.viewer={sel:S.sel,tab:S.tab,def:S.def};else if(S.mode==='cw')S.last.cw={sel:S.sel,tab:S.tab,def:S.def,view:S.cwView};else if(S.mode==='uni')S.last.uni={sel:S.sel,tab:S.tab,def:S.def,view:S.uniView};
     settlePlace();setRendering(false);placeList();
   };
   $('search').hidden=S.mode==='stages';syncSearchBox();
-  if(S.mode==='stages')renderStageList();else if(isCwMode())renderCwList();else renderList();
+  if(S.mode==='stages')renderStageList();else renderList();
   attempt();
 }
 /* the elements of the page; reads data freely and changes nothing on screen, so it can be repeated */
 /* the note of an entry that the current files lack; a variant of a monster (below) and an item (ui/items.js) have their own */
-const keptEntry=()=>S.sel&&!S.notFound&&S.sel.group!=='Monsters'&&(S.mode==='viewer'||S.mode==='cw'&&S.sel.cw)?keptNote(S.sel.kept):null;
+const keptEntry=()=>S.sel&&!S.notFound&&S.sel.group!=='Monsters'&&(S.mode==='viewer'||S.mode==='cw'&&S.sel.cw||S.mode==='uni'&&S.sel.un)?keptNote(S.sel.kept):null;
 function buildPage(){
   if(S.notFound)return [h('h2',null,'Nothing here'),h('p',null,'No page for ',h('span',{class:'mono'},S.notFound),'.')];
   if(S.mode==='stages')return [stagesPage()];
   if(S.mode==='search')return [searchPage()];
   if(S.mode==='cwsearch')return [cwSearchPage()];
+  if(S.mode==='unisearch')return [uniSearchPage()];
   resolveDef();
   if(S.mode==='cw')return [cwPage()];
+  if(S.mode==='uni')return [uniPage()];
   const en=S.sel;
   let version=null;
   if(en&&en.group==='Monsters'&&S.mode==='viewer'){

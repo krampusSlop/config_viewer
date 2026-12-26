@@ -8,6 +8,7 @@ import {poolSkills, grantedPools, ref} from '../ui/ability.js';
 import {openEntity, paramLine, keyBlock} from '../ui/text.js';
 import {plotAbilityBasis, frontSkillRows, roleSkillLevel, cwOwnSkill, isServantEntry, hasVersions, linkedView} from './cw.js';
 import {kindAbilityBasis} from './cwmore.js';
+import {uniAbilities, uniAbilityBasis} from './universe.js';
 
 /* the event's file (ConfigAbility/Activity) an ability is in, if it is in no other */
 const eventFile=name=>{const defs=S.defs.get(name)||[];return defs.length&&defs.every(d=>/(^|\/)ConfigAbility\/Activity\//.test(d.file))?defs[0].file:undefined};
@@ -52,6 +53,8 @@ function abilityGroups(en,countOnly){
   /* Bonds and Affixes: the stage abilities their buffs name; Investment Strategies: the one linked by the buff ID in their
      parameters (core/cwmore.js); the other kinds name none */
   else if(en.cw&&en.cw.kind){for(const a of en.cw.abilities||[])add('Stage ability',[a.name,...a.more],a.of?{nameHash:(rows('cwSubTrait').find(x=>x.ID===a.of)||{}).SubTraitName}:undefined);basis=kindAbilityBasis(en)}
+  /* Simulated and Divergent Universe (core/universe.js): the stage abilities that the stage buffs of a Blessing, an Equation, … name */
+  else if(en.un){for(const a of uniAbilities(en))add('Stage ability'+(a.of?' ('+a.of+')':''),[a.name,...a.more]);basis=uniAbilityBasis(en)}
   /* Currency Wars equipment: the ability its GridFightEquipment row names; values come from the row (paramMap) */
   else if(en.cw){if(en.row.AbilityName)add('Equipment ability',[en.row.AbilityName]);basis='The ability named by GridFightEquipment (AbilityName).'}
   else{
@@ -289,6 +292,7 @@ function pageRows(en){
   if(!en)return new Set();
   if(en.group==='Battle Events')return new Set([en.id]);
   if(en.cwv&&en.cwv.be!==undefined)return new Set([en.cwv.be]);
+  if(en.un)return new Set(uniAbilities(en).flatMap(a=>a.buffs));
   return new Set(((en.cw||{}).abilities||[]).flatMap(a=>a.buffs||(a.buff!==undefined?[a.buff]:[])));
 }
 function givenInputs(en,def,out){
@@ -331,7 +335,7 @@ function ownInputs(en,def){
   /* Currency Wars equipment abilities read their values as #ADF_1, #ADF_2, …: the equipment's ParamList[0], [1], …
      (every #ADF_n these abilities read is within the row's ParamList, and descriptions' #n are the same positions;
      values confirmed in game by the user on Anti-Grav Boots, 12% / 24%) */
-  if(en.cw&&en.cw.kind&&!hasVersions(en))return out;
+  if(en.un||en.cw&&en.cw.kind&&!hasVersions(en))return out;
   if(en.cw&&!hasVersions(en)){(en.row.ParamList||[]).forEach((x,i)=>out.set(stableHash('#ADF_'+(i+1)),{label:'#ADF_'+(i+1),where:'GridFightEquipment ParamList['+i+']',given:true,value:val(x)}));return out}
   /* an Advanced ability always takes Novaflare values, whichever version is on screen */
   if(def&&isNovaName(ownerName(def)))en=novaView(en);

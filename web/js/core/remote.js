@@ -68,6 +68,12 @@ const LOADERS={
   async auto(n){const [x]=await Promise.all([getJson('auto/'+n),load('autonames')]);return x},
   async autonames(){addText(await getJson(`text/${lang}/autonames`))},
   async autoplay(){if(!boot.auto)return null;const [x,t]=await Promise.all([getJson('autoplay'),getJson(`text/${lang}/autoplay`)]);addText(t);return x},
+  /* Simulated and Divergent Universe (core/universe.js): the index, whose entries join the others when it arrives; what their pages show, a category of a
+     mode in one file; the table rows behind it; and the texts of all, for the section's search: a list of them, and which each entry has */
+  async universe(){const [x,t]=await Promise.all([getJson('universe/index'),getJson(`text/${lang}/universe/index`)]),list=makeUniverse(x,t);S.ents.push(...list);return list},
+  async unipage(n){const [x,t]=await Promise.all([getJson('universe/'+n),getJson(`text/${lang}/universe/${n}`)]);addText(t);return x},
+  async uniraw(n){const [x,t]=await Promise.all([getJson('universe/raw/'+n),getJson(`text/${lang}/universe/raw/${n}`)]);addText(t);return x},
+  async uniwords(){const [of,words]=await Promise.all([getJson('universe/words'),getJson(`text/${lang}/universe/words`)]);return {of,words}},
   config:n=>getJson('config/'+n),
   async names(){return new Map(Object.entries(await getJson('names')).map(([k,v])=>[Number(k),v]))},
   async enums(){return new Map((await getJson('enums')).map(([n,e])=>[n,new Map(e)]))},
@@ -198,6 +204,17 @@ function makeItems(x,t){
       /* a readable: which of all texts it has, the number and the name of its world, and whether the game's bookshelf lists its series */
       book:x.book[i]==='1'?books++:undefined,world:x.worlds[x.world[i]-1],worldName:t.worlds[x.world[i]-1],bookshelf:[undefined,'yes','no'][x.bookshelf[i]],
       stars,visible:['no','yes'][x.visible[i]],max:x.max[i],icon:x.icon[i]||undefined,piece:Math.floor(i/x.piece),at:i%x.piece,row:{},score:0,no:first+i}});
+}
+
+/* the entries of Simulated and Divergent Universe, from the index (core/universe.js universeFiles) and the names in the chosen language, after all others;
+   S.uni: the modes, the groups of the lists, and the Paths of Blessings */
+function makeUniverse(x,t){
+  const first=S.ents.length,of=n=>x.modes.filter((m,i)=>n>>i&1).map(m=>m.key),modes=new Map([...new Set(x.mode)].map(n=>[n,of(n)]));
+  S.uni={modes:x.modes.map((m,i)=>({...m,name:t.modes[i][0]||m.key,long:t.modes[i][1]||t.modes[i][0]||m.key,intro:t.intro[m.key]})),tabs:x.tabs.map(([k,tab],i)=>({kind:x.kinds[k],tab,name:t.tabs[i]})),
+    types:Object.fromEntries(Object.entries(x.types).map(([k,icon])=>[k,{icon,name:t.types[k]||'Path '+k}])),nameless:x.nameless};
+  return x.id.map((id,i)=>{const kind=x.kinds[x.kind[i]];
+    return {group:'Universe',key:'Universe:'+kind+':'+id,id,label:t.names[i]||'No name ('+id+')',icon:x.icon[i]||undefined,kept:x.kept[i],
+      un:{kind,modes:modes.get(x.mode[i]),tab:x.tabs[x.tab[i]][1],stars:x.stars[i]||undefined,abilities:x.abilities[i]==='1',piece:x.piece[i],at:x.at[i],n:i},row:{},score:0,no:first+i}});
 }
 
 /* ----- scans of the whole data set, done by the build ----- */

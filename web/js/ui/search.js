@@ -9,6 +9,7 @@ import {openEntity, openTrace} from './text.js';
 import {GROUPS} from './sidebar.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
+import {isUni, uniEnts} from '../core/universe.js';
 import {rows} from '../core/text.js';
 import {characterOrder, pathText} from '../core/entities.js';
 import {stats} from '../core/queries.js';
@@ -17,6 +18,7 @@ import {$, stat3} from './dom.js';
 import {SLUG} from './router.js';
 import {unremovable} from './monster.js';
 import {openAbility, shownId} from './cw.js';
+import {openUniAbility} from './universe.js';
 import {hasItems, itemCats} from '../core/items.js';
 import {ITEM_SORT, itemFilter, itemTable} from './items.js';
 
@@ -122,6 +124,7 @@ function openDefinition(d){
 /* an entry's Abilities tab at a definition. version: the one of its versions or variants that lists it, where its page starts with another */
 function openAt(e,def,version){
   if(isCw(e))return openAbility(e,def,version||(e.cw.versions||[])[0]);
+  if(isUni(e))return openUniAbility(e,def);
   const at={Characters:S.nova,Monsters:S.variant}[e.group];if(at){if(version===undefined)delete at[e.key];else at[e.key]=version}
   Object.assign(S,{mode:'viewer',sel:e,tab:'abilities',def,wantDef:null,skillLevel:null,stageCtx:null,wantStage:null,notFound:null});render();
 }
@@ -150,12 +153,12 @@ function searchPage(){
   const inShow=g=>f.show==='all'||f.show===g;
   const extra=q?need('search'):[],num=/^\d+$/.test(q),withHidden=!!S.searchHidden;
   const matches=e=>(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra[e.no]||'')).toLowerCase().includes(low);
-  /* Currency Wars entries have their own section and search page */
+  /* the entries of Currency Wars and of Simulated and Divergent Universe have their own section and search page */
   const hidden=S.ents.filter(e=>e.hidden&&!isCw(e)),hiddenMatches=hidden.filter(matches).length;
   const hiddenPools=new Set(hidden.filter(e=>e.group==='Skill pools').map(e=>e.id));
 
   /* entries: what the sidebar finds, all of it, with the reason */
-  const ents=S.ents.filter(e=>!isCw(e)&&inShow(SLUG[e.group])&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
+  const ents=S.ents.filter(e=>!isCw(e)&&!isUni(e)&&inShow(SLUG[e.group])&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
     if(!q)return {e,exact:false,why:'',rank:0};
     const exact=String(e.id)===q||(e.ids||[]).some(x=>String(x)===q)||skillsOf(e.no).some(s=>String(s[0])===q);
     const variant=e.group==='Monsters'&&(e.ids||[]).find(x=>String(x).includes(low)&&x!==e.id);
@@ -187,11 +190,13 @@ function searchPage(){
      those that list what mentions it, or what mentions that, and so on (s.ways: the definitions in between) */
   const listedBy=s=>{
     const all=need('defs').all,own=x=>typeof s.modifier==='number'&&all[x.at].name===all[s.modifier].name,way=x=>[x.at,...((s.ways||{})[x.at]||[])].map(n=>all[n].name).join(', which mentions ');
-    const by=s.by.map(([n,at,version])=>({e:byNo.get(n),at,version})).filter(x=>x.e),list=withHidden?by:by.filter(x=>!x.e.hidden),left=by.length-list.length,groups=new Map();
-    for(const x of list){if(!groups.has(x.e.group))groups.set(x.e.group,[]);groups.get(x.e.group).push(x)}
+    /* those of Simulated and Divergent Universe stand in an index of their own: -1 is its first (tools/build-data.mjs) */
+    const by=s.by.map(([n,at,version])=>({e:n<0?uniEnts()[-1-n]:byNo.get(n),at,version})).filter(x=>x.e),list=withHidden?by:by.filter(x=>!x.e.hidden),left=by.length-list.length;
     if(!by.length)return h('span',{class:'mute'},'none found');
-    return [by.every(own)?null:h('div',{class:'mute small'},s.ways?'mentioned indirectly by':'mentioned by'),[...groups].map(([g,l])=>h('div',null,h('span',{class:'mute small'},g+': '),l.slice(0,6).map((x,i)=>[i?', ':'',h('button',{class:'link',title:'Opens its Abilities tab at '+(own(x)?'this modifier':way(x)+', which mentions this modifier'),onclick:()=>openAt(x.e,all[x.at],x.version)},x.e.label),
-      l.some(y=>y!==x&&y.e.label===x.e.label)?h('span',{class:'mute small'},' '+(x.e.cw?shownId(x.e):x.e.id)):null]),l.length>6?h('span',{class:'mute'},' and '+(l.length-6)+' more'):null)),left?h('span',{class:'mute'},left+' hidden'):null];
+    /* mostly all of one kind; those of the Universe can be nearer than the others */
+    const kindOf=x=>own(x)?'':(s.ways||{})[x.at]?'mentioned indirectly by':'mentioned by',of=l=>{const m=new Map();for(const x of l){if(!m.has(x.e.group))m.set(x.e.group,[]);m.get(x.e.group).push(x)}return [...m]};
+    return [['','mentioned by','mentioned indirectly by'].map(k=>[k,list.filter(x=>kindOf(x)===k)]).map(([k,part])=>[k&&(part.length||!list.length&&by.some(x=>kindOf(x)===k))?h('div',{class:'mute small'},k):null,of(part).map(([g,l])=>h('div',null,h('span',{class:'mute small'},g+': '),l.slice(0,6).map((x,i)=>[i?', ':'',h('button',{class:'link',title:'Opens its Abilities tab at '+(own(x)?'this modifier':way(x)+', which mentions this modifier'),onclick:()=>openAt(x.e,all[x.at],x.version)},x.e.label),
+      l.some(y=>y!==x&&y.e.label===x.e.label)?h('span',{class:'mute small'},' '+(x.e.cw?shownId(x.e):x.e.id)):null]),l.length>6?h('span',{class:'mute'},' and '+(l.length-6)+' more'):null))]),left?h('span',{class:'mute'},left+' hidden'):null];
   };
   /* its modifier: the definitions, or the templates it is made from (S.instances), and their files */
   const effectRow=s=>{

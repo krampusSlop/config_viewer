@@ -12,6 +12,8 @@ import {byKey, monsterText, nextActionLine} from './monster.js';
 import {ref, showDef, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
+import {isUni} from '../core/universe.js';
+import {openUni} from './universe.js';
 import {openCw, openCwView} from './cw.js';
 import {tabFor} from './lore.js';
 
@@ -102,7 +104,7 @@ function shortBlock(row,f,params,key,title){
   return d;
 }
 /* a Currency Wars entry opens in its own section; an enemy as it was in a past version (core/endgame.js view) is its entry */
-function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);Object.assign(S,{sel:e.group==='Monsters'?S.ents[e.no]:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
+function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);if(isUni(e))return openUni(e);Object.assign(S,{sel:e.group==='Monsters'?S.ents[e.no]:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));

@@ -92,6 +92,24 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
   GridFightSeasonExpScore:'cwExpScore',CycleScoreReward:'cycleReward',GridFightScoreReward:'cwScoreReward',ConstValueCommon:'constValue',GridFightVictoryBonus:'cwStreak',GridFightSettleRank:'cwRating',GridFightTutorialStage:'cwTutorial',
   /* the Backstage Tea Break's events with their options, and Pearliefin's treasury: what effects of Voyage Companions lead to */
   GridFightBonfireEvent:'cwTeaEvent',GridFightBonfireEventOption:'cwTeaOption',GridFightTreasuryInfo:'cwTreasury'};
+/* Simulated Universe and Divergent Universe (core/universe.js): the game has 226 tables named Rogue…, many of the shape of others, so these go by
+   name; their kind is their name. Read by the build only. With them the dialogues of occurrences, by their layout (classify):
+     rogueNpc      Config/Level/Rogue/RogueNPC/…: an occurrence, and the files of its dialogues
+     rogueOptions  …/Opt/…: the choices of a dialogue
+     graph         …/Act/…: what is said, and which choice leads where */
+const UNIVERSE_TABLES=Object.fromEntries(`RogueCommonModeTitle RogueTournModule ActivityConfig ActivityPanel
+  RogueBuff RogueBuffType RogueAeon RogueDLCAeon RogueNousAeon RogueAeonDisplay RogueDLCAeonCross RogueNousAeonCross RogueBuffGroup RogueTournBuff RogueTournBuffGroup RogueTournBuffType
+  RogueTournFormula RogueTournFormulaDisplay RogueTournFormulaAeonIcon
+  RogueMiracle RogueMagicMiracle RogueTournMiracle RogueHandbookMiracle RogueTournHandbookMiracle RogueMiracleDisplay RogueTournMiracleDisplay RogueMiracleEffect
+  RogueTournHexAvatarBaseType RogueTournHex RogueTournHexDisplay
+  RogueHandBookEvent RogueHandBookEventType RogueTournHandBookEvent RogueTournContentDisplay RogueNPC RogueMagicNPC RogueTournNPC RogueTalkNameConfig RogueImage
+  RogueDialogueOption RogueDialogueOptionDisplay RogueDialogueDynamicDisplay RogueEventSpecialOption TalkSentenceConfig
+  RogueTournTitanBless RogueTournTitanType RogueTournTitanTalent
+  RoguePersonaStyle RoguePersonaStyleGift RoguePersonaRoomCompType RoguePersonaRoomAttribute RoguePersonaTalent RoguePersonaTalentGroup RoguePersonaRoomPreset RoguePersonaConstClient
+  RogueMagicScepter RogueMagicScepterDisplay RogueMagicUnit RogueMagicUnitDisplay RogueMagicTalent RogueMagicContentDisplay
+  RogueDLCAeonDice RogueDLCAeonDiceSurface RogueDLCAeonTalent RogueDLCAeonDimension
+  RogueNousDiceBranch RogueNousDiceBranchTag RogueNousDiceBranchValue RogueNousDiceSurface RogueNousSurfaceTag
+  RogueTalent RogueNousTalent RogueTournPermanentTalent`.split(/\s+/).map(n=>[n,n]));
 /* A folder at the top of the data folder named after a game version ("4.6") holds files of that version, for what the
    current one no longer has (user, 2026-12-12: "any files that are not from current version put them in a separate folder
    … with the version name"; tools/update_data.mjs makes them). Nothing in it takes the place of something current:
@@ -135,6 +153,10 @@ function classify(name,d){
     /* GameCoreConstValue: numbers of fights; read is only who belongs to which group of characters */
     if(Array.isArray(d.CharacterIDGroups)&&d.CharacterIDGroups.some(g=>isObj(g)&&g.Group&&Array.isArray(g.IDList)))return 'charGroups';
     if(Array.isArray(d.OnStartSequece)&&JSON.stringify(d.OnStartSequece).includes('.CreatePlayerTeam"'))return 'stageTemplate';
+    /* occurrences of Simulated and Divergent Universe (UNIVERSE_TABLES) */
+    if(Array.isArray(d.DialogueList))return 'rogueNpc';
+    if(Array.isArray(d.OptionList))return 'rogueOptions';
+    if(Array.isArray(d.OnStartSequece))return 'graph';
     if(isObj(d.AliasDict))return 'targetAlias';
     /* JsonEnumDefineConfig: {"ConfigList":{enum name:{"Values":{name:number}}}} */
     if(isObj(d.ConfigList)&&isObj(d.ConfigList.DamageTag)&&isObj(d.ConfigList.DamageTag.Values))return 'enums';
@@ -170,6 +192,7 @@ function classify(name,d){
     if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
     if(Object.hasOwn(ITEM_TABLES,table))return ITEM_TABLES[table];
     if(Object.hasOwn(LORE_TABLES,table))return LORE_TABLES[table];
+    if(Object.hasOwn(UNIVERSE_TABLES,table))return UNIVERSE_TABLES[table];
     /* every item table: ItemConfig, ItemConfigRelic, ItemConfigBook, ItemPlayerCard, … */
     if(has('ID','ItemMainType','ItemSubType'))return 'item';
     /* the game's names of character stats (Break Effect, …) */
@@ -219,4 +242,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};
+export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, UNIVERSE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};

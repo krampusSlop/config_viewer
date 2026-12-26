@@ -699,4 +699,4 @@ function affixBasis(en,own){
 const companionBasis=a=>a.name+': '+(a.option?'option '+a.option[1]+' of the Tea Break event '+a.option[0]+' (effect '+a.effect+')':'effect '+a.effect)+' has '+a.ref+' among its parameters. That is the ID of a stage buff as a 32-bit float'+(Math.fround(a.buffs[0])===a.ref?'':', divided by 128')+': '
   +(a.among.length>1?'one of '+a.among.join(', ')+', and of these '+a.buffs[0]+' is '+a.why:a.buffs[0]+', the only one it fits')+' ('+a.table+(a.params.length?', ParamList ['+a.params.join(', ')+']':'')+'; its InBattleBindingKey is the ability).';
 
-export {affixBuffsLeft, advantageTotals, STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, WRENCH};
+export {stageAbilities, affixBuffsLeft, advantageTotals, STORE_BOND, affixRow, SEASON1_CAMPS, palQuest, bonusItems, KIND, KINDS, KIND_TABS, KIND_ABILITIES, KIND_TEXT, PLANES, BOND_TYPE, kindOfGroup, moreEntities, kindAbilityBasis, opponentEnemies, WRENCH};
