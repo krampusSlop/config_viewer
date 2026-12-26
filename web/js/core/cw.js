@@ -22,6 +22,7 @@ import {rows, text} from './text.js';
 import {stem, val} from './decode.js';
 import {need} from './remote.js';
 import {bonusItems, KIND} from './cwmore.js';
+import {novaIds} from './queries.js';
 
 const CW_GROUP='Currency Wars equipment',PLOT_GROUP='Currency Wars Plot Armor',ROLE_GROUP='Currency Wars characters';
 /* the Equipment Index's tabs as the game shows them (user, 2026-12-06), and one for equipment the index leaves out */
@@ -223,7 +224,7 @@ function roleEntities(prev){
     const c=chars.get(r.AvatarID),a=act.get(r.AvatarID),icon=c&&c.row?c.row.AvatarSideIconPath||c.row.DefaultAvatarHeadIconPath:a&&(a.AvatarSideIconPath||a.DefaultAvatarHeadIconPath);
     out.push({group:ROLE_GROUP,id:r.ID,label:(c&&c.label)||(a&&plain(a.AvatarName))||'Character '+r.ID,sub:'',row:r,
       cw:{char:true,tab:'cost'+cost(r),cost:cost(r),seasons:r.SeasonID?[r.SeasonID]:[],versions:roleVersions(r),avatar:r.AvatarID,
-        family:fam.length>1?fam.map(x=>x.ID):undefined,main:fam[0].ID===r.ID||undefined,levels:roleLevels(r),eidolons:eidolonBonus(r.ID),...tableOf(r),
+        family:fam.length>1?fam.map(x=>x.ID):undefined,main:fam[0].ID===r.ID||undefined,levels:roleLevels(r),nova:(trialRow(r)||{}).EnhancedID?true:undefined,eidolons:eidolonBonus(r.ID),...tableOf(r),
         stars:rows('cwRoleStar').filter(x=>x.ID===r.ID).map(x=>x.Star).sort((a,b)=>a-b)},icon:icon||undefined,search:''});
   }
   return out;
@@ -234,9 +235,12 @@ function roleEntities(prev){
    holds. The preset's points by skill (AvatarSkillTreeConfig's anchors: Point01 levels Basic ATK, 02 Skill, 03
    Ultimate, 04 Talent and Assist, 19 memosprite skills, 20 memosprite talents, 22 Elation Skill, 23 SkillAeon) */
 const PRESET_SKILL={Point01:'basic',Point02:'skill',Point03:'ultimate',Point04:'talent',Point19:'memoSkill',Point20:'memoTalent',Point22:'elation',Point23:'aeon'};
+const trialLevel=()=>{const c=rows('cwConst').find(x=>x.ConstValueName==='GridFight_SpecialAvatarWorldLevel');return c&&c.Value?c.Value.IntValue:undefined};
+/* its EnhancedID says that the trial character is the Novaflare version (cw.nova): such a character has all else from that one, too, as its
+   GridFightRoleStar rows replace Novaflare skills (SkillOverrideSrc 1100402, …) and its config uses Novaflare abilities */
+const trialRow=r=>rows('specialAvatar').find(x=>x.SpecialAvatarID===r.SpecialAvatarID&&(x.WorldLevel||0)===(trialLevel()||0));
 function roleLevels(r){
-  const c=rows('cwConst').find(x=>x.ConstValueName==='GridFight_SpecialAvatarWorldLevel'),wl=c&&c.Value?c.Value.IntValue:undefined;
-  const sa=rows('specialAvatar').find(x=>x.SpecialAvatarID===r.SpecialAvatarID&&(x.WorldLevel||0)===(wl||0));if(!sa)return undefined;
+  const wl=trialLevel(),sa=trialRow(r);if(!sa)return undefined;
   const p=rows('skillPreset').find(x=>x.Name===sa.CustomSkillTreeKey);
   /* a point is a level, or LevelType MaxWithCharacterLevel: the highest the character's level allows (MaxWithInLevel) */
   const pts=p?p.PresetList.filter(x=>PRESET_SKILL[x.Anchor]):[];
@@ -349,7 +353,8 @@ function roleView(en,v,star){
   }
   const avatar=rows('avatar').find(x=>x.AvatarID===en.cw.avatar),replaced=new Set((r.SkillOverrideSrc||[]).filter(Boolean));
   return Object.assign(Object.create(en),{config:r.JsonOverrideConfig?stem(r.JsonOverrideConfig):undefined,cwv:{v,star:r.Star,r,ids:ids([...(r.SkillOverrideDest||[]),...(r.FrontShowSkillIDList||[])]),shown:r.FrontShowSkillIDList||[],
-    own:avatar?(avatar.SkillList||[]).filter(id=>!replaced.has(id)):[]}});
+    /* the skills it keeps: its character's, or that one's Novaflare version's */
+    own:avatar?(en.cw.nova?novaIds(avatar.SkillList,'avatarSkill','SkillID'):avatar.SkillList||[]).filter(id=>!replaced.has(id)):[]}});
 }
 /* GridFightFrontSkill rows (every level) of these skill IDs: the whole table in the build, its pieces in the browser */
 function frontSkillRows(ids){

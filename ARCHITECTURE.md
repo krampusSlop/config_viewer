@@ -855,7 +855,9 @@ home cards and search page; links to them (`openEntity`) open the section.
   naming the character's config as `ParentConfigPath`), the star's skills (`SkillOverrideDest`, which replace the
   character's skills `SkillOverrideSrc`, and `FrontShowSkillIDList`: `GridFightFrontSkill`, every level) and the
   character's own skills it does not replace (AvatarConfig `SkillList`, AvatarSkillConfig: Anaxa only gains a
-  talent); Off-Field, its Battle Event (`BEID`; `GridFightBackBEConfig` / `…Data` / `…SkillConfig` are Battle Events
+  talent). Its own skills are those of its Novaflare version where the trial character is that one (`EnhancedID` in
+  `SpecialAvatar`, `cw.nova` in `boot`; 18 of 140 in 4.8): its rows replace Novaflare skills, and its config has Novaflare
+  abilities, whose inputs only these skills fill; Off-Field, its Battle Event (`BEID`; `GridFightBackBEConfig` / `…Data` / `…SkillConfig` are Battle Events
   in the Viewer already) with its config, plus the stage ability `BackAbilityName`, and the star's skills
   (`BESkillIDList`, `BackShowSkillIDList`). `abilityGroups`, `skillRows`, `defaultLevel` and `paramMap` take such a
   view, so the usual ability view fills skill parameters (Clara's `Skill02[0]`: 0.7 at 1★, 7 at 3★). Skill text:

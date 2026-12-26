@@ -168,14 +168,13 @@ function novaConfig(en){
   const plain=x=>String(x).replace('Advanced_','').replace('_00_','_');
   return [...S.configs.keys()].find(k=>isNovaName(k)&&plain(k)===plain(en.config));
 }
-const novaViews=new WeakMap();
+const novaViews=new WeakMap(),novaIds=(ids,kind,key)=>(ids||[]).map(id=>rows(kind).some(r=>r[key]===NOVA+id)?NOVA+id:id);
 function novaView(en){
   if(!en||en.nova||!hasNova(en))return en;
   if(!novaViews.has(en)){
-    const swap=(ids,kind,key)=>(ids||[]).map(id=>rows(kind).some(r=>r[key]===NOVA+id)?NOVA+id:id);
     const config=novaConfig(en);
     novaViews.set(en,Object.assign({},en,{nova:true,base:en,config:config||en.config,ownConfig:!!config,
-      row:Object.assign({},en.row,{SkillList:swap(en.row.SkillList,'avatarSkill','SkillID'),RankIDList:swap(en.row.RankIDList,'avatarRank','RankID')})}));
+      row:Object.assign({},en.row,{SkillList:novaIds(en.row.SkillList,'avatarSkill','SkillID'),RankIDList:novaIds(en.row.RankIDList,'avatarRank','RankID')})}));
   }
   return novaViews.get(en);
 }
@@ -392,4 +391,4 @@ function stats(list,level,ascended){
     SPD:num('SpeedBase','BaseSpeed'),'CRIT Rate':num('CriticalChance'),'CRIT DMG':num('CriticalDamage'),Taunt:num('BaseAggro')}};
 }
 
-export {PARTICIPANT_TERM, participantId, abilityGroups, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeBuffParams, mazeBuffOn, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, skillOf, inputLabel, paramMap, stats, isNovaName};
+export {PARTICIPANT_TERM, participantId, abilityGroups, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, novaIds, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeBuffParams, mazeBuffOn, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, skillOf, inputLabel, paramMap, stats, isNovaName};

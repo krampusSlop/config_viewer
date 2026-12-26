@@ -339,7 +339,7 @@ function cwTextBody(hash,params,ids,row){const t=richText(hash);return t!==undef
 /* the version's skills at the chosen star, then its servant's, as on the Viewer's character pages */
 function roleSkillText(view){
   const w=view.cwv,servant=(linkedEntities(view)[0]||{}).en,levels=levelsOf([...skillRows(view),...(servant?skillRows(servant):[])]),table=skillTable(view);
-  const out=h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star: skills '+(w.v==='Back'?'BESkillIDList and BackShowSkillIDList':'SkillOverrideDest and FrontShowSkillIDList')+' (GridFightRoleStar), from '+table+(w.v==='Back'?'':', then the character’s own skills it does not replace (AvatarSkillConfig)')+'.'+
+  const out=h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star: skills '+(w.v==='Back'?'BESkillIDList and BackShowSkillIDList':'SkillOverrideDest and FrontShowSkillIDList')+' (GridFightRoleStar), from '+table+(w.v==='Back'?'':', then '+(view.cw.nova?'those of the character’s Novaflare version that it does not replace':'the character’s own skills it does not replace')+' (AvatarSkillConfig)')+'.'+
     (w.v==='Back'?'':' Currency Wars’ own skills (with a name or text of their own) come first, then the replacing skills that take the replaced skill’s text, then the character’s own.')+(servant?' The servant’s skills are at the end.':'')),
     w.v==='Back'?h('p',{class:'small mute'},roleLevelNote(view)):h('div',{class:'row'},levelPicker(view,levels)),...cwSkillArticles(view),
     servant?[h('div',{class:'linked'},'Servant skills: ',entityLink(servant)),...cwSkillArticles(servant)]:null);
@@ -367,7 +367,7 @@ function cwSkillArticles(view){
     const name=plainText(row.SkillName)||'Skill '+id;
     out.push(h('article',{class:'skill'},h('h3',null,...withIcon(row.SkillIcon,'icon',skillHeading(view,row,name))),
       h('div',{class:'small mute'},[h('span',{class:'sid'},'ID '+id),row.SkillTriggerKey,plainText(row.SkillTypeDesc),plainText(row.SkillTag),row.MaxLevel>1?'Lv. '+(row.Level||1)+' of '+row.MaxLevel:null,
-        w.shown.includes(id)?'shown in game':null,replaced.has(id)?'replaces the '+whose+'’s skill '+replaced.get(id):null,(w.own||[]).includes(id)?h('span',{title:'Not replaced by '+star+': the '+whose+'’s own skill ('+ownList+', '+ownTable+')'},'its own skill'):null,
+        w.shown.includes(id)?'shown in game':null,replaced.has(id)?'replaces the '+whose+'’s skill '+replaced.get(id):null,(w.own||[]).includes(id)?h('span',{title:'Not replaced by '+star+': the '+whose+'’s own skill ('+(view.cw.nova?'of its Novaflare version':ownList)+', '+ownTable+')'},'its own skill'):null,
         base?h('span',{title:'This row has parameters only: name and text are those of the skill it replaces ('+ownTable+' '+base.SkillID+', level '+(base.Level||1)+'), with this row’s parameters'},'text from skill '+base.SkillID):null].filter(Boolean).map((x,i)=>[i?' · ':'',x])),
       row.SkillDesc?h('div',null,h('div',{class:'cap'},'Description'),cwTextBody(row.SkillDesc,row.ParamList||[],row.ExtraEffectIDList||[],row)):null,
       row.SimpleSkillDesc&&String(row.SimpleSkillDesc.Hash)!==String((row.SkillDesc||{}).Hash)?h('details',{class:'small'},h('summary',{class:'cap'},'Short description'),cwTextBody(row.SimpleSkillDesc,row.SimpleParamList||row.ParamList||[],row.SimpleExtraEffectIDList||[],row)):null,
@@ -390,7 +390,7 @@ function roleOverview(en,v,season){
   const facts=[],f=(k,x)=>{if(x!==undefined&&x!==''&&x!==null)facts.push(h('dt',null,k),h('dd',null,x))};
   f('ID',String(en.id));
   const c=S.ents.find(x=>x.group==='Characters'&&x.id===en.cw.avatar);
-  f('Character',c?h('span',null,h('button',{class:'link',title:'Its page in the Viewer',onclick:()=>openEntity(c)},c.label),from('character '+en.cw.avatar)):h('span',null,en.label,from('character '+en.cw.avatar+', from ActivityAvatarConfig')));
+  f('Character',c?h('span',null,h('button',{class:'link',title:'Its page in the Viewer',onclick:()=>openEntity(c)},c.label),en.cw.nova?' (Novaflare)':'',from('character '+en.cw.avatar+(en.cw.nova?'; EnhancedID of its trial character, SpecialAvatar':''))):h('span',null,en.label,from('character '+en.cw.avatar+', from ActivityAvatarConfig')));
   const servant=servantOf(en);
   f('Servant',servant&&servant.cw.versions.includes(v)?h('button',{class:'link',title:'Its page in this section',onclick:()=>openVersion(servant,v,roleStar(en))},imgEl(servant.icon,'','thumb'),servant.label):undefined);
   f('Cost',h('span',null,String(en.cw.cost),from(en.cw.cost!==r.Rarity?'GridFight_SevenPriceRoleIdList; Rarity '+r.Rarity:'Rarity')));
