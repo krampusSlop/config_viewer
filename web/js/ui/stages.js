@@ -14,17 +14,22 @@ import {monsterStat, eliteInfo, byKey, warnMark, characterLinks} from './monster
 import {textBody, openEntity} from './text.js';
 import {render} from './app.js';
 import {corrosionSign, nameClass, inStage, corrosionLine} from './corrosion.js';
-import {ENDGAME, rotationOf, pickVersion, oldValues, versionId, CURRENT} from '../core/endgame.js';
+import {ENDGAME, modeOf, rotationOf, pickVersion, oldValues, versionId, CURRENT} from '../core/endgame.js';
 import {versionRow, versionBanner} from './endgame.js';
 import {FARM, farmKind} from '../core/farm.js';
 import {farmPage} from './farm.js';
 
 /* ---------- stages: endgame modes, and those of the Survival Index (ui/farm.js) ---------- */
 const SECTIONS=[...ENDGAME,...FARM];
+/* What the sidebar and the home page list, under their headings: {name, keys: of its sections}. Forgotten Hall is there once and opens with the first of its two,
+   Memory of Chaos; its page has a toggle between them (user, 2026-12-26: "change the endgame name to Forgotten Hall and then when you click on it, it has a toggle
+   between Memory and Memory of Chaos, with Memory of Chaos being default") */
+const entriesOf=l=>[...new Set(l.map(x=>x.of||x.name))].map(name=>({name,keys:l.filter(x=>(x.of||x.name)===name).map(x=>x.key)}));
+const LISTS=[['Endgame',entriesOf(ENDGAME)],['Survival Index',entriesOf(FARM)]];
 const STAGE_FILES='StageConfig, StageInfiniteGroup, StageInfiniteWaveConfig, StageInfiniteMonsterGroup, InfiniteEliteGroup, the Challenge… tables, ScheduleDataChallenge… and MazeBuff';
 function renderStageList(){
-  const box=$('list'),item=sec=>h('button',{class:'item'+(S.stageNav.section===sec.key?' on':''),onclick:()=>{S.stageNav.section=sec.key;render()}},sec.name);
-  box.replaceChildren(h('div',{class:'cap'},'Endgame'),...ENDGAME.map(item),h('div',{class:'cap'},'Survival Index'),...FARM.map(item));
+  const item=e=>h('button',{class:'item'+(e.keys.includes(S.stageNav.section)?' on':''),onclick:()=>{S.stageNav.section=e.keys[0];render()}},e.name);
+  $('list').replaceChildren(...LISTS.flatMap(([name,l])=>[h('div',{class:'cap'},name),...l.map(item)]));
 }
 /* StageConfigData is a list of {key, value} pairs under scrambled field names; the key starts with "_" */
 function stageData(s){
@@ -137,12 +142,18 @@ function mainEnemy(model){
 let here=null;
 /* from: the stage page's address, for "Back to stage"; group: the wave's monster group (infinite waves can have several, with their own elite group) */
 const ctxFor=(model,title,w,g,from=here||stagePath())=>({title,stageId:model.id,level:model.level,hardLevelGroup:model.hardLevelGroup,elite:g?g.elite:model.elite,waveBonus:w&&w.bonus||null,wave:w&&w.n,group:w&&g?w.groups.indexOf(g):undefined,from});
+/* The section of a stage page's address ("moc", 100). Until 2026-12-26 the permanent stages of Forgotten Hall were a part of Memory of Chaos: of an address of then
+   (moc/100/15), or a page of the browser's history, it is the section that they are in now */
+function modeAt(key,id){
+  const sec=SECTIONS.find(x=>x.key===key);if(!sec||id===undefined||ENDGAME.filter(m=>m.type&&m.type===sec.type).length<2)return sec;
+  const g=rows('chGroup').find(x=>x.GroupID===+id);return g&&g.ChallengeGroupType===sec.type?modeOf(g):sec;
+}
 /* a stage context from a link: what the stage page would have made, with a plainer title */
 function ctxFromLink({stage,wave,group,from}){
   const model=stageModel(stage);if(model.missing)return null;
   const w=model.waves.find(x=>x.n===wave),g=w&&w.groups[group||0];
-  const sec=SECTIONS.find(x=>x.key===String(from||'').split('/')[0]);
-  return ctxFor(model,(sec?sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from||null);
+  const [key,id]=String(from||'').split('/'),sec=modeAt(key,id);
+  return ctxFor(model,(sec?(sec.permanent?sec.of+': ':'')+sec.name+' · ':'')+'stage '+stage+(w?' · wave '+w.n:''),w,g,from||null);
 }
 /* weaknesses, toughness, SPD, HP per phase, RES of 40% or more and the first-action advance of one enemy in a stage */
 function enemyFacts(id,ctx,note){
@@ -231,7 +242,7 @@ function nodeCard(node,shownBuffs){
 function rotationNav(list,at,label,onPick,current,groupOf){
   const go=i=>onPick(list[(i+list.length)%list.length]),option=(x,i)=>h('option',{value:i,selected:i===at},label(x)),heads=groupOf?[...new Set(list.map(groupOf))]:[];
   return h('div',{class:'rot'},h('button',{'aria-label':'Previous',onclick:()=>go(at-1)},'◀'),
-    h('select',{'aria-label':groupOf?'Stage':'Rotation',onchange:e=>onPick(list[+e.target.value])},heads.length>1?heads.map(g=>h('optgroup',{label:g||'Other'},list.map((x,i)=>groupOf(x)===g?option(x,i):null))):list.map(option)),
+    h('select',{'aria-label':groupOf||!current?'Stage':'Rotation',onchange:e=>onPick(list[+e.target.value])},heads.length>1?heads.map(g=>h('optgroup',{label:g||'Other'},list.map((x,i)=>groupOf(x)===g?option(x,i):null))):list.map(option)),
     h('button',{'aria-label':'Next',onclick:()=>go(at+1)},'▶'),
     current?h('button',{class:'add',disabled:at===current.at,title:current.why+': '+label(list[current.at]),onclick:()=>go(current.at)},current.name):null,
     h('span',{class:'mute small'},(at+1)+' of '+list.length));
@@ -249,6 +260,16 @@ function isRunning(section,id){
   if(section==='aa')return id===Math.max(...all.map(x=>x.ID));
   const s=scheduleOf(g),now=nowText();
   return !!s&&s.begin<=now&&now<s.end;
+}
+/* A rotation that was never in the game, by its dates: [in a word, why], or null. The user, 2026-12-26: "it's fine to leave these in but they should be marked".
+   Either it was over before the game came out, or it is far in the future (2033), although rotations with higher numbers are over already. list: all of its mode.
+   The date of the launch is not in the game's data */
+const LAUNCH='2023-04-26';
+function neverRan(g,list){
+  const s=scheduleOf(g),now=nowText();if(!s)return null;
+  if(s.end<=LAUNCH)return ['before the launch','Its dates are from before the game came out ('+LAUNCH+'): it may have run in the beta, but never in the released game.'];
+  if(s.begin>now&&list.some(x=>{const t=x.GroupID>g.GroupID&&scheduleOf(x);return t&&t.end<=now}))return ['never runs','Its dates are in '+s.begin.slice(0,4)+', but rotations with higher numbers are already over, so it was skipped and will never run.'];
+  return null;
 }
 /* The version whose values a rotation shows (core/endgame.js), laid over the tables from here on: S.old. wanted: from an address, else
    the default. {r: the rotation with its versions, v: the one shown or null for the current values, id: its name in an address}, or
@@ -287,22 +308,22 @@ function tierceOf(g){
   return {id:g.TierceID,pre,events:events||[],elements:dmg,row};
 }
 /* a rotation's floors or difficulties in order, with their names */
-const mazesOf=(g,sec)=>rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID).map((maze,i)=>({maze,label:(sec.key==='moc'?'Floor ':'Difficulty ')+(maze.Floor??i+1)}));
+const mazesOf=(g,sec)=>rows('chMaze').filter(m=>m.GroupID===g.GroupID).sort((a,b)=>(a.Floor??0)-(b.Floor??0)||a.ID-b.ID).map((maze,i)=>({maze,label:sec.permanent&&gameName(maze.Name)||(sec.type==='Memory'?'Floor ':'Difficulty ')+(maze.Floor??i+1)}));
 function challengePage(sec){
-  const groups=rows('chGroup').filter(g=>g.ChallengeGroupType===sec.type).sort((a,b)=>a.GroupID-b.GroupID);
+  const groups=rows('chGroup').filter(g=>modeOf(g)===sec).sort((a,b)=>a.GroupID-b.GroupID);
   if(!groups.length)return h('div',{class:'note'},'No '+sec.name+' groups in the data folder. They come from '+STAGE_FILES+'.');
   const now=nowText();
   /* default, and where the button leads: the rotation running now ("Current"); without one, as the data is too old or the mode is no longer in the
-     game, the newest that has started ("Newest") */
+     game, the newest that has started ("Newest"). Permanent stages have no such button and begin with the first */
   const started=groups.filter(g=>{const s=scheduleOf(g);return s&&s.begin<=now}),running=started.filter(g=>isRunning(sec.key,g.GroupID));
-  const today=running[running.length-1]||started[started.length-1]||groups[groups.length-1];
+  const today=sec.permanent?groups[0]:running[running.length-1]||started[started.length-1]||groups[groups.length-1];
   let g=groups.find(x=>x.GroupID===S.stageNav.group[sec.key])||today;
   const at=groups.indexOf(g),s=scheduleOf(g),key=sec.key+':'+g.GroupID,version=versionOn(sec.key,g.GroupID,S.stageNav.version[key]);
-  if(S.old)g=S.old.row('chGroup',g);
-  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')',x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
-    {at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
-  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.begin.slice(0,10)+' to '+s.end.slice(0,10)+(isRunning(sec.key,g.GroupID)?' · current':s.begin>now&&!keptFrom(g.__file)?' · upcoming':''):' · no schedule')));
-  const kept=keptNote(keptFrom(g.__file));if(kept)out.append(kept);
+  const never=neverRan(g,groups),mark=x=>{const n=neverRan(x,groups);return n?' – '+n[0]:''};if(S.old)g=S.old.row('chGroup',g);
+  const out=h('div',null,rotationNav(groups,at,x=>(gameName(x.GroupName)||'Group '+x.GroupID)+' ('+x.GroupID+')'+mark(x),x=>{S.stageNav.group[sec.key]=x.GroupID;render()},
+    sec.permanent?null:{at:groups.indexOf(today),...(running.length?{name:'Current',why:'The rotation running now'}:{name:'Newest',why:'No rotation in the data is running now; the newest that has started'})}));
+  out.append(h('h3',null,gameName(g.GroupName)||'Group '+g.GroupID),h('div',{class:'small mute'},'Group '+g.GroupID+(s?' · '+s.begin.slice(0,10)+' to '+s.end.slice(0,10)+(isRunning(sec.key,g.GroupID)?' · current':never?' · '+never[0]:s.begin>now&&!keptFrom(g.__file)?' · upcoming':''):sec.permanent?' · permanent':' · no schedule')));
+  const kept=keptNote(keptFrom(g.__file));if(kept)out.append(kept);if(never)out.append(h('p',{class:'note add'},never[1]));
   const named=mazesOf(g,sec),mazes=named.map(x=>x.maze);
   if(!mazes.length)return out.append(h('div',{class:'note'},'No stages for this group in the maze tables.')),out;
   const m=mazes.find(x=>x.ID===S.stageNav.diff[key])||mazes[mazes.length-1];
@@ -322,7 +343,7 @@ function challengePage(sec){
   out.append(common);
   /* Apocalyptic Shadow lists buffs per node; Pure Fiction has one BuffList, and one of it is picked in each node */
   const nodeBuffs=n=>sec.key==='as'?extra['BuffList'+n]||[]:sec.key==='pf'?extra.BuffList||[]:[];
-  const nodes=[1,2].filter(n=>(m['EventIDList'+n]||[]).length).map(n=>({title:'Node '+n,ctxTitle:sec.name+' '+(gameName(m.Name)||'')+' · node '+n,events:m['EventIDList'+n],elements:m['DamageType'+n],buffs:nodeBuffs(n)}));
+  const nodes=[1,2].filter(n=>(m['EventIDList'+n]||[]).length).map(n=>({title:'Node '+n,ctxTitle:(sec.permanent?sec.of+': ':sec.name+' ')+(gameName(m.Name)||'')+' · node '+n,events:m['EventIDList'+n],elements:m['DamageType'+n],buffs:nodeBuffs(n)}));
   if(tierce&&tierce.pre===m.ID)nodes.push({title:'Node 3 · Starward',ctxTitle:sec.name+' '+(gameName(g.GroupName)||'')+' · Starward',events:tierce.events,elements:tierce.elements,buffs:nodeBuffs(3)});
   out.append(h('div',{class:'nodes'},mapAll(nodes,n=>nodeCard(n,shown))));
   out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,groupExtra:extra,maze:m,mazeExtra,tierce:tierce&&tierce.row},(k,v)=>k==='__file'?undefined:ownHash(k,v),2))));
@@ -356,11 +377,23 @@ function peakPage(){
   out.append(h('details',{class:'small'},h('summary',null,'Raw rows'),h('pre',null,JSON.stringify({group:g,knights:(g.PreLevelIDList||[]).map(id=>lv.get(id)),king,boss},(k,v)=>k==='__file'||/Path|PathList/.test(k)?undefined:ownHash(k,v),2))));
   return out;
 }
+/* leads an address from before that change (modeAt) to its section. Before the page is built: what the address bar shows follows by itself */
+function toItsMode(){
+  const n=S.stageNav,key=n.section,id=n.group[key],mode=modeAt(key,id);if(!mode||mode.key===key)return;
+  const [from,to]=[key,mode.key].map(k=>k+':'+id);
+  n.section=mode.key;n.group[mode.key]=id;if(n.diff[from]!==undefined)n.diff[to]=n.diff[from];
+  delete n.group[key];delete n.diff[from];delete n.version[from];afterRender(renderStageList);
+}
+/* the tabs of Forgotten Hall, one for each of its two sections (the user's choice among two looks); the permanent stages stand first */
+function modeTabs(sec){
+  const l=ENDGAME.filter(m=>m.of&&m.of===sec.of).sort((a,b)=>!!b.permanent-!!a.permanent);if(l.length<2)return null;
+  return h('div',{class:'tabs add',role:'tablist'},l.map(m=>h('button',{class:m===sec?'on':'',role:'tab','aria-selected':String(m===sec),onclick:()=>{S.stageNav.section=m.key;render()}},m.name)));
+}
 function stagesPage(){
-  const sec=SECTIONS.find(x=>x.key===S.stageNav.section)||SECTIONS[0];
-  if(!rows('stage').length)return h('div',null,h('h2',null,sec.name),h('div',{class:'note'},'StageConfig and the mode tables are not in the data folder: '+STAGE_FILES+'.'));
+  toItsMode();const sec=SECTIONS.find(x=>x.key===S.stageNav.section)||SECTIONS[0];
+  if(!rows('stage').length)return h('div',null,h('h2',null,sec.of||sec.name),h('div',{class:'note'},'StageConfig and the mode tables are not in the data folder: '+STAGE_FILES+'.'));
   here=null;const page=farmKind(sec.key)?farmPage(sec):sec.key==='aa'?peakPage():challengePage(sec);
-  return h('div',null,h('h2',null,sec.name),h('div',{class:'small mute'},'Click an enemy to open it with this stage’s level and multipliers.'),
+  return h('div',null,h('h2',null,sec.of||sec.name),modeTabs(sec),h('div',{class:'small mute'},'Click an enemy to open it with this stage’s level and multipliers.'),
     h('label',{class:'small'},h('input',{type:'checkbox',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),page);
 }
 /* shown on a monster page opened from a stage. version: versionFrom; en: the enemy as shown */
@@ -373,4 +406,4 @@ function stageBanner(version,en){
     h('div',{class:'row'},h('button',{onclick:()=>openStagePath(c.from)},'Back to stage'),h('button',{title:'Shows the monster’s own values and removes the stage from the address',onclick:()=>{S.stageCtx=null;render()}},'Show without stage')));
 }
 
-export {ctxFromLink, ENDGAME, SECTIONS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, versionFrom, otherVariant, challengePage, peakPage, stagesPage, stageBanner};
+export {ctxFromLink, ENDGAME, SECTIONS, LISTS, STAGE_FILES, renderStageList, stageData, WAVE_BONUS, HANDLED_DATA, stageModel, monsterEntry, nameOf, levelRowOf, stageStats, grouped, stageMonsterLink, eventLink, abilityLink, hpNote, hpMark, buffBlock, elements, eliteText, RANK_ORDER, rankOf, mainEnemy, ctxFor, enemyFacts, enemyEntries, waveBlock, stageBlock, nodeCard, rotationNav, nowText, diffButtons, mazesOf, tierceOf, versionFrom, otherVariant, challengePage, peakPage, stagesPage, stageBanner};

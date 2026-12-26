@@ -4,6 +4,7 @@ import {S} from '../core/state.js';
 import {prefetch} from '../core/remote.js';
 import {PAGE, PAGES} from '../core/cwseason.js';
 import {hasItems} from '../core/items.js';
+import {ENDGAME} from '../core/endgame.js';
 import {FARM} from '../core/farm.js';
 import {hasLore, loreKey} from '../core/lore.js';
 import {hasAi, aiKey} from '../core/ai.js';
@@ -53,7 +54,7 @@ function prefetchFor(){
   const keys=['defs','names','enums'];
   /* the table of the items needs nothing else; a search in everything also finds items */
   if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(S.query&&['all','status-effects'].includes(show)?['statuses']:[]),...(show==='all'&&S.query&&hasItems()?['items']:[]))}
-  else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(['moc','pf','as'].includes(S.stageNav.section)?CHALLENGE:[]));
+  else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(ENDGAME.some(m=>m.type&&m.key===S.stageNav.section)?CHALLENGE:[]));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));
   else if(S.mode==='cw'&&S.sel&&S.sel.cw&&S.tab==='table'&&S.sel.cw.table)keys.push(...T('cwRole cwTrait cwItem cwProperty avatarProperty '+TABLE_READS[S.sel.cw.table]));

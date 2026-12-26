@@ -74,8 +74,12 @@ function takeOldTexts(list){
   }});
   return out;
 }
-/* the modes, each with a section of the Stages. of: what the game calls the place that a mode belongs to, in the sources of items ("Memory of Chaos are
-   Forgotten Hall stages that will periodically refresh", the game's help); its section has all of these stages, also those that do not change */
-const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory',of:'Forgotten Hall'},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
+/* The modes, each with a section of the Stages; type: the ChallengeGroupType of its groups; of: the place in the game that it belongs to. Forgotten Hall has two
+   sections, as in the game (user, 2026-12-26): Memory of Chaos, which changes ("Forgotten Hall stages that will periodically refresh", the game's help), and
+   Memory, whose stages are permanent */
+const ENDGAME=[{key:'moc',name:'Memory of Chaos',type:'Memory',of:'Forgotten Hall'},{key:'memory',name:'Memory',type:'Memory',of:'Forgotten Hall',permanent:true},{key:'pf',name:'Pure Fiction',type:'Story'},{key:'as',name:'Apocalyptic Shadow',type:'Boss'},{key:'aa',name:'Anomaly Arbitration'}];
+/* The mode of a group of stages, a row of a Challenge…GroupConfig. Both sections of Forgotten Hall have the type Memory; the permanent stages are those without
+   the number of a schedule */
+const modeOf=g=>{const l=ENDGAME.filter(m=>m.type&&m.type===g.ChallengeGroupType);return l.length>1?l.find(m=>!!m.permanent===!(g.ScheduleDataID||g.GlobalScheduleID)):l[0]};
 
-export {ENDGAME, CURRENT, versionId, rotationOf, pickVersion, oldValues, rowsOfVersion, changes, currentRow, takeOldTexts};
+export {ENDGAME, modeOf, CURRENT, versionId, rotationOf, pickVersion, oldValues, rowsOfVersion, changes, currentRow, takeOldTexts};

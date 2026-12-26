@@ -93,6 +93,8 @@ run of the server reload once it is back.
 `#/characters/1504?tab=abilities&def=NAME`, `#/monsters/ID?variant=ID`, `#/files/PATH`, `#/stages/as/3022/DIFFICULTY`.
 `#/stages/cavern/1203/6` is a farming stage at a difficulty (`ornament`, `golden`, `crimson`, `shadow`, `cavern`, `eow`: Echo of War); where all stages of a kind are in one
 table, that is the open row, and `#/stages/cavern/all/4` the table without one.
+`#/stages/memory/100/15` is a permanent stage of Forgotten Hall, its tab "Memory"; `#/stages/moc/1037` its tab "Memory of Chaos". Until 2026-12-26 the permanent ones were a part of Memory of Chaos: addresses of then (`moc/100/15`), also in the
+browser's history and in `from=`, lead to the same stage (`toItsMode` in `ui/stages.js`).
 `#/stages/pf/2027/20274/4.6v2` is a past endgame rotation as it was in a version it ran in (`4.6v2`: the second state within 4.6;
 `3.4` for "3.4 – 3.5"), `#/stages/pf/2027/20274/current` with the current values; without that part the page picks (see "Past versions of
 endgame rotations"). `version=normal|novaflare`, `n=` picks among definitions sharing a name. `tab=lore` is the Story or Lore tab; an entry without one opens at Overview.
@@ -376,6 +378,18 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
 - **Something the game announces early** can be in the tables without a content: relic set 135 has names in 4.8, but no effect. `noEffect` in `ui/text.js`
   says so in place of the keys of texts that do not exist.
 
+## Endgame modes
+The sections of the Stages are `ENDGAME` (`core/endgame.js`) and `FARM` (`core/farm.js`; see "Farming stages"). A group of stages belongs to a mode by its `ChallengeGroupType`.
+- **Forgotten Hall has two sections,** as in the game (user, 2026-12-26): Memory of Chaos, which rotates, and Memory with the permanent stages: The Last Vestiges of Towering Citadel (100) and The
+  Voyage of Navis Astrigera (900). The sidebar and the home page list Forgotten Hall once (`LISTS` in `ui/stages.js`: sections with the same `of` are one entry), a click opens Memory of Chaos, and
+  tabs under the heading lead to the other (`modeTabs`; user, 2026-12-26). In the table both have the type `Memory`; permanent are the groups without the number of a schedule (`modeOf`, no IDs in it). Their floors have the names of the
+  game, "Memory (I)" to "(XV)" and "Memory of Xianzhou (I)" to "(VI)", they have no button to a current one, and the first group is shown first.
+- **Rotations that were never in the game** stay in the list, with a mark there and under their dates (user, 2026-12-26: "it's fine to leave these in but they should be marked"; `neverRan` in
+  `ui/stages.js`). By the dates of the table, for every mode; in 4.8 only Memory of Chaos has such rotations:
+  - "before the launch": over by 2023-04-26, the day the game came out: 101 to 107 and 116. They may have run in the beta (user). That day is written in the code (`LAUNCH`), as the game's data does not
+    say it. 117 (from 2023-04-17) goes beyond it: it was the first of the released game.
+  - "never runs": it has not begun, although a rotation with a higher number is over: 108 and 109, which the table dates to 2033.
+
 ## Past versions of endgame rotations
 The game has one row per enemy, skill, buff and wave, so an update that changes one also changes the rotations that had it before. A past
 rotation in which something was different has buttons under its dates: each version it ran in, and "Current" (user, 2026-12-22: "for each one
@@ -501,8 +515,12 @@ that change the order or only the targets. In 4.8, 665 of the 666 enemies have t
     Nothing keeps abilities from picking somebody else by themselves; some ask for a taunter first (`TargetFetchByTauntAndAggro`).
   - **counts**: it goes to the one the skill is aimed at (and those beside), or a taunter is picked first. **ignored**: picked at random, by place, or by what somebody has or did.
     **partly**: some of each. **—**: it goes to everybody, to itself or to its own side, or the player selects somebody in it (`playersChoice`). **?**: it has a part that is not known here.
-  - "(concluded)" stands where the AI file has a preference: that Taunt goes before it is not said anywhere. The reasons are in the notes on the page (`NOTES`); nobody has checked it in game.
-    Whether aggro plays a part among several that fit a preference is not in the files either, and the page says so.
+  - "(concluded)" stands where the AI file has a preference: that Taunt goes before it is not said anywhere. The reasons are in the notes on the page (`NOTES`).
+    Whether aggro plays a part among several that fit a preference is not in the files either.
+  - **Both were tested in game with one skill** (user, 2026-12-25, version 4.8): Radiating Venom of Skaracabaz (Synthetic) (8025010, Echo of War), which prefers somebody without Entanglement. Mortenax
+    Blade with +1000% Aggro and Pearl, the same Base Aggro, nobody Entangled, nobody taunting: 50 uses, Blade 28, Pearl 22. By aggro (11 to 1, so 45.8 of 50 for Blade) that has a probability of 1.6e-11; an even
+    chance fits (p = 0.48). Blade's share is 41 to 70 % (95 %), so a small tilt cannot be ruled out. With Blade taunting it always hit Blade (number of uses not noted). There the column says "(tested)":
+    `TAUNT_TESTED` in `ui/aitabs.js` names the skills this was seen with, by AI file and key. For all others it stays "(concluded)".
   - A mark that a skill puts on somebody and then goes by stands for whoever got it. Where other skills put the same mark, the skill's own is used if it also takes the mark away (`ownMarks`).
     If it puts the mark only on some of its ways, it goes by somebody else's on the others (`everyWay`; Hemotort Decapitation of 4064010: "partly").
   - Tested: each of twelve kinds that this goes by made unknown in turn. A skill that depends on it then says "?", never another word (only `TurnInsertAction`: 13 skills in which the
@@ -545,7 +563,7 @@ them (`need('items')`): an opened category, a search text, an item's page, the t
   - The table has the number that the game's own button opens (`GotoParam`). The source leads to the farming stage with this number, if that stage gives the item. Two kinds of stages can have
     one number (Credits: an ornament and a Calyx), so only the kind counts that fits most sources with the same `GotoID`. In 4.8 all 1,012 sources that name a single stage lead to exactly that one.
   - A source without a number that is called like a kind of stage or a mode ("Calyx (Golden)", "Echo of War", "Pure Fiction") leads to that section, in a table to the first stage that gives the item (34 sources).
-    "Forgotten Hall" leads to Memory of Chaos: the game's help calls that "Forgotten Hall stages that will periodically refresh", and the section has all stages of that hall. The names of the
+    "Forgotten Hall" leads to Memory of Chaos: every rotation of it gives all five items with this source, the permanent stages (Memory) only four of them. The names of the
     modes are written in the code (`ENDGAME` in `core/endgame.js`), in English, so in a build with another main language these few stay text.
   - All others (shops, the Omni-Synthesizer, Simulated Universe, …) are text, as is a source whose stage is not in the data.
 - **Characters that need it** (user, 2026-12-25; `core/materials.js`): on the pages of the 30 ascension materials of Stagnant Shadows, the Trailblazer's own (no stage gives it) and the 10 trace materials

@@ -12,6 +12,7 @@ import {PAGE, PAGES} from '../core/cwseason.js';
 import {CW_TAB_KEYS, VIEWS, NO_FILTER, filterParams, filterKey, readFilter} from './cw.js';
 import {NO_SEARCH_FILTER, searchParams, readSearchFilter} from './search.js';
 import {hasItems, itemEnts} from '../core/items.js';
+import {ENDGAME} from '../core/endgame.js';
 import {FARM} from '../core/farm.js';
 import {tabOn} from './lore.js';
 import {fitList} from './deflist.js';
@@ -26,7 +27,7 @@ const PATH_VIEW=Object.fromEntries(Object.entries(VIEW_PATH).map(([v,p])=>[p,v])
 
 const SLUG={'Characters':'characters','Monsters':'monsters','Battle Events':'battle-events','Servants':'servants','Light Cones':'light-cones','Relics':'relics','Items':'items','Mechanics':'mechanics','Skill pools':'skill-pools','Ability files':'files'};
 const GROUP=Object.fromEntries(Object.entries(SLUG).map(([g,s])=>[s,g]));
-const SECTION_KEYS=['moc','pf','as','aa',...FARM.map(k=>k.key)];
+const SECTION_KEYS=[...ENDGAME,...FARM].map(k=>k.key);
 /* a version in an address (core/endgame.js versionId) */
 const VERSION=/^(current|\d+\.\d+(v\d+)?)$/;
 const enc=x=>encodeURIComponent(x).replace(/%2F/g,'/').replace(/%20/g,'+');

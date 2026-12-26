@@ -148,6 +148,7 @@ function farmData(key){let m=made.get(S.tables);if(!m)made.set(S.tables,m=new Ma
    kinds can have one number and both give the item (Credits); but all sources with one GotoID lead to stages of one kind, so only the kind counts that
    fits most of them. A source without a number that
    is called like a kind of stage or an endgame mode ("Calyx (Golden)", "Pure Fiction") leads to the page of these, at the first stage that gives the item.
+   "Forgotten Hall" leads to Memory of Chaos: every rotation of it gives all the items with this source.
    Every source of 4.8 that names one of these stages leads to exactly one.
    (item row, source row) -> {path: as in the address of a stage page, name: of the stage, at: a stage to scroll to} or undefined */
 function stageFinder(){
@@ -164,7 +165,7 @@ function stageFinder(){
     if(!fits.has(f.GotoID))fits.set(f.GotoID,{all:0});const n=fits.get(f.GotoID);n.all++;for(const k of new Set(found(items.get(f.ID),f).map(x=>x.key)))n[k]=(n[k]||0)+1;
   }
   const usual=(f,x)=>{const n=fits.get(f.GotoID);return !!n&&n[x.key]*2>n.all};
-  const tab=new Map(rows('farmTab').map(t=>[t.GuideType,text(t.Name)])),called=new Map([...FARM.map(k=>[tab.get(k.guide)||k.name,k]),...ENDGAME.flatMap(m=>[m.name,m.of].filter(Boolean).map(n=>[n,m]))]);
+  const tab=new Map(rows('farmTab').map(t=>[t.GuideType,text(t.Name)])),called=new Map([...FARM.map(k=>[tab.get(k.guide)||k.name,k]),...ENDGAME.flatMap(m=>[m.name,!m.permanent&&m.of].filter(Boolean).map(n=>[n,m]))]);
   return (r,f)=>{
     const [x,more]=found(r,f).filter(y=>usual(f,y));if(x&&!more)return {path:x.key+'/'+x.id,name:x.name};
     const m=(f.GotoParam||[]).length?undefined:called.get(text(f.Desc));if(!m)return undefined;

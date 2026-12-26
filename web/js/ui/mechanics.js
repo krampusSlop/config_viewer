@@ -5,6 +5,7 @@ import {val} from '../core/decode.js';
 import {rows} from '../core/text.js';
 import {gameName} from '../core/entities.js';
 import {ownCorrosion} from '../core/scans.js';
+import {modeOf} from '../core/endgame.js';
 import {corrosionOf, corrosionLevels, corrosionDamage, elationDebt, fullDebt} from '../core/corrosion.js';
 import {h, fmt} from './dom.js';
 import {percent} from './format.js';
@@ -28,7 +29,7 @@ const source=(...names)=>h('p',{class:'small mute'},'From '+names.join(', ')+'.'
 function stagePlaces(){
   const out=new Map(),add=(ids,path,sec,group,label)=>{for(const id of ids||[]){if(!out.has(id))out.set(id,[]);out.get(id).push({path,sec,group,label})}};
   for(const g of rows('chGroup')){
-    const sec=ENDGAME.findIndex(x=>x.type&&x.type===g.ChallengeGroupType),mode=ENDGAME[sec];if(!mode)continue;
+    const mode=modeOf(g),sec=ENDGAME.indexOf(mode);if(!mode)continue;
     const name=mode.name+': '+(gameName(g.GroupName)||'')+' ('+g.GroupID+') · ',at=m=>mode.key+'/'+g.GroupID+'/'+m.ID,mazes=mazesOf(g,mode);
     for(const {maze,label} of mazes)for(const n of [1,2])add(maze['EventIDList'+n],at(maze),sec,g.GroupID,name+label+' · node '+n);
     const t=tierceOf(g),pre=t&&mazes.find(x=>x.maze.ID===t.pre);if(pre)add(t.events,at(pre.maze),sec,g.GroupID,name+pre.label+' · node 3');

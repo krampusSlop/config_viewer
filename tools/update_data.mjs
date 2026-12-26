@@ -34,6 +34,7 @@ import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mj
 import {parseGame,stem,isObj,xxh64} from '../web/js/core/decode.js';
 import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
+import {modeOf} from '../web/js/core/endgame.js';
 
 const SELF=fileURLToPath(import.meta.url),JSON_FILE=n=>/\.json$/i.test(n),LAYOUT=n=>/\.layout\.json$/i.test(n),LANG=config.language.toUpperCase();
 const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
@@ -44,8 +45,9 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
    as it takes some seconds; farmTypes: the kinds of farming stages that the site does not know (core/farm.js) */
-/* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode */
-const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?m.name:r.ChallengeGroupType||stem(r.__file)};
+/* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode. Of Forgotten Hall's two sections the
+   table has both (modeOf): Memory of Chaos and Memory */
+const modeName=r=>{const m=Object.values(MODE).find(m=>m.tables+'GroupConfig'===stem(r.__file));return m&&(!m.type||m.type===r.ChallengeGroupType)?(modeOf(r)||m).name:r.ChallengeGroupType||stem(r.__file)};
 async function readFolder({dir,turns}){
   const core=f=>import('../web/js/core/'+f+'.js');
   const state=await core('state'),{addParsed,rebuild,idField}=await core('indexer'),{rows,keyText}=await core('text'),{gameName}=await core('entities'),{skillRows,relicRows}=await core('queries'),items=await core('items');
@@ -87,7 +89,7 @@ async function readFolder({dir,turns}){
   for(const r of rotationsIn(T)){
     const list=[...rowsOf(T,r).used].flatMap(([t,m])=>[...m.values()].map(x=>[t,x.row])),dates=scheduleOf(T,r.row);
     if(dates)list.push(dates);if(r.tierce)list.push([MODE[r.mode].tables+'MazeTierce',r.tierce]);
-    reads.set(MODE[r.mode].name+' '+r.id,list.filter(([t,x])=>x&&!t.startsWith('Monster')).map(([t,x])=>[t,x[idOf.get(t)]]));
+    reads.set((modeOf(r.row)||MODE[r.mode]).name+' '+r.id,list.filter(([t,x])=>x&&!t.startsWith('Monster')).map(([t,x])=>[t,x[idOf.get(t)]]));
   }
   for(const r of [...rows('chGroup'),...rows('peakGroup')]){const id=modeName(r)+' '+(r.GroupID??r.ID);entry('Endgame rotations',id,gameName(r.GroupName||r.Title),[r],[]);entries.at(-1).reads=reads.get(id)||[]}
   /* the stages of the Survival Index (core/farm.js): a group for each kind */

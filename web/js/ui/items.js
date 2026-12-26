@@ -69,7 +69,7 @@ function gift(g){
 function source(desc,to){
   const name=to&&gameName(desc);if(!name)return textBody(desc);
   const sec=SECTIONS.find(x=>x.key===to.path.split('/')[0]),stage=gameName(to.name);
-  return h('button',{class:'link',title:'Stages: '+(sec?sec.name:'')+(stage?', '+stage:''),onclick:()=>openStagePath(to.path,to.at)},name);
+  return h('button',{class:'link',title:'Stages: '+(sec?(sec.of?sec.of+', ':'')+sec.name:'')+(stage?', '+stage:''),onclick:()=>openStagePath(to.path,to.at)},name);
 }
 /* the characters that need it for their ascensions or their traces (core/materials.js); the Paths of one are together where they pay once */
 function neededBy({kind,by}){

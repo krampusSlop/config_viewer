@@ -27,7 +27,8 @@ export const TABLE={
   StageInvasionConfig:{key:'StageID',fields:['InvasionID','MonsterInvasionList']},StageMonsterInvasionParam:{key:'InvasionID',fields:['ParamList']},
   ScheduleDataChallengeMaze:SCHEDULE,ScheduleDataChallengeStory:SCHEDULE,ScheduleDataChallengeBoss:SCHEDULE,ScheduleDataGlobal:SCHEDULE,
 };
-/* type: the ChallengeGroupType of its groups */
+/* type: the ChallengeGroupType of its groups. That of Memory of Chaos is also that of the permanent stages of Forgotten Hall, Memory (modeOf in
+   web/js/core/endgame.js). They have no dates, so there are no past versions of them */
 export const MODE={moc:{name:'Memory of Chaos',tables:'Challenge',type:'Memory',floor:'Floor'},pf:{name:'Pure Fiction',tables:'ChallengeStory',type:'Story',floor:'Difficulty'},
   as:{name:'Apocalyptic Shadow',tables:'ChallengeBoss',type:'Boss',floor:'Difficulty'},aa:{name:'Anomaly Arbitration',tables:'ChallengePeak'}};
 
