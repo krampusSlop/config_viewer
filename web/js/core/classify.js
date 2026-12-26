@@ -24,8 +24,8 @@ const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemCome
   ItemComposeConfig:'compose',ItemComposeTag:'composeTag',
   /* the texts of readables, their series and the worlds these are from (core/books.js) */
   LocalbookConfig:'book',BookSeriesConfig:'bookSeries',BookSeriesWorld:'bookWorld'};
-/* the stories of characters (core/lore.js); of MainMission only names of missions are used */
-const LORE_TABLES={StoryAtlas:'story',StoryAtlasTextmap:'storyName',AtlasUnlockData:'storyUnlock',AtlasUnlockTextmap:'storyUnlockText',MultiplePathAvatarAtlas:'pathAtlas',MultiplePathAvatarConfig:'pathAvatar',MainMission:'mission'};
+/* the stories of characters, their factions (core/lore.js); of MainMission only names of missions are used */
+const LORE_TABLES={AvatarAtlas:'avatarAtlas',AvatarCamp:'avatarCamp',AtlasAvatarChangeInfo:'factionChange',StoryAtlas:'story',StoryAtlasTextmap:'storyName',AtlasUnlockData:'storyUnlock',AtlasUnlockTextmap:'storyUnlockText',MultiplePathAvatarAtlas:'pathAtlas',MultiplePathAvatarConfig:'pathAvatar',MainMission:'mission'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
    shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',

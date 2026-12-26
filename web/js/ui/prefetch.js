@@ -17,7 +17,7 @@ import {hasUniverse, pageKey} from '../core/universe.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
 const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
 const BY_GROUP={
-  Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
+  Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials','profiles'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
   Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans','drops'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
   'Battle Events':{overview:[...T('beConfig beData'),'scans','autoplay'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
@@ -57,7 +57,7 @@ const CHALLENGE=T('chGroup chMaze schedule scheduleGlobal chGroupExtra chMazeExt
 function prefetchFor(){
   const keys=['defs','names','enums'];
   /* the table of the items needs nothing else; a search in everything also finds items */
-  if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(S.query&&['all','status-effects'].includes(show)?['statuses']:[]),...(show==='all'&&S.query&&hasItems()?['items']:[]))}
+  if(S.mode==='search'){const show=(S.searchFilter||{}).show||'all';if(show==='items')keys.push(...(hasItems()?['items','itemtexts']:[]));else keys.push('search','skills',...(['all','characters'].includes(show)?['profiles']:[]),...(S.query&&['all','status-effects'].includes(show)?['statuses']:[]),...(show==='all'&&S.query&&hasItems()?['items']:[]))}
   else if(S.mode==='stages')keys.push(...STAGE,...(BY_SECTION[S.stageNav.section]||[]),...(ENDGAME.some(m=>m.type&&m.key===S.stageNav.section)?CHALLENGE:[]));
   /* with a search text, also what descriptions and related characters are searched in */
   else if(S.mode==='cwsearch')keys.push('search',...T('cwPlotTag cwTag'),...(S.query?T('cwEquip cwConsumable cwItem cwPlot cwPlotRecom cwRole cwTrait cwRoleDisplay activityAvatar cwAugment cwPortal cwPal cwCamp cwAffix cwForge cwResource cwCoin cwSubTrait cwGoods cwTrailGoods cwJadeGoods cwNpc cwTalent cwSeasonTalent cwSeasonTalentOld'):[]));

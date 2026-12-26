@@ -26,7 +26,8 @@ const told=v=>{const t=typeof v==='string'?richKeyText(v):richText(v);return t==
 
 /* ----- the tab ----- */
 /* what unlocks a part, in the game's words; #1 is a mission's name */
-const unlocked=u=>{const t=u&&text(u.text);return t?h('div',{class:'small mute'},t.replace(/<[^>]*>/g,'').replace('#1',()=>String(text(u.mission)??'#1').replace(/<[^>]*>/g,''))):null};
+const unlockWords=u=>{const t=u&&text(u.text);return t?t.replace(/<[^>]*>/g,'').replace('#1',()=>String(text(u.mission)??'#1').replace(/<[^>]*>/g,'')):undefined};
+const unlocked=u=>{const t=unlockWords(u);return t?h('div',{class:'small mute'},t):null};
 function loreTab(en){
   const x=loreOf(en),from=(...names)=>h('p',{class:'small mute'},'From '+names.join(', ')+'.');
   if(en.group==='Characters')return h('div',{class:'lore'},
@@ -39,4 +40,4 @@ function loreTab(en){
     h('div',{class:'mute'},told(p.text)),p.title?h('h4',null,keyText(p.title)||''):null,told(p.story))),from('RelicDataInfo'));
 }
 
-export {tabsOf, tabOn, tabFor, loreTab};
+export {tabsOf, tabOn, tabFor, loreTab, unlockWords};

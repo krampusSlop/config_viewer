@@ -62,7 +62,7 @@ async function build(id,tmp,log){
   const {reset}=await imp('state.js');
   const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
+  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,profilesData,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -134,7 +134,7 @@ async function build(id,tmp,log){
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
-    'oldRotationTables','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
+    'oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
@@ -182,8 +182,9 @@ async function build(id,tmp,log){
     if(unread.length)log('  farming stages with drop lists that counted runs do not confirm, shown without amounts: '+unread.join(', '));
     if(unknownTypes().length)log('warning: farming stages of a kind the site does not know (FarmType in CocoonConfig) are on no page: '+unknownTypes().join(', '))}
 
-  /* what enemies give (core/drops.js), and what characters need for their upgrades (core/materials.js): one file each */
-  for(const [name,d] of [['drops',(await imp('drops.js')).dropsData()],['materials',(await imp('materials.js')).materialsData()]]){write(name,d);writeText(name,d||{});if(d)gatherImages(d)}
+  /* what enemies give (core/drops.js), what characters need for their upgrades (core/materials.js), their factions and introductions (core/lore.js): one file each */
+  const profiles=profilesData();if(Object.values(profiles||{}).some(x=>x.later===null))log('warning: which factions change during the story can not be read (AtlasAvatarChangeInfo); the pages of the characters say so');
+  for(const [name,d] of [['drops',(await imp('drops.js')).dropsData()],['materials',(await imp('materials.js')).materialsData()],['profiles',profiles]]){write(name,d);writeText(name,d||{});if(d)gatherImages(d)}
 
   /* items (core/items.js): the index, and the rows in pieces with what belongs to each; the texts of readables (core/books.js) in files of their own */
   const itemList=items.itemRows(),bookOf=bookReader(),books=itemList.map(x=>bookOf(x.row.ID)),index=itemList.length?items.itemIndex(itemList,books):null,itemPictures=new Set();

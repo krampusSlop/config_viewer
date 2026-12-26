@@ -10,8 +10,9 @@ import {GROUPS} from './sidebar.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
 import {isUni, uniEnts} from '../core/universe.js';
-import {rows} from '../core/text.js';
+import {rows, text} from '../core/text.js';
 import {characterOrder, pathText} from '../core/entities.js';
+import {factionsOf} from '../core/lore.js';
 import {stats} from '../core/queries.js';
 import {elementName, pathName, ELEMENT} from './format.js';
 import {$, stat3} from './dom.js';
@@ -25,13 +26,13 @@ import {ITEM_SORT, itemFilter, itemTable} from './items.js';
 const FIRST=100,MOST=2000;
 const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',pool:'Skill pool',made:'Modifier made from a template'};
 /* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
-   what to show (a group of entries, skills, status effects or ability definitions), and for characters and Light Cones type, rarity, Path, element
-   (type and element: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
+   what to show (a group of entries, skills, status effects or ability definitions), and for characters and Light Cones type, rarity, Path, element,
+   faction (user, 2026-12-26; type, element and faction: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
    The items have a table and filters of their own (ui/items.js): category, type, effect (food), world and bookshelf (readables), rarity, visibility, and what to sort by -----*/
-const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],visible:[],path:[],element:[],sort:'',dir:'desc'};
+const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],visible:[],path:[],element:[],faction:[],sort:'',dir:'desc'};
 const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
 /* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
-const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','visible','path','element'],ONLY_CHARACTERS=['type','element'];
+const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','visible','path','element','faction'],ONLY_CHARACTERS=['type','element','faction'];
 /* what else than a group of entries can be shown alone: found by its name (status effects: user, 2026-12-24) */
 const NAMED={skills:'Skills','status-effects':'Status effects',definitions:'Ability definitions'};
 const narrowing=f=>LISTS.some(k=>f[k].length);
@@ -42,7 +43,7 @@ function readSearchFilter(q){
   /* the types, effects and worlds are those of the chosen categories, so without one there is none to choose */
   const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[],ofCategory=s=>category.length?words(s):[];
   if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:ofCategory(q.type),effect:ofCategory(q.effect),world:ofCategory(q.world),bookshelf:yesNo(ofCategory(q.bookshelf)),rarity:words(q.rarity),visible:yesNo(words(q.visible)),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
-  return !stat?{...NO_SEARCH_FILTER,show}:{...NO_SEARCH_FILTER,show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+  return !stat?{...NO_SEARCH_FILTER,show}:{...NO_SEARCH_FILTER,show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),faction:show==='light-cones'?[]:words(q.faction),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
 }
 /* Enter in the search box, and the sidebar's link. On the search page the filters stay; from elsewhere it starts without them */
 function viewerSearch(){
@@ -57,7 +58,9 @@ function statRows(group){
   for(const r of rows(cone?'equipPromo':'avatarPromo')){if(!by.has(r[id]))by.set(r[id],[]);by.get(r[id]).push(r)}
   const list=S.ents.filter(e=>e.group===group).map(e=>{
     const promo=by.get(e.id),level=promo?Math.max(...promo.map(r=>r.MaxLevel)):0,v=promo?stats(promo,level).values:{},r=e.row||{};
-    return {e,level,type:cone?undefined:TYPES[characterOrder(e)],rarity:stars(r),path:r.AvatarBaseType,element:r.DamageType,hp:v.HP,atk:v.ATK,def:v.DEF,spd:cone?undefined:v.SPD};
+    /* by the game's numbers for them, also those that a character gets during the story; event and trial characters have none in the data */
+    const factions=(cone?[]:factionsOf(e)).map(x=>({id:String(x.camp),name:x.faction?text(x.faction):'Number '+x.camp}));
+    return {e,level,type:cone?undefined:TYPES[characterOrder(e)],rarity:stars(r),path:r.AvatarBaseType,element:r.DamageType,factions,hp:v.HP,atk:v.ATK,def:v.DEF,spd:cone?undefined:v.SPD};
   });
   S.idx.set(key,list);return list;
 }
@@ -65,13 +68,14 @@ function filterBox(f){
   const set=patch=>{S.searchFilter={...f,...patch};render()};
   const btn=(kids,on,onclick,title)=>h('button',{class:on?'on':'','aria-pressed':String(on),onclick,title},kids);
   const line=(label,kids)=>h('div',{class:'fline'},h('span',{class:'cap'},label),h('div',{class:'chips',role:'group','aria-label':label},kids));
-  const show=s=>set(f.show!=='items'&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
+  const show=s=>set(f.show!=='items'&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],faction:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
   const here=GROUPS.filter(g=>g==='Items'?hasItems():S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
     line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),...Object.entries(NAMED)].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
   if(f.show==='all'||STAT_GROUPS[f.show]){
     const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones';
-    const chips=(key,label)=>{const values=[...new Set(list.map(x=>x[key]).filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b))));return values.map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})))};
-    out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★').reverse()),line('Path',chips('path',pathText)),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v)),
+    const chips=(key,label,all=list.map(x=>x[key]))=>{const values=[...new Set(all.filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b))));return values.map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})))};
+    const names=new Map(list.flatMap(x=>x.factions).map(x=>[x.id,x.name])),factions=chips('faction',v=>names.get(v),[...names.keys()]);
+    out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★').reverse()),line('Path',chips('path',pathText)),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v)),factions.length?line('Faction',factions):'',
       line('Sort by base',STAT_KEYS.filter(k=>!(cones&&k==='spd')).map(k=>sortButton(f,k))));
   }
   if(f.show==='items')out.append(...itemFilter(f,{line,btn,set},line('Sort by',ITEM_SORT.map(([k,label,first])=>sortButton(f,k,label,first)))).filter(Boolean));
@@ -88,14 +92,14 @@ function sortButton(f,k,label=k.toUpperCase(),first='desc'){
 const ariaSort=(f,k)=>f.sort===k?f.dir==='asc'?'ascending':'descending':null;
 function statTable(group,f,keep){
   const cone=group==='Light Cones',keys=STAT_KEYS.filter(k=>!(cone&&k==='spd')),hit=(k,v)=>!f[k].length||f[k].includes(v);
-  const list=statRows(group).filter(x=>hit('type',x.type)&&hit('rarity',x.rarity)&&hit('path',x.path)&&hit('element',x.element)&&keep(x.e)),sign=f.dir==='asc'?1:-1;
+  const list=statRows(group).filter(x=>hit('type',x.type)&&hit('rarity',x.rarity)&&hit('path',x.path)&&hit('element',x.element)&&(!f.faction.length||x.factions.some(y=>f.faction.includes(y.id)))&&keep(x.e)),sign=f.dir==='asc'?1:-1;
   /* event and trial characters stay below the others, as in the sidebar; no value comes last */
   list.sort((a,b)=>characterOrder(a.e)-characterOrder(b.e)||(f.sort?(a[f.sort]===undefined)-(b[f.sort]===undefined)||sign*((a[f.sort]||0)-(b[f.sort]||0)):0)||a.e.id-b.e.id);
   if(!list.length)return null;
-  const levels=[...new Set(list.map(x=>x.level).filter(Boolean))];
+  const levels=[...new Set(list.map(x=>x.level).filter(Boolean))],factions=statRows(group).some(x=>x.factions.length),later=l=>l.length?h('div',{class:'mute small'},'later '+l.map(x=>x.name).join(', then ')):null;
   return h('section',{class:'results stattable'},h('h3',null,group+' ('+list.length+')'),h('div',{class:'small mute'},'Base stats at Lv. '+levels.join(', ')+', without anything added to them.'),
-    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Name','Rarity','Path',...(cone?[]:['Element'])].map(x=>h('th',null,x)),keys.map(k=>h('th',{class:'chips','aria-sort':ariaSort(f,k)},sortButton(f,k))),h('th',null,'ID'))),
-      h('tbody',null,list.map(x=>h('tr',null,h('td',null,entry(x.e),x.e.sub?h('span',{class:'mute small'},' '+x.e.sub):null),h('td',null,x.rarity?x.rarity+'★':'–'),h('td',null,pathName(x.path)||'–'),cone?null:h('td',null,elementName(x.element)||'–'),
+    h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Name','Rarity','Path',...(cone?[]:['Element']),...(factions?['Faction']:[])].map(x=>h('th',null,x)),keys.map(k=>h('th',{class:'chips','aria-sort':ariaSort(f,k)},sortButton(f,k))),h('th',null,'ID'))),
+      h('tbody',null,list.map(x=>h('tr',null,h('td',null,entry(x.e),x.e.sub?h('span',{class:'mute small'},' '+x.e.sub):null),h('td',null,x.rarity?x.rarity+'★':'–'),h('td',{class:'nw'},pathName(x.path)||'–'),cone?null:h('td',{class:'nw'},elementName(x.element)||'–'),factions?h('td',null,x.factions.length?[x.factions[0].name,later(x.factions.slice(1))]:'–'):null,
         keys.map(k=>h('td',{class:f.sort===k?'formula sorted':'formula'},x[k]===undefined?'–':stat3(x[k]))),h('td',{class:'mono'},String(x.e.id))))))));
 }
 /* the skills each entry shows, by entry number; made once per skills file */
@@ -146,7 +150,7 @@ function searchPage(){
   const missing=(q?['search','skills','defs',...(['all','status-effects'].includes(f.show)?['statuses']:[]),...(f.show==='all'&&hasItems()?['items']:[])]:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
   if(withStats){
     const words=q?need('search'):null,keep=e=>!q||(e.label+' '+(e.sub||'')+' '+e.id+' '+(words[e.no]||'')).toLowerCase().includes(low);
-    /* Light Cones have no type, no element and no SPD */
+    /* Light Cones have no type, no element, no faction and no SPD */
     const tables=Object.entries(STAT_GROUPS).filter(([k])=>(f.show==='all'||f.show===k)&&!(k==='light-cones'&&(ONLY_CHARACTERS.some(x=>f[x].length)||f.sort==='spd'))).map(([,g])=>statTable(g,f,keep)).filter(Boolean);
     return h('div',{class:'searchpage'},title,box,tables.length?tables:h('p',{class:'mute'},'No matches.'));
   }

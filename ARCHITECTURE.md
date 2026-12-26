@@ -77,6 +77,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `farm/<key>` + `text/<lang>/farm/<key>` | the stages of a kind in the Survival Index (`farmData` in `core/farm.js`; `ornament`, `golden`, `crimson`, `shadow`, `cavern`, `eow`): names, places, levels, rewards with their amounts, buffs, and which StageConfig rows their fights are; 2 to 8 KB compressed with the text, as their tables are far larger. `null` when the data folder lacks the kind's table: the page then names it |
 | `drops` + `text/<lang>/drops` | what every enemy gives at each Equilibrium Level, and in how many fights (`dropsData` in `core/drops.js`; see "What enemies give"): 7 KB compressed with the text. `null` without `MonsterDrop` |
 | `materials` + `text/<lang>/materials` | the two materials a character needs from a Stagnant Shadow and an Echo of War (`materialsData` in `core/materials.js`; see "Items"): 2 KB compressed with the text. `null` without the tables of the costs |
+| `profiles` + `text/<lang>/profiles` | the faction and the introduction of every character (`profilesData` in `core/lore.js`; see "Stories and lore"): 15 KB compressed with the text. `null` without any |
 | `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
@@ -149,7 +150,7 @@ an entry's own mode. `#/universe/search?q=TEXT&show=curios&group=stars3,negative
 The way up (user, 2026-12-12): every page but the home page, `#/cw`, `#/universe` and the stage pages has a path above its title
 (`ui/crumbs.js`: "Currency Wars › Store Items", "Viewer › Characters"; real links, so they open in new tabs), and the top
 bar's button of the section you are in goes to its landing page (from another section it returns to where you were there).
-`#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&sort=hp&dir=asc`): entries with IDs and what matched,
+`#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&faction=101&sort=hp&dir=asc`; a faction by its number in `AvatarCamp`): entries with IDs and what matched,
 skills by ID or name (from `skills`), status effects by ID, name or what their effect is called (`show=status-effects`, from `statuses`; user, 2026-12-24), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
 stays in the address bar. Another entity or stage page starts at the
@@ -226,8 +227,8 @@ folder changes nothing, with these exceptions:
   `GridFightSeasonGuideQuest`, `CycleScoreReward`, `ConstValueCommon`, `OfferingTypeConfig`, `OfferingLevelConfig`; for Voyage Companions' Tea Breaks
   `GridFightBonfireEvent`, `GridFightBonfireEventOption`, `GridFightTreasuryInfo`; `CW_TABLES` in `classify.js`), what belongs to the items
   (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, and for readables `LocalbookConfig`, `BookSeriesConfig`, `BookSeriesWorld`, all optional: `ITEM_TABLES`;
-  the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories
-  (`StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
+  the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories and factions
+  (`AvatarAtlas`, `AvatarCamp`, `AtlasAvatarChangeInfo`, `StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
   optional: `LORE_TABLES`), those of Simulated and Divergent Universe (73 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
   their names; the update script puts them in `configs/universe`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
@@ -700,11 +701,22 @@ Credits, 10 for each (`PlayerExp_Scoin_ConvertRate` in `ConstValueCommon`; the b
 Daily Training reward for 200 points, 380 EXP and no Credits in the data, gave 3,800 Credits.
 
 ## Stories and lore
-A tab of its own beside Skill text (user, 2026-12-22): "Story" on 99 characters, "Lore" on 172 Light Cones and 64 relic sets; the event and trial characters have none.
+A tab of its own beside Skill text (user, 2026-12-22): "Story" on 101 characters, "Lore" on 174 Light Cones and 64 relic sets (4.8); the event and trial characters have none.
 Collected by the build (`loreReader` in `core/lore.js`), drawn by `ui/lore.js`; it is loaded when the tab is opened.
 - **Characters:** `StoryAtlas` (a row per part), their names in `StoryAtlasTextmap`, what unlocks a part in `AtlasUnlockTextmap` (the game's words; its #1 is the name of the mission in
   `AtlasUnlockData`, from `MainMission`). Versions with another Path have the first one's stories (`MultiplePathAvatarConfig` BaseAvatarID), of which
   `MultiplePathAvatarAtlas` StoryIDList says which each shows.
+- **Faction and Character Introduction** (user, 2026-12-26: what the game shows of a character "apart from Voice and Story", for the Overview; class `add`): `profilesData` in
+  `core/lore.js`, one file for all, drawn by `factionFact` and `introFact` in `ui/overview.js`. The faction is the Name in `AvatarCamp` of the character's `CampID` in `AvatarAtlas`; the
+  introduction is the `ItemBGDesc` of the item with the character's ID, for Himeko word for word what the user sees in the game. In 4.8 all 112 entries have an introduction and 92 a faction
+  of their own. March 7th (The Hunt) and the eight later Trailblazers have no row in `AvatarAtlas`: they get the faction of the first version (BaseAvatarID, as with the stories), and the
+  page says so. In game all nine have it, too (user, 2026-12-26). The event and trial characters have no faction in the data. A `CampID` without a name shows its number.
+- **Factions that change** (user, 2026-12-26: Acheron is Self-Annihilator and Sunday Astral Express "after some Trailblaze Mission"): `factionChanges` in `core/lore.js` reads them from
+  `AtlasAvatarChangeInfo`, whose rows are a running number, an unlock, a character and a faction. In 4.8: Acheron Galaxy Ranger → Self-Annihilator, Sunday Penacony → Cosmos → Astral Express,
+  Ashveil Planarcadia → Galaxy Ranger. All of it is as the user remembers it from the game (2026-12-26). The Overview lists them in that order, each with the game's words for its
+  unlock, as the Story tab has them. The columns have scrambled names that nearly every version changes, so they are told from their values: the one with nothing but characters, the one with
+  nothing but factions, the one with nothing but unlocks. That gives exactly one each in all ten versions of the table since 2.6. If it ever does not, the pages say that they can't tell, and the
+  build warns. In the advanced search a character is found by all of its factions.
 - **"Later in its place":** a part with a `ReplaceID` stands under the part it names, in a box with its own condition (Acheron, Phainon, Evernight, Cyrene). That the game shows it
   instead of the first is concluded from the field's name; Acheron's are the same texts without the blacked-out lines. The page says so.
 - **Light Cones:** `ItemBGDesc` of their item. **Relic sets:** `RelicDataInfo`, for each piece its text and its story; the browser's table goes without these texts (`LORE_FIELDS`), which only this tab shows.
