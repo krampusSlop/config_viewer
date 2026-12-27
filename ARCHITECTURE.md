@@ -164,7 +164,8 @@ A click on a modifier or an ability must move neither the scrollbars of the list
   boxes of the config file are scrolled, and puts them back. The entry that was opened keeps its place on screen; one that was
   not in sight (opened by a link or an address) is brought to the middle of the list.
 - Everything that opens a definition calls `showDef(def)` in `ui/ability.js` (`null`: the page's own first one). The page then scrolls only
-  if the definition's heading is out of view (`startInView`).
+  if the definition's heading is out of view (`startInView`). A page without tabs (Mechanics) has no place for it: there the definition opens on its file's page
+  (user, 2026-12-26: "these 2 links dont work"; only the address changed).
 - Nothing above the list may depend on the definition shown, or the list moves with every click: the hint on reading formulas is
   therefore below the definition's heading. The marked entry is drawn heavier with a stroke, as bold letters are wider and wrap
   names differently.

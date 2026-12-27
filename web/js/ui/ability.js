@@ -1,6 +1,7 @@
 import {$, h, fmt, list, round2} from './dom.js';
 import {afterRender} from './router.js';
 import {startInView} from './deflist.js';
+import {tabsOf} from './lore.js';
 import {decode, evaluate, stem, isObj, short, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {mapAll} from '../core/remote.js';
@@ -87,8 +88,13 @@ const poolSkillName=id=>{const r=rows('commonSkill').find(x=>x.SkillID===id);ret
 const poolSkills=pool=>(pool.SkillList||[]).map(s=>({id:s.SkillID,name:s.Config&&s.Config.Name,title:poolSkillName(s.SkillID),cfg:s.Config||{},abilities:[...new Set([s.Config&&s.Config.EntryAbility,s.Config&&s.Config.PrepareAbility,...((s.SkillAbility||{}).AbilityList||[])].filter(Boolean))]}));
 /* pools named in definitions from these files */
 const grantedPools=files=>S.pools.filter(p=>[...(S.back.get(p.name)||new Map()).values()].some(d=>d.kind!=='pool'&&files.has(d.file)));
-/* opens a definition on the Abilities tab (null: the page's own first one); its start is then in view */
-function showDef(d){S.def=d;S.tab='abilities';render();afterRender(startInView)}
+/* opens a definition on the Abilities tab (null: the page's own first one); its start is then in view. A page without tabs, as those of Mechanics, has
+   none to open it on: there it opens on its file's page (user, 2026-12-26: "these 2 links dont work") */
+function showDef(d){
+  const file=d&&S.mode==='viewer'&&S.sel&&!tabsOf(S.sel).length&&S.ents.find(x=>x.group==='Ability files'&&x.file===d.file);
+  if(file)Object.assign(S,{sel:file,wantDef:null,skillLevel:null,stageCtx:null,wantStage:null});
+  S.def=d;S.tab='abilities';render();afterRender(startInView);
+}
 function openDef(name,from){const list=S.defs.get(name)||[];if(!list.length)return;
   if(list[0].kind==='pool'){const en=S.ents.find(x=>x.group==='Skill pools'&&x.id===name);if(en){openEntity(en);return}}const d=list.find(x=>from&&x.file===from.file&&x.parent===from.name)||list.find(x=>from&&x.file===from.file)||list[0];showDef(d)}
 function ref(name,def,must){
