@@ -24,7 +24,7 @@ const BY_GROUP={
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},
   /* by page (core/mechanics.js) */
-  Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel'),autoplay:['autoplay'],'battle-rules':['rules',...T('avatarProperty cwProperty')]},
+  Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel'),autoplay:['autoplay'],'battle-rules':['rules',...T('avatarProperty cwProperty')],'names-for-the-code':['codenames']},
   'Skill pools':{overview:T('commonSkill'),abilities:T('commonSkill elationSkill'),text:T('commonSkill extraEffect elationSkill')},
   'Ability files':{overview:[],abilities:T('avatar avatarSkill'),text:[]},
   'Currency Wars equipment':{overview:T('cwEquip cwConsumable cwItem cwCategory cwTag cwCraft cwSeasonCraft cwProperty avatarProperty extraEffect cwConst cwPlot cwEquipRecRole cwRecEquip cwRole'),abilities:T('cwEquip cwItem'),recipes:T('cwEquip cwConsumable cwItem cwCraft cwSeasonCraft')},

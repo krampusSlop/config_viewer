@@ -353,6 +353,10 @@ async function build(id,tmp,log){
   /* the settings that hold in every fight (core/battlerules.js) */
   {const x=(await imp('battlerules.js')).battleRules(statusOf);write('rules',x);writeText('rules',x||{});
     if(x){const odd=[...x.immune,...x.ignores,...x.removes,...(x.preview||[])].filter(y=>y.unread).map(y=>y.mark||y.element);if(odd.length)log('warning: GameCoreConstValue: not read, the page Battle Rules says so: '+odd.join(', '))}}
+  /* the names that the game's program looks for itself, and what uses them (core/codenames.js) */
+  {const x=(await imp('codenames.js')).codeNames();write('codenames',x);
+    const odd=x?[...x.groups.flatMap(g=>[{unread:g.unread,at:g.set},...g.list.map(y=>({...y,at:g.set+'.'+y.key}))]),...x.single.map(y=>({...y,at:y.set})),...x.reports.map(r=>({...r,at:r.type})),...(x.calls||[]).map(c=>({...c,at:'call '+c.no}))].filter(y=>y.unread).map(y=>y.at):[];
+    if(odd.length||x&&!x.calls)log('warning: GameCoreConstValue: not read, the page Names for the Code says so: '+(odd.join(', ')||'ModifierCustomEvents'))}
   /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
      in one file. aiAt: entry -> piece */
   const aiAt=new Map();

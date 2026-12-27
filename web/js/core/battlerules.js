@@ -4,7 +4,7 @@
      the marks of effects     BehaviorFlagList of each modifier: text, or a number whose name is in JsonEnumDefineConfig (ModifierBehaviorFlag)
      MonsterTemplateConfig, MonsterConfig, HardLevelGroup, StageConfig   the enemies' DEF
    This is all for the build; the browser gets one piece, "rules", which is null without the first file. A setting that the file lacks or has in another form is
-   left out of the piece, and the page says so. The names in it (…ConstKeys and so on) are not shown. Nor are, as their names
+   left out of the piece, and the page says so. The names in it (…ConstKeys and so on) have a page of their own: core/codenames.js. Not shown, as their names
    do not tell enough: LowHPFlagRatio, DamageToLowHPRatio, RoundAddBoostPoint, MonsterHitAdditiveWeightBase, ComboConstConfig, MonsterInvasionSeq and others;
    and what is only looks. */
 import {isObj, short, stem} from './decode.js';

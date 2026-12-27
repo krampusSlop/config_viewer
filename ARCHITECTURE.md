@@ -9,6 +9,7 @@
   `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
   `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
   `battlerules` (build only) reads the settings that hold in every fight; see "Battle Rules";
+  `codenames` (build only) collects the names that the game's program looks for itself, and what uses them; see "Names for the Code";
   `universe` (build, but for the functions at its end) makes the entries of Simulated and Divergent Universe; see the chapter of that name;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
@@ -22,7 +23,7 @@
   guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
   The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
-  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules` for the page Battle Rules; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
+  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules` and `codenames` for the pages Battle Rules and Names for the Code; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
@@ -80,6 +81,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `materials` + `text/<lang>/materials` | the two materials a character needs from a Stagnant Shadow and an Echo of War (`materialsData` in `core/materials.js`; see "Items"): 2 KB compressed with the text. `null` without the tables of the costs |
 | `profiles` + `text/<lang>/profiles` | the faction and the introduction of every character (`profilesData` in `core/lore.js`; see "Stories and lore"): 15 KB compressed with the text. `null` without any |
 | `rules` + `text/<lang>/rules` | the settings that hold in every fight, and which effects have the marks they name (`battleRules` in `core/battlerules.js`; see "Battle Rules"): 22 KB compressed with the text. `null` without `GameCoreConstValue` |
+| `codenames` | the names in `GameCoreConstValue` that the game's program looks for, and which definitions set, read or call them, as numbers in `defs` (`codeNames` in `core/codenames.js`; see "Names for the Code"): 4 KB compressed. It has no texts of the game. `null` without that file |
 | `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
@@ -665,7 +667,23 @@ for every fight. It is there when this file is in the data folder. Collected by 
   that by SPD. Abilities count the time to a unit's next turn as 1000 / SPD (Firefly's `MAvatar_Sam_00_ActionBarPreShow`), and where a text names an Action Value they have a tenth of it (Welt in Currency Wars:
   `#Skill03_P9_TimeBackTurn / 10` for "delaying the combat end countdown by #9[i] action value").
 - **Left out**, as nothing says what they are for: `LowHPFlagRatio`, `DamageToLowHPRatio`, `RoundAddBoostPoint`, `MonsterHitAdditiveWeightBase`, `ComboConstConfig`, `MonsterInvasionSeq`; the groups of
-  characters (`CharacterIDGroups`, on Himeko • Nova's Autoplay tab); looks; the names that the game's program looks for.
+  characters (`CharacterIDGroups`, on Himeko • Nova's Autoplay tab); looks. The names in the file have a page of their own:
+
+## Names for the Code
+A page in Mechanics (user, 2026-12-27: "names for the code i meant add this to the mechanics too"): the names of values, events and calls that the game's program looks for itself. `GameCoreConstValue` has them, each
+with a key such as `KeyHashShield`. Collected by `core/codenames.js`, shown by `ui/codenames.js`. It is there when this file is in the data folder.
+- **Which names** (`namesIn`, `reportsIn`): by the form of a setting, not by a list, so what a later version adds comes along: all settings …ConstKeys and …DynamicValueKeys, those with declared values (`Floats`),
+  every `{"Hash": number}` anywhere else in the file, what is counted in a kind of stage (`BattleReportCustomValueByStage`), and two single ones (`SINGLE`). A number whose name nobody knows stays a number.
+- **What uses them** (`usesOf`): the build looks in all definitions of the present version (abilities, effects, task lists), in the files that start a fight, in the configs of characters and enemies, and in the
+  conditions for winning or losing a stage. `wayOf` tells apart who sets a value, who reads it (a formula, a condition, an effect that waits for its change), who declares it, and the same word as a stat or as a mark
+  of effects. An effect inside an ability counts for itself, not for the ability.
+- **Calls to effects** (`callsIn`, `ModifierCustomEvents`): each call has a number and the marks (`BehaviorFlagList`) of the effects it reaches; the names of the numbers are in `JsonEnumDefineConfig`
+  (`ModifierCustomEventType`). An effect reacts with `OnCustomEvent`; a call is a task `Trigger…CustomEvent`.
+- **What they are for:** the texts are written by hand (`WHAT`, `CALL`, `EVENTS` in `ui/codenames.js`), each with whether the files show it (`true`) or only the key says so; the page says "(by its key)" to the second
+  kind. A name without a text is "not known". The names in use come first in their table, so their order changes with the data.
+- **"nothing in the files"** is about this site's files. A value that is read but that nothing sets is set by the game's program; not so for `ConstKeys`, where it can be a tag that nobody has.
+- **What it does not understand it says**, as Battle Rules does: a name, a group or a call in another form is "not known" (the build prints a warning). Without ability files, `StageConfig` or `JsonEnumDefineConfig`
+  the page says which is missing, and "not known" in place of "nothing in the files".
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").

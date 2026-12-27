@@ -169,7 +169,7 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 /* Mechanics pages (ui/mechanics.js), and the search page's tables of base stats */
 .mechanics h3{margin:20px 0 6px}.ruletable{width:100%}.ruletable td{padding:5px 22px 5px 0}.ruletable td:first-child{width:34%;min-width:170px}.ruletable .formula{font-weight:600}.ruletable .ailist{margin:2px 0}.stattable td:first-child{width:25%}
 @media (max-width:760px){#main .ruletable,.ruletable :is(tbody,tr,td){display:block;width:auto}.ruletable tr{padding:6px 0;border-bottom:1px solid var(--line)}.ruletable td,.ruletable td:first-child{width:auto;padding:0;border:0}.ruletable th{display:none}.ruletable td+td{margin:3px 0 0}}
-.marktable :is(td,th):first-child{width:25%}.marktable :is(td,th):nth-child(2){width:32%}.marktable :is(td,th):nth-child(3){width:43%}.marktable details{margin:3px 0}
+.marktable :is(td,th):first-child{width:25%}.marktable :is(td,th):nth-child(2){width:32%}.marktable :is(td,th):nth-child(3){width:43%}:is(.marktable,.nametable) details{margin:3px 0}
 .leveltables{display:flex;flex-wrap:wrap;gap:8px 36px;align-items:flex-start}
 .fline{display:flex;align-items:baseline;gap:8px}.fline>.cap{flex:0 0 92px;margin:6px 0}.fline>.chips{flex:1;margin:4px 0}
 @media (max-width:760px){.fline{display:block}.fline>.cap{margin:6px 0 2px}.fline>.chips{margin:0 0 6px}}

@@ -48,6 +48,8 @@ const LOADERS={
   async materials(){const [x,t]=await Promise.all([getJson('materials'),getJson(`text/${lang}/materials`)]);addText(t);return x},
   /* the settings that hold in every fight (core/battlerules.js); null without the file */
   async rules(){const [x,t]=await Promise.all([getJson('rules'),getJson(`text/${lang}/rules`)]);addText(t);return x},
+  /* the names that the game's program looks for (core/codenames.js); null without the file */
+  codenames:()=>getJson('codenames'),
   /* the factions and introductions of the characters (core/lore.js) */
   async profiles(){const [x,t]=await Promise.all([getJson('profiles'),getJson(`text/${lang}/profiles`)]);addText(t);return x},
   async def(n){const [x,t]=await Promise.all([getJson('def/'+n),getJson(`text/${lang}/def/${n}`)]);addText(t);return x},
