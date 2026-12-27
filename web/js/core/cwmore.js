@@ -565,7 +565,7 @@ const NPC_OF={103401:[[1],'both raise the squad’s On-Field and Off-Field Stren
   231101:[[2],'both are about the diamond Peppy brings, the Wealth Gem'],350601:[[4],'both have three Emblems; the strategy’s are permanently attached, so it is not NPC 7, whose Emblems might fall off'],
   103501:[[5],'both give Gold Coins after a battle won well'],331001:[[6],'both come with advanced equipment for battles won perfectly, which is yours in the end'],203801:[[8],'both are Asta’s Hellhound'],
   203901:[[101],'the strategy is called Mystery of Furbosin Village'],204001:[[102],'both resign and leave their equipment behind'],
-  204101:[[112],'both refresh the Store, buy characters and fight by themselves; the other Gemibo has an Emblem instead'],
+  204101:[[112],'both refresh the Store, buy characters and fight by themselves; NPC 111, also called Gemibo, has an Emblem instead'],
   304201:[[104,105,106,107,110,111,113],'the strategy brings 7 furbos and gives them Emblems, and in version 4.7 exactly seven NPCs had the line about the Emblem pinned to their chest'],
   303201:[[901],'both throw out Gold Coins'],303301:[[902],'both throw out Emblems'],305201:[[902],'both throw out Emblems'],332401:[[903],'both throw out Golden Trash Bags']};
 const NPC_COPY=new Set([302501]);

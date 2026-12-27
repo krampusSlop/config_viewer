@@ -191,6 +191,8 @@ Known cost: a new data build changes every file's address, so after an update re
   rounding use `brief(text, number)`; text that is not put on the page by `h` needs `withFull` (as in `gameText`).
 - A sentence with a count or a name in it: take it from the data, or say which version it is from ("in version 4.7 the user counted 11 there").
   Updates change them, and a page that states an old one as today's is wrong (user, 2026-12-23).
+- A text that belongs to one entry of a list or table stands on its own: no "The same, …", "such a …" or "step 2" that only another entry explains. New data
+  brings new entries and moves old ones (user, 2026-12-27: "don't put things that reference other entries like this it makes no sense in general").
 - An ID field: `ID_FIELDS` in `ui/ability.js` names the fields of abilities whose set number is linked to its entry, `ID_TASKS`
   the tasks a field counts in where its name means other things elsewhere. CustomValues that are a monster's ID are linked by
   `customLink`, whatever their name.
