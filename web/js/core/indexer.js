@@ -82,7 +82,7 @@ function addKept(){
 }
 
 function rebuild(){
-  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aiRuleFiles=new Map();S.aiPoints=new Map();S.stageTemplates=new Map();S.priorities=null;S.charGroups=new Map();S.aliases=new Map();S.graphs=new Map();
+  S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aiRuleFiles=new Map();S.aiPoints=new Map();S.stageTemplates=new Map();S.priorities=null;S.constants=null;S.charGroups=new Map();S.aliases=new Map();S.graphs=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
   const always=['floor','ceil','min','max','clamp01','int','Stance_One','Stance_All','Stance_Spread'],strings=new Set(always);
   /* names behind the 32-bit hashes of config and ability files (DynamicHashes, {"Hash": n}, the keys of declared inputs):
@@ -122,7 +122,7 @@ function rebuild(){
     /* rules, whose names are unique over all files, and the points of an entry's abilities (core/autoplay.js) */
     if(kind==='aiScore'){for(const [n,g] of Object.entries(d.GroupsMap||{}))if(!S.aiScores.has(n)||!versionOf(path)){S.aiScores.set(n,g);S.aiRuleFiles.set(n,path)}S.aiPoints.set(stem(path),{path,d});gather(d);continue}
     if(kind==='priorities'){S.priorities=d.ConfigList;continue}
-    if(kind==='charGroups'){for(const g of d.CharacterIDGroups)S.charGroups.set(g.Group,g.IDList||[]);continue}
+    if(kind==='constants'){S.constants=d;for(const g of Array.isArray(d.CharacterIDGroups)?d.CharacterIDGroups:[])if(isObj(g)&&g.Group)S.charGroups.set(g.Group,g.IDList||[]);continue}
     if(kind==='stageTemplate'){S.stageTemplates.set(path,d);gather(d);continue}
     if(kind==='targetAlias'){for(const [n,a] of Object.entries(d.AliasDict))S.aliases.set(n,{def:a,file:path});gather(d);continue}
     /* the dialogues of occurrences (core/universe.js): by the path that names them and, for a data folder laid out otherwise, by their name */

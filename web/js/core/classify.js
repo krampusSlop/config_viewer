@@ -150,8 +150,8 @@ function classify(name,d){
     if(isObj(d.SkillMap||d.GroupsMap)&&Object.keys(d).every(k=>k==='SkillMap'||k==='GroupsMap'))return 'aiScore';
     /* PriorityConfig: which kind of Ultimate goes first; StageCommonTemplate: how a fight begins, task by task */
     if(isObj(d.ConfigList)&&isObj(d.ConfigList.AIUltraSkillPriority)&&isObj(d.ConfigList.AIUltraSkillPriority.PriorityKeys))return 'priorities';
-    /* GameCoreConstValue: numbers of fights; read is only who belongs to which group of characters */
-    if(Array.isArray(d.CharacterIDGroups)&&d.CharacterIDGroups.some(g=>isObj(g)&&g.Group&&Array.isArray(g.IDList)))return 'charGroups';
+    /* GameCoreConstValue: the settings that hold in every fight (core/battlerules.js), and who belongs to which group of characters (core/autoplay.js) */
+    if(Array.isArray(d.CharacterIDGroups)&&d.CharacterIDGroups.some(g=>isObj(g)&&g.Group&&Array.isArray(g.IDList))||'DefenceAdd' in d&&'TeamBPFloatMax' in d)return 'constants';
     if(Array.isArray(d.OnStartSequece)&&JSON.stringify(d.OnStartSequece).includes('.CreatePlayerTeam"'))return 'stageTemplate';
     /* occurrences of Simulated and Divergent Universe (UNIVERSE_TABLES) */
     if(Array.isArray(d.DialogueList))return 'rogueNpc';

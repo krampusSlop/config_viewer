@@ -520,4 +520,4 @@ function abilitiesTab(en){
   out.append(h('div',{class:'split'},nav,view));return out;
 }
 
-export {fieldNode, namesUsed, readInfo, customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab, customInputs, folded};
+export {fieldNode, namesUsed, readInfo, customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, attackTypeName, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab, customInputs, folded};

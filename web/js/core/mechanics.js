@@ -3,6 +3,7 @@ import {S} from './state.js';
 import {rows} from './text.js';
 /* id (in the address), name, the table it needs (or a test for what else it needs), and other words the search finds it by */
 const PAGES=[
+  ['battle-rules','Battle Rules',()=>!!S.constants,'Action Value, AV, SPD, DEF formula, RES cap, max RES, vulnerability, damage caps, CRIT, Skill Points, Punchline, Weakness Break, action delay, turns, immunity, immune, Crowd Control, CC, Endurance, BehaviorFlag, memosprite stats, ServantSyncPropertyList, constants, GameCoreConstValue'],
   ['voracity-corrosion','Voracity Corrosion','invasionParam','Gluttony, Corruption Level, Dirty HP, Aha'],
   ['break-level-multiplier','Break Level Multiplier','breakDamage','Weakness Break DMG, Super Break, base damage'],
   ['elation-level-multiplier','Elation Level Multiplier','elationDamage','Elation DMG, base damage'],

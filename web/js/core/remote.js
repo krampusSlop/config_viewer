@@ -46,6 +46,8 @@ const LOADERS={
   /* what enemies give (core/drops.js), and what characters need for their upgrades (core/materials.js); null without their tables */
   async drops(){const [x,t]=await Promise.all([getJson('drops'),getJson(`text/${lang}/drops`)]);addText(t);return x},
   async materials(){const [x,t]=await Promise.all([getJson('materials'),getJson(`text/${lang}/materials`)]);addText(t);return x},
+  /* the settings that hold in every fight (core/battlerules.js); null without the file */
+  async rules(){const [x,t]=await Promise.all([getJson('rules'),getJson(`text/${lang}/rules`)]);addText(t);return x},
   /* the factions and introductions of the characters (core/lore.js) */
   async profiles(){const [x,t]=await Promise.all([getJson('profiles'),getJson(`text/${lang}/profiles`)]);addText(t);return x},
   async def(n){const [x,t]=await Promise.all([getJson('def/'+n),getJson(`text/${lang}/def/${n}`)]);addText(t);return x},

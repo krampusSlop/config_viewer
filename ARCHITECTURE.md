@@ -8,6 +8,7 @@
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
   `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
   `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
+  `battlerules` (build only) reads the settings that hold in every fight; see "Battle Rules";
   `universe` (build, but for the functions at its end) makes the entries of Simulated and Divergent Universe; see the chapter of that name;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
@@ -21,7 +22,7 @@
   guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
   The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
-  Mechanics pages (tables of the game's rules): `mechanics`; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
+  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules` for the page Battle Rules; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
@@ -78,6 +79,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `drops` + `text/<lang>/drops` | what every enemy gives at each Equilibrium Level, and in how many fights (`dropsData` in `core/drops.js`; see "What enemies give"): 7 KB compressed with the text. `null` without `MonsterDrop` |
 | `materials` + `text/<lang>/materials` | the two materials a character needs from a Stagnant Shadow and an Echo of War (`materialsData` in `core/materials.js`; see "Items"): 2 KB compressed with the text. `null` without the tables of the costs |
 | `profiles` + `text/<lang>/profiles` | the faction and the introduction of every character (`profilesData` in `core/lore.js`; see "Stories and lore"): 15 KB compressed with the text. `null` without any |
+| `rules` + `text/<lang>/rules` | the settings that hold in every fight, and which effects have the marks they name (`battleRules` in `core/battlerules.js`; see "Battle Rules"): 22 KB compressed with the text. `null` without `GameCoreConstValue` |
 | `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
@@ -270,7 +272,8 @@ folder changes nothing, with these exceptions:
     memosprites and battle events choose on autoplay (see "Autoplay"). A character's file is the one its row names (`AIPath`); names of rules are unique over all files.
 - **What everybody else does on autoplay** (user, 2026-12-26; all optional, see "Autoplay"): besides the scores
   - `PriorityConfig` (a `ConfigList` with `AIUltraSkillPriority`): the kinds of Ultimates with their numbers, and two more lists of priorities.
-  - `GameCoreConstValue` (a list `CharacterIDGroups`): who is in a group of characters that a rule names. Nothing else of it is read.
+  - `GameCoreConstValue` (a list `CharacterIDGroups`): who is in a group of characters that a rule names. The file is also known by `DefenceAdd` and `TeamBPFloatMax`, and has the settings of the page
+    Battle Rules (see there).
   - `StageCommonTemplate` (an `OnStartSequece` that creates the player's team): how a fight begins, task by task. Of several, the one that most stages name counts.
   - `AvatarConfigEnhanced` (the Novaflare versions): only its `AIPath` is read, in the build.
   - The scores that `AIPath` of `GridFightRoleStar` and `GridFightServantStar` names (`…/GridFight/3.5/…`, `4.7/…`): those of the Currency Wars characters and servants. Without them
@@ -641,6 +644,28 @@ Cocolia) and so the enemies' three tabs; it is found by what its file does, not 
   - No words in 4.8 for the sources `SourceMaxSkillTagWeight`, `SourceValueEvaluator`, and one `SourceRetarget`.
 - **Tested against the raw files** by separate scripts: every rule, ability and tag, the kinds and steps of all battle events; and the words of all 2,051 scores read back as numbers, in
   1.3 million made-up situations. An update from 4.7 brought exactly the files that 4.8 has.
+
+## Battle Rules
+A page in Mechanics (user, 2026-12-26: "ooh we could make this another page on mechanics / the damage stuff, turns stuff, immunities, and the 114 stats"), with what `GameCoreConstValue` says
+for every fight. It is there when this file is in the data folder. Collected by `core/battlerules.js`, shown by `ui/battlerules.js`.
+- **Values** (`NUMBERS`): one row each, with the names of the fields. That total RES went from 90% to 200% in 4.0 is a fixed note, read in the older versions of the file (0.9 up to the last upload of 3.8, 2 from
+  the first one of 4.0 on); the value itself comes from the file. That `DamageTakenRatioMax` (3.5) is the whole Vulnerability multiplier, 100% + 250% from effects, is from the user (2026-12-27), not from the file.
+- **DEF of enemies** (`enemyDef`): base DEF (`MonsterTemplateConfig`) × the ratio of the level (`HardLevelGroup`) is 200 + 10 × level for most, which is also why the 10 of the DEF formula is said to go with the level.
+  Everything that is different is worked out from the tables: enemies with another base DEF (Trotters), single variants (`DefenceModifyRatio`), levels that do not go by it (120 has the DEF of 100), and level tables
+  of which fewer than nine in ten levels do (events).
+- **Marks of effects** (`BehaviorFlagList` of a modifier; some are written as numbers, named by `ModifierBehaviorFlag` in `JsonEnumDefineConfig`): which ones keep others away (`ModifierBehaviorFlagImmuneMap`,
+  `ModifierStatusTypeImmuneMap`), remove them (`ModifierBehaviorFlagEventMap`), ignore RES to them (`…AntiDebuffResistList`) or stay on a unit that dies (`…KeepOnDeathrattle`). `effectsWith` lists the effects that have
+  each mark, also those made from a template. The page has words for the marks whose meaning the game's texts confirm; one that only effects of a single name have goes by this name; all others by their own.
+- **Stats of memosprites** (`ServantSyncPropertyList`): `statGroups` puts the parts of a stat together (`BaseAttack`, `AttackDelta`, …) and the seven Types.
+  That a memosprite takes the values its memomaster has outside of battle, and that effects don't carry over, is a fixed text: the list doesn't say it. It is from the user's tests (2026-12-27, 4.8, Mem and the Summer Songbirds) and from how
+  abilities give a boost that is to count for both to each of them; the page's notes have the numbers and what was not tested.
+- **What it does not understand it says.** A setting that is missing or has another form is "not known", a mark with an unknown rule as well (the build prints a warning); a missing table is named. The reader never
+  throws, whatever the file holds, so it cannot stop the build.
+- **Action Value of a turn** (user, 2026-12-27: "usually when people are talking about AV, base AV is 10000/SPD / does it appear somewhere"): the setting `SpeedToDelayDistance` is 1,000, and the page shows ten times
+  that by SPD. Abilities count the time to a unit's next turn as 1000 / SPD (Firefly's `MAvatar_Sam_00_ActionBarPreShow`), and where a text names an Action Value they have a tenth of it (Welt in Currency Wars:
+  `#Skill03_P9_TimeBackTurn / 10` for "delaying the combat end countdown by #9[i] action value").
+- **Left out**, as nothing says what they are for: `LowHPFlagRatio`, `DamageToLowHPRatio`, `RoundAddBoostPoint`, `MonsterHitAdditiveWeightBase`, `ComboConstConfig`, `MonsterInvasionSeq`; the groups of
+  characters (`CharacterIDGroups`, on Himeko • Nova's Autoplay tab); looks; the names that the game's program looks for.
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").

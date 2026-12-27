@@ -350,6 +350,9 @@ async function build(id,tmp,log){
   for(const kind of ['monsterStatus','avatarStatus','status'])for(const r of state.tables[kind]||[])if(r.ModifierName&&!statusOf.has(r.ModifierName)){
     const o={table:stem(r.__file||'').replace(/^[0-9a-f]{8}-/,''),kind};for(const f of STATUS_FIELDS)if(r[f]!==undefined)o[f]=r[f];statusOf.set(r.ModifierName,o);
   }
+  /* the settings that hold in every fight (core/battlerules.js) */
+  {const x=(await imp('battlerules.js')).battleRules(statusOf);write('rules',x);writeText('rules',x||{});
+    if(x){const odd=[...x.immune,...x.ignores,...x.removes,...(x.preview||[])].filter(y=>y.unread).map(y=>y.mark||y.element);if(odd.length)log('warning: GameCoreConstValue: not read, the page Battle Rules says so: '+odd.join(', '))}}
   /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
      in one file. aiAt: entry -> piece */
   const aiAt=new Map();
