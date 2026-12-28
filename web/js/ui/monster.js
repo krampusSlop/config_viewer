@@ -9,8 +9,8 @@ import {keptFrom} from '../core/classify.js';
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {elementName, percent, dict, array, tableData, monsterLink} from './format.js';
-import {ref, inline, inputValue, customLink, idLink} from './ability.js';
-import {textBody, textBlock, shortBlock, paramLine, skillHeading, gameText} from './text.js';
+import {ref, inline, inputValue, customLink, idLink, folded} from './ability.js';
+import {textBody, textBlock, shortBlock, termIds, paramLine, skillHeading, gameText} from './text.js';
 import {monsterEntry, eventLink, hpNote, hpMark} from './stages.js';
 import {stageSign, corrosionBlock} from './corrosion.js';
 import {dropsBlock} from './drops.js';
@@ -193,6 +193,10 @@ function monsterGuide(r){
   if(notes.length)out.append(h('div',{class:'cap'},'Notes'),...notes);
   return out;
 }
+/* a variant with a description of its own (core/entities.js withOverride), which stands in place of the skill's; class add: the single-file viewer shows the skill's.
+   Nothing where both say the same in the chosen language, such as Pollux's in Chinese */
+const ownText=(en,row)=>row.BaseSkillDesc&&richText(row.BaseSkillDesc)!==richText(row.SkillDesc)?h('div',{class:'small add'},h('span',{class:'mute'},'This variant has a description of its own for this skill (OverrideSkillParams in MonsterConfig).'),
+  folded('general|'+en.key+':'+row.SkillID,'The skill’s general description',()=>h('div',{class:'inset'},textBody(row.BaseSkillDesc,row.BaseParamList||row.ParamList,termIds(row,'SkillDesc'),row)))):null;
 function monsterText(en){
   const r=en.row||{},sr=skillRows(en),out=h('div');
   if(!S.textmap)out.append(h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as hashes.'));
@@ -201,7 +205,7 @@ function monsterText(en){
     h('div',{class:'small mute'},['ID '+row.SkillID,row.SkillTriggerKey,text(row.SkillTypeDesc),text(row.SkillTag),(row.PhaseList||[]).length?'Phases '+row.PhaseList.join(', '):null].filter(Boolean).join(' · ')),
     row.DamageType||row.SPHitBase?h('div',{class:'small'},row.DamageType?[h('span',{class:'k'},'Element: '),elementName(row.DamageType),' ']:null,row.SPHitBase?[h('span',{class:'k'},' SPHitBase: '),h('span',{class:'formula'},fmt(val(row.SPHitBase)))]:null):null,
     nextActionLine(row),overrideNote(row),
-    textBlock(row,'Description','SkillDesc',row.ParamList),paramLine(row.ParamList||[])));
+    textBlock(row,'Description','SkillDesc',row.ParamList),ownText(en,row),paramLine(row.ParamList||[])));
   const missing=(r.SkillList||[]).filter(id=>!sr.some(x=>x.SkillID===id));
   if(sr.length&&missing.length)out.append(h('div',{class:'note small'},'Skill IDs without a MonsterSkillConfig row: '+list(missing)));
   const guide=monsterGuide(r);if(guide)out.append(guide);

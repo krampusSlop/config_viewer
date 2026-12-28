@@ -60,7 +60,7 @@ async function build(id,tmp,log){
   const t0=Date.now();
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
-  const {parseGame,stem,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
+  const {parseGame,stem,isObj,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
   const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
   const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,profilesData,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
   reset();
@@ -130,7 +130,7 @@ async function build(id,tmp,log){
   const pack=list=>{const out=[];for(const r of list){const {__file,...rest}=r;if(!out.length||out[out.length-1][0]!==__file)out.push([__file,[]]);out[out.length-1][1].push(rest)}return out};
 
   /* tables only the build reads (the browser gets what is made from them): not written */
-  const BUILD_ONLY=new Set(['avatarNova','abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
+  const BUILD_ONLY=new Set(['avatarNova','abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','cwBackExtra','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
@@ -531,21 +531,28 @@ async function build(id,tmp,log){
      places, and exactly one term the default language matched and this one did not (French "guérit" where English
      underlines "reinstates"). Such a phrase is kept for that term only when it lines up in at least half of the texts
      that list the term and underline the phrase without a rule placing it, so a phrase a translation underlines on its
-     own (Portuguese "Dano Contínuo", in 74 texts) is not taken from the two where it happens to line up. Repeated, an
-     alias found in one text can settle another (Indonesian "Suhu" stands next to "memperbaiki"). */
-  const {termsFor,aliasKey}=await imp('terms.js'),{noWrapTags,noRuby}=await imp('text.js');
+     own (Portuguese "Dano Contínuo", in 74 texts) is not taken from the two where it happens to line up. The texts of
+     Currency Wars, of Simulated and Divergent Universe and all others are counted apart (part), as their wordings
+     differ: half of one part is enough. Repeated, an alias found in one text can settle another (Indonesian "Suhu"
+     stands next to "memperbaiki"). */
+  const {termsFor,aliasKey,termList}=await imp('terms.js'),{noWrapTags,noRuby}=await imp('text.js');
   const termRows=new Map((state.tables.extraEffect||[]).map(r=>[r.ExtraEffectID,r]));
-  const listOf=(kind,f)=>kind==='guideTag'?'EffectID':/^Simple/.test(f)?'SimpleExtraEffectIDList':'ExtraEffectIDList';
-  /* every text that lists terms: its text key and the term IDs */
-  const termTexts=[];
+  const listOf=(kind,f)=>kind==='guideTag'?'EffectID':termList(f);
+  /* every text that lists terms: its text key, the term IDs and the part of the game */
+  const termTexts=[],partOf=(kind,r)=>/^cw/.test(kind)||/^GridFight/.test(stem(r.__file))?'cw':'';
   {const seen=new Set();
    for(const [kind,list] of Object.entries(state.tables))for(const r of list)for(const [f,v] of Object.entries(r)){
      const ids=r[listOf(kind,f)];if(!Array.isArray(ids)||!ids.length)continue;
      const key=v&&typeof v==='object'&&'Hash' in v?String(v.Hash):typeof v==='string'&&v.length<=100&&/^[A-Za-z][\w-]*$/.test(v)?v:null;if(!key)continue;
-     const k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k})}
+     const k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k,part:partOf(kind,r)})}
+   }
+   /* an enemy variant's own description of a skill, with the terms of the skill (entities.js withOverride) */
+   for(const e of monsters)for(const v of e.variants)if((v.OverrideSkillParams||[]).some(o=>Object.values(o).some(x=>isObj(x)&&'Hash' in x)))for(const r of skillRows({...e,row:v})){
+     const ids=r[termList('SkillDesc')]||[];if(!r.BaseSkillDesc||!ids.length)continue;
+     const key=String(r.SkillDesc.Hash),k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k,part:''})}
    }
    /* and those of Simulated and Divergent Universe, whose terms are in other rows than the texts */
-   if(uni)for(const {text,terms:ids} of textsWithTerms(uniFiles.pieces)){const key=String(text.Hash),k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k})}}}
+   if(uni)for(const {text,terms:ids} of textsWithTerms(uniFiles.pieces)){const key=String(text.Hash),k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k,part:'universe'})}}}
   const lookup=(map,key)=>{if(/^-?\d+$/.test(key))return map[key];if(!keyHash.has(key))keyHash.set(key,String(xxh64(key)));return map[keyHash.get(key)]};
   /* the underlined phrases as the page shows them, in order, without linked-skill phrases (✵, ∞) and empty ones */
   const underlines=raw=>[...noWrapTags(String(raw)).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'')
@@ -578,14 +585,14 @@ async function build(id,tmp,log){
       for(const t of texts){
         const matched=new Set(),open=new Set();
         t.ps.forEach((p,i)=>{const ids=place(t,i);if(ids.length)ids.forEach(id=>matched.add(id));else open.add(t.keys[i])});
-        for(const k of open)for(const id of t.x.ids)add(applies,k+'\n'+id);
+        for(const k of open)for(const id of t.x.ids)add(applies,k+'\n'+id+'\n'+t.x.part);
         const ref=reference.get(t.x.k);if(!ref||open.size!==1||t.ps.length!==ref.count)continue;
         const left=[...ref.got].filter(id=>!matched.has(id)),[k]=open;if(left.length!==1||names.has(k))continue;
         /* every other term underlined as often as in the default language: otherwise the phrase may stand for one of
            those (Russian drops "Khaslana's" from one underline, so Khaslana's term is left over, while the open phrase
            "доп. ударов" is the second of two Additional DMG underlines) */
         const per=perTerm(t.ps.map((p,i)=>place(t,i)));
-        if([...new Set([...ref.per.keys(),...per.keys()])].every(id=>id===left[0]||(ref.per.get(id)||0)===(per.get(id)||0)))add(support,k+'\n'+left[0]);
+        if([...new Set([...ref.per.keys(),...per.keys()])].every(id=>id===left[0]||(ref.per.get(id)||0)===(per.get(id)||0)))add(support,k+'\n'+left[0]+'\n'+t.x.part);
       }
       let added=0;
       for(const [a,n] of support)if(n*2>=applies.get(a)){

@@ -317,8 +317,9 @@ function universeData(stageAbilities){
       const b=buffAt(r.MazeBuffID,1),d=display.get(r.FormulaDisplayID),m=ofTourn(r.TournMode),i=icons.get(r.MainBuffTypeID)||{},echo=r.FormulaCategory==='PathEcho',stars=LEVEL[r.FormulaCategory];if(!b)continue;
       if(!echo&&!stars)warn.push('an Equation of a kind the site does not know: '+r.FormulaID+' '+r.FormulaCategory);
       const needs=[{type:r.MainBuffTypeID,n:r.MainBuffNum},...(r.SubBuffTypeID?[{type:r.SubBuffTypeID,n:r.SubBuffNum}]:[])],story=r.FormulaStoryJson?read(r.FormulaStoryJson):null;
+      const effect=(cap,text)=>({cap,levels:[{text,params:nums(b.ParamList),terms:d&&(d.ExtraEffect||[]).length?d.ExtraEffect:undefined}]});
       add('equation',r.FormulaID,{modes:m?[m]:[],tab:echo?'echo':stars?'stars'+stars:r.FormulaCategory||'–',order:(echo?0:-(stars||0)*1e4)+pathOrder(r.MainBuffTypeID)*100+pathOrder(r.SubBuffTypeID||0)%100,stars,name:b.BuffName,icon:echo?i.UltraFormulaIcon:i.FormulaIcon,row:r,
-        detail:{texts:[{cap:'Effect',levels:[{text:b.BuffDesc,params:nums(b.ParamList),terms:d&&(d.ExtraEffect||[]).length?d.ExtraEffect:undefined}]},...(said(b.BuffSimpleDesc)?[{cap:'Short description',short:true,levels:[{text:b.BuffSimpleDesc,params:nums(b.ParamList)}]}]:[])],
+        detail:{texts:[effect('Effect',b.BuffDesc),...(said(b.BuffSimpleDesc)?[{...effect('Short description',b.BuffSimpleDesc),short:true}]:[])],
           lore:d&&said(d.FormulaStory)?d.FormulaStory:undefined,needs,facts:[['Kind',echo?'Boundary Equation':[(stars||'?')+'★',{small:r.FormulaCategory}]],...(r.IsInHandbook?[]:[['In the game’s index','No']])],
           parts:story?[{story}]:undefined,abilities:abilitiesOf([b]),rows:shown([r,b,d])}});
     }
@@ -328,7 +329,11 @@ function universeData(stageAbilities){
   {
     const display=rowsBy(['RogueTournMiracleDisplay','RogueMiracleDisplay'],'MiracleDisplayID'),effect=by('RogueMiracleEffect','MiracleEffectID'),index=by('RogueHandbookMiracle','MiracleHandbookID'),tournIndex=by('RogueTournHandbookMiracle','HandbookMiracleID');
     const list=[...rows('RogueMiracle'),...rows('RogueMagicMiracle')],group=id=>Math.floor(id/1000),modeOf=groupModes(list.filter(r=>index.has(r.UnlockHandbookMiracleID)).map(r=>[r.MiracleID,index.get(r.UnlockHandbookMiracleID).MiracleTypeList||[]]),group,modes);
-    const effectText=(r,e)=>[{cap:'Effect',levels:[{text:e&&e.MiracleDesc,params:nums(e&&e.ParamList)}]},...(e&&said(e.MiracleDynamicHint)?[{cap:'Shown during a run',levels:[{text:e.MiracleDynamicHint,params:nums(e.ParamList)}]}]:[])];
+    /* an effect's texts, with the terms that RogueMiracleEffectDisplay lists for it under the same ID: six of its 769 rows in 4.8 have some, all of Weighted
+       Curios. That table's own texts are not in the TextMap */
+    const listed=by('RogueMiracleEffectDisplay','MiracleEffectDisplayID');
+    const effectText=(r,e)=>{const l=((e&&listed.get(e.MiracleEffectID))||{}).ExtraEffect||[],terms=l.length?l:undefined,params=nums(e&&e.ParamList);
+      return [{cap:'Effect',levels:[{text:e&&e.MiracleDesc,params,terms}]},...(e&&said(e.MiracleDynamicHint)?[{cap:'Shown during a run',levels:[{text:e.MiracleDynamicHint,params,terms}]}]:[])]};
     /* the rows of one index entry in one mode are versions of one Curio: one page */
     const make=(kind,l,x)=>{
       const v=l.map(r=>{const d=display.get(r.MiracleDisplayID),e=effect.get(r.MiracleEffectID??r.MiracleEffectDisplayID);return {r,d,e}}).filter(y=>y.d&&said(y.d.MiracleName));if(!v.length)return;
@@ -412,9 +417,9 @@ function universeData(stageAbilities){
     /* the nodes of all Titans are one chain: before most is one of another Titan */
     const no=[...titans.keys()],ofNode=by('RogueTournTitanTalent','ID'),DAY={Day:'Day',Night:'Night'},talents=many(rows('RogueTournTitanTalent'),r=>r.TitanType),boons=many(rows('RogueTournTitanBless'),r=>r.TitanType);
     for(const r of rows('RogueTournTitanBless')){const b=buffAt(r.MazeBuffID,1),t=titans.get(r.TitanType);if(!b)continue;
-      const shows=r.BlessBattleDisplayCategoryList||[];
+      const shows=r.BlessBattleDisplayCategoryList||[],effect=(cap,text)=>({cap,levels:[{text,params:nums(b.ParamList),terms:(r.ExtraEffectIDList||[]).length?r.ExtraEffectIDList:undefined}]});
       add('boon',r.TitanBlessID,{modes:[titanMode],tab:'titan'+r.TitanType,tabName:(t||{}).TitanTitle||'Titan '+r.TitanType,tabOrder:no.indexOf(r.TitanType),order:no.indexOf(r.TitanType)*1000+r.TitanBlessLevel*100,stars:r.TitanBlessLevel,name:b.BuffName,icon:b.BuffIcon||(t||{}).RogueTitanTalentIcon,row:r,
-        detail:{texts:[{cap:'Effect',levels:[{text:b.BuffDesc,params:nums(b.ParamList),terms:(r.ExtraEffectIDList||[]).length?r.ExtraEffectIDList:undefined}]},...(said(b.BuffSimpleDesc)?[{cap:'Short description',short:true,levels:[{text:b.BuffSimpleDesc,params:nums(b.ParamList)}]}]:[])],
+        detail:{texts:[effect('Effect',b.BuffDesc),...(said(b.BuffSimpleDesc)?[{...effect('Short description',b.BuffSimpleDesc),short:true}]:[])],
           facts:[['Titan',{k:'titan',id:r.TitanType}],['Level',r.TitanBlessLevel],...(shows.length?[['Shown in battle for',shows.map(x=>DAY[x]||x).join(', ')]]:[])],abilities:abilitiesOf([b]),rows:shown([r,b])}})}
     for(const [id,r] of titans){
       const l=(talents.get(id)||[]).sort((a,b)=>a.Level-b.Level);
@@ -481,10 +486,11 @@ function universeData(stageAbilities){
         facts:a?[['Path',{type:a.RogueBuffType}]]:[],links:[['Its faces',[...(faces.get(r.AeonDiceID)||[])].sort((x,y)=>x.Sort-y.Sort).map(f=>({k:'face',id:f.AeonSurfaceDiceID}))]],rows:shown([r,a])}})}
     for(const r of rows('RogueDLCAeonDiceSurface'))add('face',r.AeonSurfaceDiceID,{modes:['sd'],tab:'die'+r.AeonDiceID,tabName:(typeRow.get((aeonOfDie.get(r.AeonDiceID)||{}).RogueBuffType)||{}).RogueBuffTypeSubTitle||'Die '+r.AeonDiceID,tabOrder:(aeonOfDie.get(r.AeonDiceID)||{}).Sort,order:r.AeonDiceID*100+r.Sort,stars:r.Rarity,name:r.DiceSurfaceName,icon:r.DiceSurfaceIcon,row:r,detail:{texts:effectOf('Effect',r.DiceSurfaceDesc,r.DescParam,r.ExtraEffect),
       facts:[['Die',{k:'die',id:r.AeonDiceID}],['Rarity',r.Rarity+'★']],rows:shown([r])}});
+    /* the names of the lists of terms don't say so, but they belong to the texts in this order: only the last has “Path Boost”, which only the third text underlines */
     const tag=by('RogueNousDiceBranchTag','TagID'),values=many(rows('RogueNousDiceBranchValue'),r=>r.BranchID),nous=by('RogueNousAeon','AeonID');
     for(const r of rows('RogueNousDiceBranch')){
       const t=tag.get(r.BranchTag),n=x=>({k:'face',id:x});
-      add('die',r.BranchID,{modes:['gg'],tab:'branch'+r.BranchTag,tabName:t&&t.BranchTagName||'Kind '+r.BranchTag,tabOrder:r.BranchTag,order:r.BranchID,name:r.BranchName,icon:r.BranchIcon,row:r,detail:{texts:[...effectOf('Initial effect',r.EffectDescParam1,r.ParamValue1,r.EffectExtraDesc),...effectOf('Passive effect',r.EffectDescParam2,r.ParamValue2,r.PassiveEffectExtraDesc),...effectOf('With it',r.EffectDescParam3,r.ParamValue3)],
+      add('die',r.BranchID,{modes:['gg'],tab:'branch'+r.BranchTag,tabName:t&&t.BranchTagName||'Kind '+r.BranchTag,tabOrder:r.BranchTag,order:r.BranchID,name:r.BranchName,icon:r.BranchIcon,row:r,detail:{texts:[...effectOf('Initial effect',r.EffectDescParam1,r.ParamValue1,r.EffectExtraDesc),...effectOf('Passive effect',r.EffectDescParam2,r.ParamValue2,r.ExtraDesc),...effectOf('With it',r.EffectDescParam3,r.ParamValue3,r.PassiveEffectExtraDesc)],
         lore:said(r.BranchIntroduction)?r.BranchIntroduction:undefined,facts:[...(t?[['Kind',{t:t.BranchTagName}]]:[]),['Faces it starts with',[r.DefaultUltraSurface,...(r.DefaultCommonSurfaceList||[])].filter(Boolean).map(n)],['Faces the game suggests',(r.SuggestiveSurfaceList||[]).map(n)]],
         table:{head:['Path','Path Boost'],rows:(values.get(r.BranchID)||[]).map(v=>[{type:(nous.get(v.AeonID)||{}).RogueBuffType},{text:v.BranchEffectDesc,params:nums(v.ParamList)}])},rows:shown([r,t,...(values.get(r.BranchID)||[])])}});
     }

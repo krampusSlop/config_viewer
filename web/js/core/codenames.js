@@ -5,6 +5,7 @@
      "GlobalAliasLookup": {"Floats": {"-1411713971": {…}, …}}         names declared as in an ability: the numbers are the keys
      "ModifierCustomEvents": [{"BehaviorFlags": [marks], "EventType": {"EnumIndex": 4, "Value": 1}}, …]   calls that effects with these marks react to
      "BattleReportCustomValueByStage": {"SummonActivity": {"ReportList": [{"ReportKey": name, "DefaultValue": …}, …]}}   what is counted in a kind of stage
+     "MainCharacterID": 8001                                          the ID of a character, with that character's versions (MultiplePathAvatarConfig)
    They are found by these forms, so what a later version adds comes along by itself. A number whose name nobody knows stays a number.
    This is all for the build. It looks each name up in all definitions of the present version; the browser gets one piece, "codenames": the names, and for
    each the definitions that set, read or otherwise name it, as numbers in S.index.all. The piece is null without the file. */
@@ -22,7 +23,7 @@ const NUMBER=/^-?\d+$/;
 
 /* ----- the names ----- */
 /* single settings whose text is a name, and lists of declared names. These, as all …Keys, are named as not read when they have another form */
-const SINGLE=['MainMonsterUniqueName','NpcMonsterInvasionCommonAbility'],DECLARED=['GlobalAliasLookup','AllCharacterDynamicValues'];
+const SINGLE=['StoryPlayerBoyID','StoryPlayerGirlID','MainMonsterUniqueName','NpcMonsterInvasionCommonAbility'],CHARACTER=['MainCharacterID'],DECLARED=['GlobalAliasLookup','AllCharacterDynamicValues'];
 function namesIn(c){
   const groups=[],single=[],seen=new Set();
   for(const [set,v] of Object.entries(c)){
@@ -33,6 +34,7 @@ function namesIn(c){
       isObj(v.Floats)?Object.keys(v.Floats).map(k=>NUMBER.test(k)?named(Number(k)):{h:stableHash(k),name:k}):null;
     if(list){seen.add(set);if(list.length)groups.push({set,list})}
   }
+  for(const set of CHARACTER)if(typeof c[set]==='number')single.push({set,id:c[set],versions:rows('pathAvatar').filter(r=>r.BaseAvatarID===c[set]).map(r=>r.AvatarID)});else if(c[set]!==undefined)single.push({set,unread:true});
   for(const set of SINGLE)if(typeof c[set]==='string'){if(c[set])single.push({set,...nameOf(c[set])})}else if(c[set]!==undefined)single.push({set,unread:true});
   /* a number of a name anywhere else in the file */
   const look=(o,set,key)=>{if(Array.isArray(o))o.forEach(x=>look(x,set,key));else if(isObj(o)){if(typeof o.Hash==='number'&&Object.keys(o).length===1)single.push({set,key,...named(o.Hash)});else for(const k in o)look(o[k],set,k)}};
@@ -115,15 +117,15 @@ function callsIn(c){
 /* ----- the piece ----- */
 function codeNames(){
   const c=S.constants;if(!c)return null;
-  const {groups,single}=namesIn(c),reports=reportsIn(c),lists=[...groups.map(g=>g.list),single,...reports.map(r=>r.list||[])],uses=usesOf(new Set(lists.flat().filter(x=>!x.unread).map(x=>x.h)));
+  const {groups,single}=namesIn(c),reports=reportsIn(c),lists=[...groups.map(g=>g.list),single,...reports.map(r=>r.list||[])],uses=usesOf(new Set(lists.flat().filter(x=>x.h!==undefined).map(x=>x.h)));
   /* a name can also be a column of tables (SkillComboValueDelta: of the skills), or itself an ability */
   const columns=n=>[...new Set(Object.values(S.tables).flatMap(l=>l.filter(r=>isObj(r)&&Object.hasOwn(r,n)&&!versionOf(r.__file||'')).map(r=>r.__file)))].map(f=>stem(f||'')).sort();
-  for(const l of lists)for(const x of l)if(!x.unread){
+  for(const l of lists)for(const x of l)if(x.h!==undefined){
     Object.assign(x,uses(x.h));delete x.h;
     const stages=conditions(x.name),table=l===single?columns(x.name):[],def=S.index.all.findIndex(d=>d.name===x.name&&!versionOf(d.file));
     if(stages)x.stages=stages;if(table.length)x.columns=table;if(def>=0)x.def=def;
   }
-  return {noNames:lacking('JsonEnumDefineConfig'),noStages:lacking('StageConfig'),noDefs:S.index.all.length?undefined:true,groups,single,reports,calls:callsIn(c)};
+  return {noNames:lacking('JsonEnumDefineConfig'),noStages:lacking('StageConfig'),noVersions:lacking('MultiplePathAvatarConfig'),noDefs:S.index.all.length?undefined:true,groups,single,reports,calls:callsIn(c)};
 }
 
 export {codeNames};

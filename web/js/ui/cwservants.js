@@ -15,7 +15,7 @@ import {abilitiesTab, levelPicker} from './ability.js';
 import {render} from './app.js';
 import {AUTO_TABS, isAutoTab, versionAutoplay} from './autoplay.js';
 import {hasAutoTabs} from '../core/autoplay.js';
-import {VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, openVersion, plainText, from} from './cw.js';
+import {offFieldSource, offFieldLacks, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, openVersion, plainText, from} from './cw.js';
 
 function servantPage(en){
   const v=roleVersion(en),star=roleStar(en),perStar=en.cw.own.includes(v),role=roleById(en.id),view=servantView(en,v,star),tab=['abilities','text'].includes(S.tab)||hasAutoTabs(en)&&isAutoTab(S.tab)?S.tab:'overview';
@@ -30,10 +30,10 @@ function servantPage(en){
 }
 function servantText(view,which,perStar){
   const back=view.cwv.v==='Back';
-  return h('div',null,h('p',{class:'small mute'},which+' '+(back?'Skills BESkillIDList (GridFightBackServant), from GridFightBackBESkillConfig.'
+  return h('div',null,h('p',{class:'small mute'},which+' '+(back?'Skills BESkillIDList (GridFightBackServant), from GridFightBackBESkillConfig'+offFieldSource()
     :perStar?'Skills SkillOverrideDest and ServantShowSkiilIDList (GridFightServantStar), from GridFightServantSkill, then the normal game’s that it keeps (AvatarServantSkillConfig).'
     :'Its skills in the normal game (AvatarServantConfig SkillIDList, AvatarServantSkillConfig): Currency Wars changes none.')),
-    back?h('p',{class:'small mute'},roleLevelNote(view)):h('div',{class:'row'},levelPicker(view,levelsOf(skillRows(view)))),...cwSkillArticles(view),
+    back?[offFieldLacks(),h('p',{class:'small mute'},roleLevelNote(view))]:h('div',{class:'row'},levelPicker(view,levelsOf(skillRows(view)))),...cwSkillArticles(view),
     back?null:h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),roleLevelNote(view)));
 }
 /* the On-Field servant's Max HP and SPD: a share of its character's (HPInherit, SpeedInherit) plus a fixed amount (HPBase,

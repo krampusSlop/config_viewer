@@ -4,13 +4,13 @@
 import {S} from '../core/state.js';
 import {rows, text, richText} from '../core/text.js';
 import {val, stem, isObj} from '../core/decode.js';
-import {isLoaded, need, load, Pending, mapAll} from '../core/remote.js';
+import {isLoaded, need, load, Pending, mapAll, getBoot} from '../core/remote.js';
 import {ALL_SEASONS, tabOf, seasonName, CW_TABS, COST_TABS, TAB_NAME, TAB_NOTE, typeName, cwEnts, equipEnts, plotEnts, roleEnts, cwById, plotById, roleById, plotTagName, roleName, constIds, roleView, roleStars, isServantEntry, hasVersions, servantOf, roleLevelNote, cwOwnSkill, cwSeasons, cwSeason, inSeason, seasonOf, madeBy, usedIn} from '../core/cw.js';
 import {skillRows, levelsOf, rowAtLevel, pickRow, linkedEntities, entityLink} from '../core/queries.js';
 import {h, $, fmt, list} from './dom.js';
 import {imgEl} from './images.js';
 import {tableData} from './format.js';
-import {gameText, termsOf, openEntity, withTerms, paramLine, skillHeading, linkedBlock} from './text.js';
+import {gameText, termsOf, termIds, openEntity, withTerms, withLack, paramLine, skillHeading, linkedBlock} from './text.js';
 import {abilitiesTab, levelPicker, showDef} from './ability.js';
 import {withIcon} from './images.js';
 import {render, rememberBox} from './app.js';
@@ -337,13 +337,22 @@ function roleAbilities(view){
   return h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star.'),abilitiesTab(view));
 }
 /* a skill's text with the section's markers (<gridfightinfo>, …) and the terms it lists */
-function cwTextBody(hash,params,ids,row){const t=richText(hash);return t!==undefined?withTerms(t,ids,terms=>gameText(cwText(t,params),params,terms),row):h('div',{class:'mono mute'},'hash '+val(hash)+(S.textmap?' (not in TextMap)':''))}
+function cwTextBody(hash,params,ids,row){const t=richText(hash);return t!==undefined?withLack(withTerms(t,ids,terms=>gameText(cwText(t,params),params,terms),row),t,params,row):h('div',{class:'mono mute'},'hash '+val(hash)+(S.textmap?' (not in TextMap)':''))}
+/* Off-Field skills: when they are used, as the game says above the description, here f: ConditionDesc or, in fewer words, ConditionSimpleDesc. In 4.8, 468 of 1,062
+   skills have one, all but the passive ones. Joined to the skill's row from GridFightBackSkillExtraDesc, like its terms (core/indexer.js addExtra) */
+const conditionBlock=(row,f,params)=>row[f]?h('div',{class:'add'},h('div',{class:'cap'},'Activation condition'),cwTextBody(row[f],row[f.replace('Desc','ParamList')]||params||[],termIds(row,f),row)):null;
+const sameText=(a,b)=>!a||!b?!a:String(val(a))===String(val(b))||richText(a)!==undefined&&richText(a)===richText(b);
+/* the same in fewer words, for the short description; nothing where the words are the same */
+const shortCondition=row=>sameText(row.ConditionSimpleDesc,row.ConditionDesc)?null:conditionBlock(row,'ConditionSimpleDesc',row.SimpleParamList||row.ParamList);
+/* where Off-Field skills come from, for a character's page and a servant's */
+const offFieldSource=()=>Object.hasOwn(getBoot().counts,'cwBackExtra')?', their terms and activation conditions from GridFightBackSkillExtraDesc.':'.';
+const offFieldLacks=()=>Object.hasOwn(getBoot().counts,'cwBackExtra')?null:h('p',{class:'note small'},'GridFightBackSkillExtraDesc is not in the data folder. It has the terms of Off-Field skills and their activation conditions, so both are missing here.');
 /* the version's skills at the chosen star, then its servant's, as on the Viewer's character pages */
 function roleSkillText(view){
   const w=view.cwv,servant=(linkedEntities(view)[0]||{}).en,levels=levelsOf([...skillRows(view),...(servant?skillRows(servant):[])]),table=skillTable(view);
-  const out=h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star: skills '+(w.v==='Back'?'BESkillIDList and BackShowSkillIDList':'SkillOverrideDest and FrontShowSkillIDList')+' (GridFightRoleStar), from '+table+(w.v==='Back'?'':', then '+(view.cw.nova?'those of the character’s Novaflare version that it does not replace':'the character’s own skills it does not replace')+' (AvatarSkillConfig)')+'.'+
+  const out=h('div',null,h('p',{class:'small mute'},VERSION_NAME[w.v]+' version, '+w.star+'-star: skills '+(w.v==='Back'?'BESkillIDList and BackShowSkillIDList':'SkillOverrideDest and FrontShowSkillIDList')+' (GridFightRoleStar), from '+table+(w.v==='Back'?'':', then '+(view.cw.nova?'those of the character’s Novaflare version that it does not replace':'the character’s own skills it does not replace')+' (AvatarSkillConfig)')+(w.v==='Back'?offFieldSource():'.')+
     (w.v==='Back'?'':' Currency Wars’ own skills (with a name or text of their own) come first, then the replacing skills that take the replaced skill’s text, then the character’s own.')+(servant?' The servant’s skills are at the end.':'')),
-    w.v==='Back'?h('p',{class:'small mute'},roleLevelNote(view)):h('div',{class:'row'},levelPicker(view,levels)),...cwSkillArticles(view),
+    w.v==='Back'?[offFieldLacks(),h('p',{class:'small mute'},roleLevelNote(view))]:h('div',{class:'row'},levelPicker(view,levels)),...cwSkillArticles(view),
     servant?[h('div',{class:'linked'},'Servant skills: ',entityLink(servant)),...cwSkillArticles(servant)]:null);
   if(w.v!=='Back')out.append(h('details',{class:'small mute'},h('summary',null,'Which skill level is used'),roleLevelNote(view)));
   return out;
@@ -365,14 +374,17 @@ function cwSkillArticles(view){
   const place=id=>cwOwnSkill(view,rowAtLevel(by.get(id),view))?0:(w.own||[]).includes(id)?2:1;
   for(const id of [...w.ids,...(w.own||[])].filter(x=>by.has(x)).map((id,i)=>[id,place(id),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0])){
     const r0=rowAtLevel(by.get(id),view),base=own(id,r0),row=base?Object.assign({},r0,{SkillName:r0.SkillName||base.SkillName,SkillDesc:r0.SkillDesc||base.SkillDesc,SimpleSkillDesc:r0.SimpleSkillDesc||base.SimpleSkillDesc,
-      SkillTypeDesc:r0.SkillTypeDesc||base.SkillTypeDesc,SkillTag:r0.SkillTag||base.SkillTag,SkillIcon:r0.SkillIcon||base.SkillIcon,ExtraEffectIDList:(r0.ExtraEffectIDList||[]).length?r0.ExtraEffectIDList:base.ExtraEffectIDList}):r0;
+      SkillTypeDesc:r0.SkillTypeDesc||base.SkillTypeDesc,SkillTag:r0.SkillTag||base.SkillTag,SkillIcon:r0.SkillIcon||base.SkillIcon,ExtraEffectIDList:(r0.ExtraEffectIDList||[]).length?r0.ExtraEffectIDList:base.ExtraEffectIDList,
+      SimpleExtraEffectIDList:r0.SimpleSkillDesc||(r0.SimpleExtraEffectIDList||[]).length?r0.SimpleExtraEffectIDList:base.SimpleExtraEffectIDList}):r0;
     const name=plainText(row.SkillName)||'Skill '+id;
     out.push(h('article',{class:'skill'},h('h3',null,...withIcon(row.SkillIcon,'icon',skillHeading(view,row,name))),
       h('div',{class:'small mute'},[h('span',{class:'sid'},'ID '+id),row.SkillTriggerKey,plainText(row.SkillTypeDesc),plainText(row.SkillTag),row.MaxLevel>1?'Lv. '+(row.Level||1)+' of '+row.MaxLevel:null,
         w.shown.includes(id)?'shown in game':null,replaced.has(id)?'replaces the '+whose+'’s skill '+replaced.get(id):null,(w.own||[]).includes(id)?h('span',{title:'Not replaced by '+star+': the '+whose+'’s own skill ('+(view.cw.nova?'of its Novaflare version':ownList)+', '+ownTable+')'},'its own skill'):null,
         base?h('span',{title:'This row has parameters only: name and text are those of the skill it replaces ('+ownTable+' '+base.SkillID+', level '+(base.Level||1)+'), with this row’s parameters'},'text from skill '+base.SkillID):null].filter(Boolean).map((x,i)=>[i?' · ':'',x])),
-      row.SkillDesc?h('div',null,h('div',{class:'cap'},'Description'),cwTextBody(row.SkillDesc,row.ParamList||[],row.ExtraEffectIDList||[],row)):null,
-      row.SimpleSkillDesc&&String(row.SimpleSkillDesc.Hash)!==String((row.SkillDesc||{}).Hash)?h('details',{class:'small'},h('summary',{class:'cap'},'Short description'),cwTextBody(row.SimpleSkillDesc,row.SimpleParamList||row.ParamList||[],row.SimpleExtraEffectIDList||[],row)):null,
+      conditionBlock(row,'ConditionDesc',row.ParamList),
+      row.SkillDesc?h('div',null,h('div',{class:'cap'},'Description'),cwTextBody(row.SkillDesc,row.ParamList||[],termIds(row,'SkillDesc'),row)):null,
+      row.SimpleSkillDesc&&String(row.SimpleSkillDesc.Hash)!==String((row.SkillDesc||{}).Hash)?h('details',{class:'small'},h('summary',{class:'cap'},'Short description'),shortCondition(row),
+        cwTextBody(row.SimpleSkillDesc,row.SimpleParamList||row.ParamList||[],termIds(row,'SimpleSkillDesc'),row)):null,
       /* Demiurge's Odes: whom each is for */
       servant?linkedBlock(id):null,(row.ParamList||[]).length?paramLine(row.ParamList):null));
   }
@@ -690,6 +702,8 @@ const cwText=(s,params)=>assignmentText(String(s)).replace(/<property\s+type=(\w
   .replace(/<bonfireoption\s+type=(\w+)[^>]*>/gi,(m,type)=>'['+({role:'character',prayquest:'assignment',pregenreward:'reward'}[type.toLowerCase()]||type)+']')
   /* Flank Destruction's note on the run */
   .replace(/<removedaffix>([\s\S]*?)<\/removedaffix>/gi,(m,t)=>t.replace(/<name>/gi,'[name]'))
+  /* after a value: what an Eidolon adds to it (GridFightRankSkillModify, on the tab Off-Field Eidolon/Light Cone) */
+  .replace(/<gridfightmod\b[^>]*>/gi,'')
   .replace(/<textswitch\b[^>]*>|<\/textswitch>/gi,'').replace(/<variable name=([\w.]+)[^>]*>/gi,'[$1]')
   /* <variable name=""><value>/<threshold></variable> (Xianzhou Fleet's equipment count): values from the run */
   .replace(/<variable name=""[^>]*>|<\/variable>/gi,'').replace(/<(value|threshold)>/gi,'[$1]')
@@ -956,5 +970,5 @@ function cwSearchPage(){
     pages.length?h('section',{class:'results'},h('h3',null,'Pages ('+pages.length+')'),pages.map(p=>h('div',null,h('button',{class:'link',onclick:()=>openCw(null,false,p)},PAGE[p].title),h('span',{class:'mute small'},' '+PAGE[p].hint)))):null);
 }
 
-export {shownId, openVersion, openCwView, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, skillTable, OTHER_KINDS, CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,
+export {conditionBlock, shortCondition, offFieldSource, offFieldLacks, shownId, openVersion, openCwView, VERSION_NAME, versionsText, roleVersion, roleStar, roleSwitches, cwSkillArticles, skillTable, OTHER_KINDS, CW_TAB_KEYS, VIEWS, NO_FILTER, isCwMode, openCw, openAbility, defLink, chooseSeason, advancedSearch, filterParams, filterKey, readFilter, renderCwList, cwHome, cwPage, cwSearchPage,
   description, descriptionText, plainText, plainDesc, chip, roleLink, plotChip, from, plural, capital, seasonTag, seasonCell, cwText, stat, constInt, showGroup, filterBy};

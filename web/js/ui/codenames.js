@@ -7,6 +7,7 @@ import {h} from './dom.js';
 import {ELEMENT} from './format.js';
 import {folded, showDef} from './ability.js';
 import {mechanicLink} from './mechanics.js';
+import {openEntity} from './text.js';
 
 /* names break at their parts */
 const parts=n=>typeof n==='string'?n.split('_').flatMap((p,i)=>i?['_',h('wbr'),p]:[p]):n,mono=x=>h('span',{class:'mono'},parts(x)),mute=(...x)=>h('span',{class:'mute'},x),lost=(...x)=>h('span',{class:'missing'},x);
@@ -35,6 +36,7 @@ const WHAT={
   PlayerTeamReviveStartEvent:['The team is revived'],PlayerTeamReviveFailedEvent:['The team can’t be revived'],LastKillStartEvent:['The last kill of a fight begins'],
   UltraKillFinalMonsterOfWave:['An Ultimate defeats the last enemy of a wave'],KillFinalMonsterOfStage:['The last enemy of a stage is defeated'],AllEnemyDeadButWaveContinue:['All enemies are defeated, but the wave goes on: the camera goes back to normal'],
   ShowDefaultCameraAfterTimeline:['An animation has ended: the camera goes back to normal',true],ShowDefaultCameraAfterTimelineOnAvatarDying:['A character was knocked down, and the animation of it has ended: the camera goes back to normal'],
+  MainCharacterID:['The Trailblazer: the ID that stands for all versions of them',true],StoryPlayerBoyID:['The male Trailblazer in scenes of the story',true],StoryPlayerGirlID:['The female Trailblazer in scenes of the story',true],
   MainMonsterUniqueName:['The main enemy of a fight'],NpcMonsterInvasionCommonAbility:['What contaminated enemies have on the map (Voracity)',true],SkillComboValueDeltaHash:['Points of each skill for a combo counter'],
   ActivitySummon_Challenge_JunkDead:['How many minicans were defeated',true],ActivitySummon_Challenge_JunkSummon:['How many minicans were summoned',true],ActivitySummon_Challenge_JunkScale:['The size of a minican',true],
   ActivitySummon_Challenge_NormalBombTimes:['How often a normal bomb went off'],ActivitySummon_Challenge_BonusBombTimes:['How often a bonus bomb went off'],ActivitySummon_Challenge_Delay:['A delay; of what, the name does not say']};
@@ -95,9 +97,17 @@ function calls(x){
   return table(REACT,'nametable',x.calls.map((c,i)=>c.unread?cells(REACT,c.no===undefined?'?':String(c.no),LOST(),'',''):
     cells(REACT,[h('div',null,Object.hasOwn(CALL,c.name||'')?[CALL[c.name],'.',(c.reacts||[]).length||(c.callers||[]).length?null:mute(' (by its name)')]:mute('not known')),h('div',{class:'small mono mute'},(c.name||'')+' ('+c.no+')')],h('div',{class:'small'},'With the mark'+(c.marks.length>1?'s ':' '),and(c.marks.map(mono))),some(c.reacts,'call'+i+'-react'),some(c.callers,'call'+i+'-from',(c.reacts||[]).length?PROGRAM('does'):null))));
 }
+/* used by files that the site does not have */
+const OFF_SITE={StoryPlayerBoyID:'Scripts of the story, which are not on this site',StoryPlayerGirlID:'Scripts of the story, which are not on this site'};
+/* the versions of a character whose ID is a setting; those with one name together, as the two Trailblazers of a Path */
+function versions(y,noTable){
+  if(noTable)return lost('MultiplePathAvatarConfig is not in the data folder, so it is not known which characters it stands for');
+  const by=new Map();for(const id of y.versions||[]){const e=S.ents.find(e=>e.group==='Characters'&&e.id===id),k=e?e.label:'Not on this site';if(!by.has(k))by.set(k,[]);by.get(k).push(e?h('button',{class:'link',onclick:()=>openEntity(e)},String(id)):String(id))}
+  return by.size?h('div',{class:'small'},'The ',mono('BaseAvatarID'),' of these characters:',[...by].map(([k,l])=>h('div',null,k+': ',listed(l)))):NONE();
+}
 function others(x){
-  const use=(y,key)=>{const l=[y.def!==undefined?defs([y.def],key,'It is this ability:'):null,y.columns?h('div',{class:'small'},'A column of ',listed(y.columns.map(mono)),unitedDefs(y).length||noDefs?'':'. Nothing in the files reads it'):null,defs(unitedDefs(y),key+'-use')].filter(Boolean);return l.length?l:NONE()};
-  const line=y=>y.unread?cells(USED,mono(y.set),LOST(),''):cells(USED,nameCell({...y,key:y.key||y.set}),whatOf(y),use(y,y.name));
+  const use=(y,key)=>{const l=[y.def!==undefined?defs([y.def],key,'It is this ability:'):null,y.columns?h('div',{class:'small'},'A column of ',listed(y.columns.map(mono)),unitedDefs(y).length||noDefs?'':'. Nothing in the files reads it'):null,defs(unitedDefs(y),key+'-use'),OFF_SITE[y.set]?h('div',{class:'small'},OFF_SITE[y.set]):null].filter(Boolean);return l.length?l:NONE()};
+  const line=y=>y.unread?cells(USED,mono(y.set),LOST(),''):y.id!==undefined?cells(USED,[h('div',{class:'mono'},String(y.id)),h('div',{class:'small mono mute'},parts(y.set))],whatOf(y),versions(y,x.noVersions.length)):cells(USED,nameCell({...y,key:y.key||y.set}),whatOf(y),use(y,y.name));
   return table(USED,'usedtable',x.single.map(line),x.reports.map(r=>[part(3,['Counted in stages of the kind ',mono(r.type),Object.hasOwn(EVENTS,r.type)?': the event “'+EVENTS[r.type]+'”':'']),r.unread?h('tr',null,h('td',{colspan:'3'},LOST())):r.list.map(line)]));
 }
 
@@ -111,6 +121,8 @@ const NOTES=[
   ['_StanceLock','a general effect adds 1 when it begins and takes it away when it ends, and in between Toughness can’t be reduced (MCommon_StanceBreakResistanceAll).'],
   ['Events that nothing here waits for','StagePerformance, the file that moves the camera at the end of a fight, waits for Stage_LastKillStart, Stage_UltraKillFinalMonster, Stage_KillFinalMonsterOfStage, Stage_ShowDefaultCameraAfterTimeline, Stage_ShowDefaultCameraAfterTimelineOnAvatarDying and Stage_ShowDefaultCameraWhenAllEnemyDeadButWaveContinue. It is not on this site. Stage_LocalWin, Stage_LocalLose, Stage_PlayerTeamReviveStart and Stage_PlayerTeamReviveFailed are only in levels made for tests (all 4.8).'],
   ['Scenes of a story','PerformanceID and PerformanceType are used in the scripts of missions, not in fights (4.8).'],
+  ['The Trailblazer','MainCharacterID is the ID of the first version, and MultiplePathAvatarConfig gives it as BaseAvatarID to every version, whichever Path and gender. What the program does with it is not in the files.'],
+  ['The Trailblazer in the story','a scene has a list of everyone who can appear in it, and of the 4,255 scenes with one of the two names 4,252 have both (4.8). Only one of them is the player’s, so the program has to know which two these are to show the right one: concluded.'],
   ['Calls','their numbers have names in JsonEnumDefineConfig (ModifierCustomEventType), and these fit the marks. An effect reacts with what it has under OnCustomEvent. A call can say how strong the reaction is, as for the part of its DMG that a DoT deals.']];
 function codeNamesPage(){
   const x=need('codenames');if(!x)return h('p',{class:'mute'},'GameCoreConstValue, which has them, is not in the data folder.');
@@ -126,6 +138,6 @@ function codeNamesPage(){
     x.single.length||x.reports.length?h('section',null,h('h3',null,'Other names'),others(x)):null,
     rules?h('p',{class:'small'},'The program knows many marks of effects, too: those that keep effects away or let them stay are in ',rules,'.'):null,
     h('div',{class:'aifoot'},folded('cn-notes','How this is read, and how sure it is',()=>h('ul',{class:'ailist small'},NOTES.map(([a,b])=>h('li',null,h('b',null,a+': '),b)))),
-      h('p',{class:'small mute'},'From GameCoreConstValue, JsonEnumDefineConfig, StageConfig, StageCommonTemplate and the ability files.')));
+      h('p',{class:'small mute'},'From GameCoreConstValue, JsonEnumDefineConfig, StageConfig, StageCommonTemplate, MultiplePathAvatarConfig and the ability files.')));
 }
 export {codeNamesPage};

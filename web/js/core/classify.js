@@ -78,7 +78,9 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
   /* Astropolis Merchant Guild's effects, by its number of 3-star characters */
   GridFightTraitAstropolis:'cwAstropolis',GridFightChimeraInfo:'cwChimera',GridFightChimeraShopPool:'cwChimeraPool',GridFightMazeBuffEnhance:'cwEvolution',GridFightPrayQuest:'cwTrial',GridFightTraitBonus:'cwTraitBonus',
   /* characters: role tags, and what applies while one is off-field: Eidolons (GridFightBackRoleRank must not join
-     AvatarRankConfig, whose shape and, for 42 characters, IDs it shares) and the Light Cone; Eidolons' DMG Amplification; special energy on-field */
+     AvatarRankConfig, whose shape and, for 42 characters, IDs it shares) and the Light Cone; Eidolons' DMG Amplification; special energy on-field;
+     what belongs to the texts of the Off-Field skills: their terms and the condition for their use (joined to the skills, indexer.js addExtra) */
+  GridFightBackSkillExtraDesc:'cwBackExtra',
   GridFightRoleTagInfo:'cwRoleTag',GridFightBackRoleRank:'cwBackRank',GridFightBackRoleExRank:'cwBackExRank',GridFightBackEquipment:'cwBackCone',
   GridFightRankSkillModify:'cwRankSkill',GridFightRankAttachment:'cwRankBonus',GridFightFrontSpecialSP:'cwFrontSP',
   /* the section's pages that are not lists of entries: the gambits, Ascension Levels, the guides, Expected Profit
@@ -100,7 +102,7 @@ const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightC
 const UNIVERSE_TABLES=Object.fromEntries(`RogueCommonModeTitle RogueTournModule ActivityConfig ActivityPanel
   RogueBuff RogueBuffType RogueAeon RogueDLCAeon RogueNousAeon RogueAeonDisplay RogueDLCAeonCross RogueNousAeonCross RogueBuffGroup RogueTournBuff RogueTournBuffGroup RogueTournBuffType
   RogueTournFormula RogueTournFormulaDisplay RogueTournFormulaAeonIcon
-  RogueMiracle RogueMagicMiracle RogueTournMiracle RogueHandbookMiracle RogueTournHandbookMiracle RogueMiracleDisplay RogueTournMiracleDisplay RogueMiracleEffect
+  RogueMiracle RogueMagicMiracle RogueTournMiracle RogueHandbookMiracle RogueTournHandbookMiracle RogueMiracleDisplay RogueTournMiracleDisplay RogueMiracleEffect RogueMiracleEffectDisplay
   RogueTournHexAvatarBaseType RogueTournHex RogueTournHexDisplay
   RogueHandBookEvent RogueHandBookEventType RogueTournHandBookEvent RogueTournContentDisplay RogueNPC RogueMagicNPC RogueTournNPC RogueTalkNameConfig RogueImage
   RogueDialogueOption RogueDialogueOptionDisplay RogueDialogueDynamicDisplay RogueEventSpecialOption TalkSentenceConfig

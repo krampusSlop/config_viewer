@@ -6,7 +6,7 @@ import {afterRender} from './router.js';
 import {xxh64, val, stem} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
-import {words, termsFor, aliasKey} from '../core/terms.js';
+import {words, termsFor, aliasKey, termList} from '../core/terms.js';
 import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
 import {byKey, monsterText, nextActionLine} from './monster.js';
 import {ref, showDef, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
@@ -14,7 +14,7 @@ import {render} from './app.js';
 import {isCw} from '../core/cw.js';
 import {isUni} from '../core/universe.js';
 import {openUni} from './universe.js';
-import {openCw, openCwView} from './cw.js';
+import {openCw, openCwView, cwText, conditionBlock, shortCondition} from './cw.js';
 import {tabFor} from './lore.js';
 
 /* why a page has no skill text: the entity lists no skills (most GridFight Battle Events), or none of its skill IDs has a row */
@@ -61,7 +61,7 @@ function gameText(str,params,terms){
 }
 /* a text's terms: the row's own list only, as in game (phrases without a listed entry get no explanation there either) */
 const termsOf=ids=>(ids||[]).map(id=>{const r=byKey('extraEffect','ExtraEffectID').get(id);if(!r)return {id,name:'Term '+id,body:h('div',{class:'mute'},rows('extraEffect').length?'not in ExtraEffectConfig':'ExtraEffectConfig is not in the data folder, so there is no explanation.'),plain:''};const body=textBody(r.ExtraEffectDesc,r.DescParamList);return {id,name:gameName(r.ExtraEffectName)||'Term '+id,body,plain:plainOf(body)}});
-const termIds=(row,f)=>row[/^Simple/.test(f)?'SimpleExtraEffectIDList':'ExtraEffectIDList']||[];
+const termIds=(row,f)=>row[termList(f)]||[];
 function popup(title,kids){
   const d=h('dialog',{class:'popup','aria-label':title},h('div',{class:'row'},h('b',null,title),h('button',{onclick:()=>d.close()},'Close')),kids);
   d.addEventListener('close',()=>d.remove());
@@ -89,17 +89,25 @@ function withTerms(raw,ids,make,row){
   box.addEventListener('keydown',e=>{if(e.target===box&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}});
   return box;
 }
+/* The row of a skill can have fewer parameters than its text needs: the text keeps its # there, and this says why. In 4.8 so with Netherwing's enhanced “Breath
+   Scorches the Shadow”, the forms of Himeko • Nova's Assist Skill, some skills of Battle Events and, in Currency Wars, two On-Field skills of Feixiao and the
+   Off-Field talent of Clara, which has the text of the skill it replaces */
+function withLack(box,t,params,row){
+  const n=row&&row.SkillID?[...new Set([...String(t).matchAll(/#(\d+)\[/g)].map(m=>+m[1]))].filter(x=>x>(params||[]).length).sort((a,b)=>a-b).map(x=>'#'+x):[];
+  return n.length?h('div',null,box,h('p',{class:'small mute add'},'This skill’s row has no value'+(n.length>1?'s':'')+' for '+(n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0])+'.')):box;
+}
 function textBody(hash,params,ids,row){
-  const t=richText(hash);
-  return t!==undefined?withTerms(t,ids,terms=>gameText(t,params,terms),row):h('div',{class:'mono mute'},'hash '+val(hash)+(S.textmap?' (not in TextMap)':''));
+  /* the skills of Currency Wars' Battle Events have the section's markers (<property …>) */
+  const x=richText(hash),t=x!==undefined&&row&&/^GridFight/.test(stem(row.__file||''))?cwText(x,params):x;
+  return t!==undefined?withLack(withTerms(t,ids,terms=>gameText(t,params,terms),row),t,params,row):h('div',{class:'mono mute'},'hash '+val(hash)+(S.textmap?' (not in TextMap)':''));
 }
 function textBlock(row,label,f,params){
   return row[f]?h('div',null,h('div',{class:'cap'},label),textBody(row[f],params,termIds(row,f),row)):null;
 }
-/* collapsed until opened; the choice is remembered while the page is redrawn */
-function shortBlock(row,f,params,key,title){
+/* collapsed until opened; the choice is remembered while the page is redrawn. first: what stands above the text */
+function shortBlock(row,f,params,key,title,first){
   if(!row[f])return null;
-  const d=h('details',{open:!!S.openShort[key]},h('summary',{class:'cap'},title||'Short description'),textBody(row[f],params,termIds(row,f),row));
+  const d=h('details',{open:!!S.openShort[key]},h('summary',{class:'cap'},title||'Short description'),first,textBody(row[f],params,termIds(row,f),row));
   d.addEventListener('toggle',()=>{S.openShort[key]=d.open});
   return d;
 }
@@ -162,7 +170,7 @@ function skillArticles(en,sr){
       pid===undefined?null:h('div',{class:'small sid'},h('span',pterm&&pterm.plain?{class:'k tip',title:pterm.plain}:{class:'k'},pterm&&pterm.name!=='Term '+PARTICIPANT_TERM?pterm.name:'Participant ID'),': ',h('b',null,String(pid))),
       nextActionLine(row),
       text(row.SkillName)===undefined&&row.SkillName?h('div',{class:'mono small mute'},'name hash '+val(row.SkillName)):null,
-      textBlock(trow,'Description','SkillDesc',params),shortBlock(trow,'SimpleSkillDesc',row.SimpleParamList||params,en.key+':'+id),
+      conditionBlock(row,'ConditionDesc',params),textBlock(trow,'Description','SkillDesc',params),shortBlock(trow,'SimpleSkillDesc',row.SimpleParamList||params,en.key+':'+id,null,shortCondition(row)),
       seriesBlock(id,en),linkedBlock(id),paramLine(params));
   });
 }
@@ -225,4 +233,4 @@ function textTab(en){
   return out;
 }
 
-export {skillHeading, gameText, termsOf, termIds, popup, linkedSkillIds, linkedSkills, withTerms, textBody, textBlock, shortBlock, openEntity, linkedBlock, paramLine, keyBlock, rankArticle, skillArticles, seriesBlock, openTrace, textTab};
+export {skillHeading, gameText, termsOf, termIds, popup, linkedSkillIds, linkedSkills, withTerms, withLack, textBody, textBlock, shortBlock, openEntity, linkedBlock, paramLine, keyBlock, rankArticle, skillArticles, seriesBlock, openTrace, textTab};

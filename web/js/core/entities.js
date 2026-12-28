@@ -133,12 +133,14 @@ function monsterView(en){
 }
 /* A variant's OverrideSkillParams replaces skill parameters by position. -1 keeps the skill's own value, as do
    positions past the end of the list. Field names are scrambled: the entry holding the skill ID is that skill's,
-   and its only array is the new parameter list. */
+   and its only array is the new parameter list. An entry can also have a text, which is this variant's own description of
+   the skill (4 of 353 entries in 4.8): its only value that is a text. BaseSkillDesc: the skill's own description */
 function withOverride(en,row){
   const entry=(en.row.OverrideSkillParams||[]).find(o=>Object.values(o).includes(row.SkillID));
   const next=entry&&Object.values(entry).find(Array.isArray)||[],base=row.ParamList||[],at=[];
   const params=base.map((x,i)=>{if(next[i]===undefined||val(next[i])===-1||val(next[i])===val(x))return x;at.push(i);return next[i]});
-  return at.length?Object.assign({},row,{ParamList:params,BaseParamList:base,overriddenAt:at}):row;
+  const own=entry&&Object.values(entry).find(v=>isObj(v)&&'Hash' in v&&/\S/.test(noTags(text(v))));
+  return at.length||own?Object.assign({},row,at.length?{ParamList:params,BaseParamList:base,overriddenAt:at}:null,own?{SkillDesc:own,BaseSkillDesc:row.SkillDesc}:null):row;
 }
 const OVERRIDE_NOTE='This variant overrides some skill parameters. The values shown include the override.';
 const overrideNote=row=>row.overriddenAt?h('div',{class:'small mute'},'Overridden for this variant. The skill’s own parameters: ',h('span',{class:'mono'},list(row.BaseParamList))):null;

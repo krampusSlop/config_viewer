@@ -218,7 +218,7 @@ folder changes nothing, with these exceptions:
   `GridFightServantStar`, `GridFightServantSkill` (it would join the Viewer's servant skills), `GridFightBackServant`,
   `GridFightEquipRecommendRole`, `GridFightFrontSkill`, `GridFightRoleTagInfo`, `GridFightBackRoleRank` (it shares its shape
   and, for 42 characters, its IDs with `AvatarRankConfig`), `GridFightBackRoleExRank`, `GridFightBackEquipment`,
-  `GridFightRankSkillModify`, `GridFightRankAttachment`, `GridFightFrontSpecialSP`, also `StatusConfig`, `ActivityAvatarConfig` and `SpecialAvatar`, which are kept apart from the Viewer's statuses and characters they
+  `GridFightRankSkillModify`, `GridFightRankAttachment`, `GridFightFrontSpecialSP`, `GridFightBackSkillExtraDesc`, also `StatusConfig`, `ActivityAvatarConfig` and `SpecialAvatar`, which are kept apart from the Viewer's statuses and characters they
   would join by shape (of `ActivityAvatarConfig`, the characters with a config in `Activity/Avatar` are Characters with the tag Event: `core/entities.js`); for the other indexes and Expected Profit `GridFightTraitLayer`, `GridFightTraitMazebuff`, `GridFightTraitMazebuffPlus`, `GridFightAugmentMazebuff`,
   `GridFightTraitRemark`, `GridFightSubTraitBasicInfo`, `GridFightSeasonTraitShow`, `GridFightAugment`, `GridFightSeasonAugment`, `GridFightAugmentRemark`,
   `GridFightPortalBuff`, `GridFightSeasonPortal`, `GridFightPortalRemark`, `GridFightNpcConfig`, `GridFightBasicBonusPoolV2`,
@@ -236,11 +236,11 @@ folder changes nothing, with these exceptions:
   (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, and for readables `LocalbookConfig`, `BookSeriesConfig`, `BookSeriesWorld`, all optional: `ITEM_TABLES`;
   the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories and factions
   (`AvatarAtlas`, `AvatarCamp`, `AtlasAvatarChangeInfo`, `StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
-  optional: `LORE_TABLES`), those of Simulated and Divergent Universe (73 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
+  optional: `LORE_TABLES`), those of Simulated and Divergent Universe (74 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
   their names; the update script puts them in `configs/universe`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
-  AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment,
+  AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment, GridFightBackSkillExtraDesc,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
   reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js`, `core/drops.js` and
   `core/universe.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
@@ -372,7 +372,9 @@ folder changes nothing, with these exceptions:
   other languages also from lining up with the default language's version of the same text: as many underlines, one
   phrase (once or repeated) that no rule places, exactly one term the default language matched and this one did not,
   and every other term underlined as often as there (French "guérit" where English underlines "reinstates"). Such a
-  phrase is kept when it lines up in at least half of the texts that list the term and underline it unplaced. This
+  phrase is kept when it lines up in at least half of the texts that list the term and underline it unplaced, counted
+  for each part of the game alone (Currency Wars, Simulated and Divergent Universe, everything else), as their wordings
+  differ. This
   also takes in places where a translation underlines a different word than English (Spanish underlines the skill
   name "Destello trascendental" where English underlines "action advances"); the term shown is then the one the game
   shows for that text.
@@ -675,7 +677,9 @@ for every fight. It is there when this file is in the data folder. Collected by 
 A page in Mechanics (user, 2026-12-27: "names for the code i meant add this to the mechanics too"): the names of values, events and calls that the game's program looks for itself. `GameCoreConstValue` has them, each
 with a key such as `KeyHashShield`. Collected by `core/codenames.js`, shown by `ui/codenames.js`. It is there when this file is in the data folder.
 - **Which names** (`namesIn`, `reportsIn`): by the form of a setting, not by a list, so what a later version adds comes along: all settings …ConstKeys and …DynamicValueKeys, those with declared values (`Floats`),
-  every `{"Hash": number}` anywhere else in the file, what is counted in a kind of stage (`BattleReportCustomValueByStage`), and two single ones (`SINGLE`). A number whose name nobody knows stays a number.
+  every `{"Hash": number}` anywhere else in the file, what is counted in a kind of stage (`BattleReportCustomValueByStage`), and four single ones (`SINGLE`). A number whose name nobody knows stays a number.
+  `MainCharacterID` (`CHARACTER`) is the ID of a character: the page lists the versions that `MultiplePathAvatarConfig` gives this BaseAvatarID.
+  `StoryPlayerBoyID` and `StoryPlayerGirlID` are only in scripts of the story, which the data folder does not have, so what uses them is written by hand (`OFF_SITE` in `ui/codenames.js`).
 - **What uses them** (`usesOf`): the build looks in all definitions of the present version (abilities, effects, task lists), in the files that start a fight, in the configs of characters and enemies, and in the
   conditions for winning or losing a stage. `wayOf` tells apart who sets a value, who reads it (a formula, a condition, an effect that waits for its change), who declares it, and the same word as a stat or as a mark
   of effects. An effect inside an ability counts for itself, not for the ability.
@@ -684,7 +688,7 @@ with a key such as `KeyHashShield`. Collected by `core/codenames.js`, shown by `
 - **What they are for:** the texts are written by hand (`WHAT`, `CALL`, `EVENTS` in `ui/codenames.js`), each with whether the files show it (`true`) or only the key says so; the page says "(by its key)" to the second
   kind. A name without a text is "not known". The names in use come first in their table, so their order changes with the data.
 - **"nothing in the files"** is about this site's files. A value that is read but that nothing sets is set by the game's program; not so for `ConstKeys`, where it can be a tag that nobody has.
-- **What it does not understand it says**, as Battle Rules does: a name, a group or a call in another form is "not known" (the build prints a warning). Without ability files, `StageConfig` or `JsonEnumDefineConfig`
+- **What it does not understand it says**, as Battle Rules does: a name, a group or a call in another form is "not known" (the build prints a warning). Without ability files, `StageConfig`, `JsonEnumDefineConfig` or `MultiplePathAvatarConfig`
   the page says which is missing, and "not known" in place of "nothing in the files".
 
 ## Items
@@ -826,6 +830,15 @@ Other additions: on the Skill text tab a skill's name links to its section on th
 `abilityOfSkill` in `ui/text.js`; characters, servants, Battle Events and monsters). A skill whose level follows another character's Eidolon (Aeon ★ Aha's Eidolon 0/2, `AvatarSeriesSkill`)
 has the same Eidolon buttons on the Abilities tab as on the Skill text tab (`eidolonPicker` in `ui/ability.js`), in
 place of the skill level menu, which does not apply to it.
+
+A variant of an enemy can have a description of its own for a skill: a text in its `OverrideSkillParams` (MonsterConfig), next to parameters of its
+own (`withOverride` in `core/entities.js`, by form, as the names of the fields there change; 4 of 353 entries in 4.8, of one variant each of Yabuli, Aventurine
+of Stratagems and Pollux). It stands in place of the skill's, which is folded below (`ownText` in `ui/monster.js`, class `add`); where both say the
+same in the chosen language there is no note. That such a variant shows it is concluded from its place, not seen in game.
+
+Where a skill's row has fewer parameters than its text needs, the text keeps its `#2[i]` and a line below names the missing ones (`withLack` in `ui/text.js`, class
+`add`): in 4.8 Netherwing's enhanced "Breath Scorches the Shadow", the forms of Himeko • Nova's Assist Skill, eight Battle Events, and in Currency Wars two skills
+of Feixiao and one of Clara.
 
 The Abilities tab of an entry with a config file (characters, monsters, servants, Battle Events, Currency Wars characters)
 starts with that file (`configBox` in `ui/ability.js`, class `add`; user, 2026-12-13): the inputs it declares, with their values on the
@@ -1031,6 +1044,10 @@ home cards and search page; links to them (`openEntity`) open the section.
   traces to them; an own character with a higher trace uses that level (user, 2026-12-12; said in the level note).
   Off-Field skills have no levels (one `GridFightBackBESkillConfig` row per skill; each star has its own skills with
   other values, in all 84 Off-Field versions), so their pages have no level picker and say so instead of the level note.
+  What belongs to their texts is in a table of its own, `GridFightBackSkillExtraDesc`: the terms for the tooltips, and for 468 of the 1,062 in 4.8 the
+  condition for their use ("Use during action. Yao Guang acts at 200% SPD."). The build adds it to the skills' rows (`addExtra` in `core/indexer.js`); the page
+  shows the condition above the description, with a label of ours, "Activation condition" (`conditionBlock` in `ui/cw.js`), and in the short description where its short wording differs. Battle Events whose
+  skills are from this table show it, too, and their texts have the section's markers (`cwText`). Without the table the page says so.
   Currency Wars' own skills (a row with a name or text of its own; all Off-Field skills) come first on the Skill text
   tab and their groups first on the Abilities tab, then replacing skills that borrow the replaced skill's text, then the
   character's own (`cwOwnSkill` in `core/cw.js`; user, 2026-12-12). The tabs Autoplay and AI file of both versions, of characters and servants, are in "Autoplay" above.
@@ -1276,6 +1293,9 @@ abilities, …}`; they are loaded when the section is opened and stay out of the
 - **Numbers in texts:** `#1[i]` is the first parameter of the row (all levels: "20%/30%"; a number is cut as the game's text says, with the full value on hover).
   `#{miracle:9258}`, `#{room_comp_type:5}`, `#{room_attribute:128}` name a Curio, a Domain, a Beacon: a link. `#{blackboard:…}`, and numbers of a choice that are in no
   file, are set during the run: "[…]", which says so on hover. Nothing is guessed.
+- **Terms** for the tooltips are in the row that has the text, or in the one that shows it: a Curio's in `RogueMiracleEffectDisplay` under the ID of its effect. A short
+  description has the list of the long one (Equations, Golden Blood's Boons). The three texts of a die have `EffectExtraDesc`, `ExtraDesc` and `PassiveEffectExtraDesc`, in
+  this order: concluded, as only the last one lists "Path Boost", which only the third text underlines.
 - **Dialogues** (`storyReader`): a file of `Act` is a graph of steps; a step says lines and ends with choices, the next step or the end. The page shows it as a story:
   under each choice what follows it. For 527 of the 3,950 choices of 4.8, mostly those with odds, no file says what follows; the page says so, and lists the outcomes
   that only events lead to ("12 outcomes without a choice that leads there"). In a choice's text, `#2`, `#5`, `#6`, `#7` are its `DescValue` to `DescValue4`, `#1` one

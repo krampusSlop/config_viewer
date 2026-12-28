@@ -39,6 +39,8 @@ const near=(a,b,single)=>{
   }
   const n=Math.min(a.length,b.length,5);return n>=4&&a.slice(0,n)===b.slice(0,n)?.9:0;
 };
+/* the field with the terms of the text in field f of the same row */
+const termList=f=>/^(Condition)?Simple/.test(f)?'SimpleExtraEffectIDList':'ExtraEffectIDList';
 /* aliases confirmed in game that no rule can find (they share no words with the term's name): term ID → phrases */
 const ALIASES={70000302:['unleashed additional times'],10000016:['покидают поле боя']};
 /* strict: leave out terms taken only because the text lists nothing closer (the last two rules below) */
@@ -64,4 +66,4 @@ function termsFor(phrase,terms,strict){
    and the number the page shows for it compare equal */
 const aliasKey=p=>words(String(p).replace(/#\d+\[[^\]]*\]/g,' ')).filter(w=>!/^\p{N}+$/u.test(w)).join(' ');
 
-export {words, termsFor, aliasKey, ALIASES};
+export {words, termsFor, aliasKey, termList, ALIASES};

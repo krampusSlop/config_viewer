@@ -81,6 +81,19 @@ function addKept(){
   }
 }
 
+/* The skills of Currency Wars' Off-Field characters (GridFightBackBESkillConfig, among the Battle Events' skills) have what belongs to their texts in a table of its
+   own, by skill (GridFightBackSkillExtraDesc): the terms, which every other skill has in its row, and the condition for its use. Their rows get it, so that all skills are
+   alike. The condition's numbers are the skill's parameters (all 2,116 lists are the same in 4.8); should they ever differ, it brings its own */
+function addExtra(){
+  const extra=new Map((S.tables.cwBackExtra||[]).map(r=>[r.SkillID,r])),same=(a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]);
+  if(extra.size)S.tables.beSkill=(S.tables.beSkill||[]).map(r=>{
+    const x=/^GridFight/.test(stem(r.__file))&&extra.get(r.SkillID);if(!x)return r;
+    const out={...r};for(const f of ['ConditionDesc','ConditionSimpleDesc','ExtraEffectIDList','SimpleExtraEffectIDList'])if(x[f]!==undefined&&!(r[f]||[]).length)out[f]=x[f];
+    if(x.ConditionDesc&&!same(x.ParamList,r.ParamList))out.ConditionParamList=x.ParamList;
+    if(x.ConditionSimpleDesc&&!same(x.SimpleParamList,r.SimpleParamList))out.ConditionSimpleParamList=x.SimpleParamList;
+    return out});
+}
+
 function rebuild(){
   S.idx=new Map();S.tables={};S.configs=new Map();S.abilityFiles=[];S.defs=new Map();S.back=new Map();S.instances=new Map();S.names=new Map();S.textmap=null;S.sharedFiles=new Set();S.pools=[];S.enums=new Map();S.ai=new Map();S.aiScores=new Map();S.aiRuleFiles=new Map();S.aiPoints=new Map();S.stageTemplates=new Map();S.priorities=null;S.constants=null;S.charGroups=new Map();S.aliases=new Map();S.graphs=new Map();
   /* Stance_One was identified by the user; all three reproduce the 32-bit hashes used by StanceValue */
@@ -147,6 +160,7 @@ function rebuild(){
     (S.tables[kind]=S.tables[kind]||[]).push(...inOrder(Array.isArray(d)?d:[d],kind).map(r=>Object.assign({},r,{__file:path})));
   }
   addKept();
+  addExtra();
   if(S.textmap)S.joined=fillIn(S.textmap);
   for(const k of Object.values(OLD_TABLES))if(S.tables[k])S.tables[k]=S.tables[k].map(r=>withOldTexts(r,versionOf(r.__file)));
   /* some ability files also exist as older copies (inputs under "Values"). An old definition is dropped when
