@@ -14,7 +14,7 @@
    are like others, but none of these, are only listed.
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
-   are the sources of items (ItemComefrom), which come and go one by one, and the whole tables of Affixes and Seasonal Advantages when an Affix is
+   are the sources of items (ItemComefrom), which come and go one by one, what a setting of ConstValueCommon was before it got another value, and the whole tables of Affixes and Seasonal Advantages when an Affix is
    gone or a season is over, as a season uses the IDs of the one before again; and those of Divergent Universe whose columns have scrambled names,
    which can be read by their order alone. Files that the game no longer has move there too, and the sentences and choices that a dialogue still
    says. So do the rows that the pages of an endgame rotation read (rotations.mjs: stages, waves, buffs, dates), also while the rotation itself is still there, as a
@@ -38,6 +38,7 @@ import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES,PARAM_TAB
 import {COLUMNS} from '../web/js/core/universe.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 import {modeOf} from '../web/js/core/endgame.js';
+import {plain,sameValue} from '../web/js/core/constants.js';
 
 const SELF=fileURLToPath(import.meta.url),JSON_FILE=n=>/\.json$/i.test(n),LAYOUT=n=>/\.layout\.json$/i.test(n),LANG=config.language.toUpperCase();
 const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
@@ -92,6 +93,8 @@ async function readFolder({dir,turns}){
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
   }
   const more=items.itemMore();for(const {row} of items.itemRows())entry('Items',row.ID,gameName(row.ItemName),[row],filled(more(row)));
+  /* the settings of the whole game (core/constants.js) */
+  for(const r of rows('constValue'))entry('Constants',r.ConstValueName,r.ConstValueName,[r],[]);
   /* endgame rotations: also the rows that their pages read and that no other entry has, as enemies have theirs: stages, waves, buffs, dates, … */
   const T=tablesIn([...S.files].map(([f,{d}])=>[f,d])),{rowsOf}=reader(T,new Set(rows('beConfig').map(r=>r.BattleEventID))),idOf=new Map(Object.entries(tables).map(([f,t])=>[stem(f),t.id])),reads=new Map();
   for(const r of rotationsIn(T)){
@@ -334,6 +337,7 @@ function rowsOfEntries(gone,A,before,now){
   for(let more=true;more;){more=false;for(const x of all)if(!x.in&&(seeds.has(x.table+' '+x.id)||numbers.has(x.id)||Object.entries(x.r).some(([k,v])=>/ID$/.test(k)&&ids.has(v)))){x.in=more=true;note(x.r);add(out,x.table,x.r)}}
   return out;
 }
+const SETTINGS='ConstValueCommon';
 /* tables that are kept whole */
 const WHOLE=Object.keys(OLD_TABLES).filter(t=>/^cw/.test(OLD_TABLES[t])),apart=e=>e.rows.length>0&&e.rows.every(([f])=>WHOLE.includes(stem(f)));
 /* the entries that a model lacks: by their key, or a season that they were in */
@@ -341,7 +345,7 @@ const seasonsOf=e=>e.parts.filter(p=>/^Season /.test(p)),missingIn=(model,list)=
 const total={change:new Set(),join:new Map(),gone:[],left:[],modes:[],seasons:[]},results=[];let a=from,A=mine,before=start,history;
 for(const b of steps){
   progress(a===b?'the newest files':'from '+a.version+' to '+b.version);
-  const B=filesOf(b),{change,gone,join,left,modes,seasons}=changes(a,b,A,B,before),saved=new Map(),result={sources:[]};results.push(result);
+  const B=filesOf(b),{change,gone,join,left,modes,seasons}=changes(a,b,A,B,before),saved=new Map(),result={sources:[],values:[]};results.push(result);
   const bring=list=>{const places=new Map();for(const g of list){if(!at.has(g))at.set(g,[placeFor(g)]);add(places,B.get(g),...at.get(g))}contents([...places.keys()],(n,bytes)=>{for(const f of places.get(n))put(f,bytes)})};
   bring([...change,...join.keys()]);
   /* files that the game no longer has: all rows of a table, others as they are; of a TextMap only the texts that are needed, below */
@@ -369,6 +373,11 @@ for(const b of steps){
   if(A.get(TABLE('ItemComefrom'))!==B.get(TABLE('ItemComefrom'))){
     const names=r=>[r.ID+' '+r.ComefromID,r.ID+' '+JSON.stringify(r.Desc)],is=new Set(rowsIn(B,'ItemComefrom').flatMap(names)),list=rowsIn(A,'ItemComefrom').filter(r=>!names(r).some(n=>is.has(n)));
     save(lastWith(a,b,A,TABLE('ItemComefrom')),'ItemComefrom',list,saved);result.sources=[...new Set(list.map(r=>r.ID))];
+  }
+  /* settings with another value than before: the row as it was */
+  if(A.get(TABLE(SETTINGS))!==B.get(TABLE(SETTINGS))){
+    const is=new Map(rowsIn(B,SETTINGS).map(r=>[r.ConstValueName,r.Value])),list=rowsIn(A,SETTINGS).filter(r=>is.has(r.ConstValueName)&&!sameValue(r.Value,is.get(r.ConstValueName))),short=v=>{const x=plain(v);return JSON.stringify(x===undefined||isObj(x)?v:x)};
+    save(lastWith(a,b,A,TABLE(SETTINGS)),SETTINGS,list,saved);result.values=list.map(r=>r.ConstValueName+' '+short(r.Value)+' → '+short(is.get(r.ConstValueName)));
   }
   /* entries. If one of the same group and name came at the same time, only the ID is new */
   const keys=l=>new Set(l.map(e=>e.key)),had=keys(before.entries),has=keys(now.entries),came=new Set(now.entries.filter(e=>!had.has(e.key)&&e.label).map(e=>e.group+' '+e.label)),less=missingIn(now,before.entries);
@@ -408,16 +417,18 @@ if(total.gone.length)say('  gone, kept in the folder of their version: '+some(to
 if(total.left.length)say('  new tables that are like others here, not copied: '+some(total.left));
 const old=new Map(start.entries.map(e=>[e.key,e])),fresh=after.entries.filter(e=>!old.has(e.key));
 say('\nNew entries: '+num(fresh.length));lines(fresh.map(e=>[e.group,nameOf(e)]));
-for(const {kept,lost,moved,sources,folders:f,whole,over,cut} of results){
+for(const {kept,lost,moved,sources,values,folders:f,whole,over,cut} of results){
   if(kept.length||sources.length){
     say('\nNo longer in the files, and kept in the folder '+f+': '+num(kept.length+sources.length));lines([...kept.map(e=>[e.group,nameOf(e)]),...sources.map(id=>['Sources of items',itemName.get(id)||String(id)])]);
     if(whole)say('  (Affixes and Seasonal Advantages with their whole tables, as '+(over?'a new season begins':'some are gone')+')');
   }
+  if(values.length)say('\nConstants with another value, and the one before it kept in the folder '+f+': '+num(values.length)+'\n  '+some(values,8));
   if(cut.length)say('\nEndgame rotations whose stages, waves, buffs or dates are no longer in the files, and kept in the folder '+f+': '+num(cut.length)+'\n  '+some(cut.map(nameOf),8));
   if(moved.length)say('\nWith a new ID: '+some(moved.map(e=>e.group+' '+nameOf(e))));
   if(lost.length){say('\nNo longer in the files, and not kept: '+num(lost.length));lines(lost.map(e=>[e.group,nameOf(e)]))}
 }
 const todo=[],check=(title,l)=>{if(l.length)todo.push([title,l])};
+check('New constants, which their page shows without a text (web/js/core/constanttexts.js)',fresh.filter(e=>e.group==='Constants').map(e=>e.id));
 check('New tables with the endgame’s “'+ENDGAME+'” in their names, maybe of a new mode; the site does not know them',total.modes);
 check('New tables with “'+UNIVERSE+'” in their names, maybe of a new season of Divergent Universe; the site does not know them',total.seasons);
 check('In Simulated and Divergent Universe, and not known to the site’s code (web/js/core/universe.js)',after.noted.filter(x=>!start.noted.includes(x)));

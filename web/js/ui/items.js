@@ -72,12 +72,14 @@ function source(desc,to){
   const sec=SECTIONS.find(x=>x.key===to.path.split('/')[0]),stage=gameName(to.name);
   return h('button',{class:'link',title:'Stages: '+(sec?(sec.of?sec.of+', ':'')+sec.name:'')+(stage?', '+stage:''),onclick:()=>openStagePath(to.path,to.at)},name);
 }
+/* a character by its ID, as a link to its page */
+const characterOf=id=>S.ents.find(x=>x.group==='Characters'&&x.id===id);
+function characterLink(id){const e=characterOf(id);return e?h('button',{class:'link',title:'Character '+id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label):'Character '+id}
 /* the characters that need it for their ascensions or their traces (core/materials.js); the Paths of one are together where they pay once */
 function neededBy({kind,by}){
-  const who=id=>{const e=S.ents.find(x=>x.group==='Characters'&&x.id===id);return e?h('button',{class:'link',title:'Character '+id,onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label):'Character '+id};
   const shared=by.some(([ids])=>ids.length>1);
   return h('div',null,h('h3',null,'Characters that need it'),
-    by.length?h('div',{class:'loot'},by.map(([ids,n,s])=>h('span',{class:'lootitem'},ids.map((id,i)=>[i?', ':'',who(id)]),s?[' ',stars(s)]:null,h('span',{class:'nw'},' ×'+num(n))))):h('p',{class:'mute'},'No character in the data needs it.'),
+    by.length?h('div',{class:'loot'},by.map(([ids,n,s])=>h('span',{class:'lootitem'},ids.map((id,i)=>[i?', ':'',characterLink(id)]),s?[' ',stars(s)]:null,h('span',{class:'nw'},' ×'+num(n))))):h('p',{class:'mute'},'No character in the data needs it.'),
     by.length?h('p',{class:'small mute'},kind==='ascension'?'For all ascensions of a character together (AvatarPromotionConfig).'+(shared?' The Paths of one character share their ascension, so it is needed only once.':''):'For all traces of a character together, at their highest levels (AvatarSkillTreeConfig).'):null);
 }
 function itemPage(en){
@@ -247,4 +249,4 @@ function itemCard(){
     h('button',{class:'link small',onclick:()=>openItems()},'All items in a table'));
 }
 
-export {openItems, itemsAddress, itemLink, rewardItem, itemPage, ITEM_SORT, itemFilter, itemTable, itemList, itemCard};
+export {openItems, itemsAddress, itemLink, characterOf, characterLink, rewardItem, itemPage, ITEM_SORT, itemFilter, itemTable, itemList, itemCard};

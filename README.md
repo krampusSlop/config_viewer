@@ -55,6 +55,8 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
      of these enemies show it as it is in the files, or say that they are unsure, until the site's code has a rule for it.
    - "New in the rules of autoplay, and shown as the files have it": the same for the tab "Autoplay" of characters (also in Currency
      Wars), memosprites and battle events; points that depend on it are "?".
+   - "New constants, which their page shows without a text": they are on the page Mechanics: Constants as "not known", until they have a text in
+     `GROUPS` in `web/js/core/constanttexts.js`.
    - "New tables with “Rogue” in their names": maybe a new season of Divergent Universe with something of its own (Season 3
      brought Masks and Miracles). Its Blessings, Equations, Curios and Occurrences show by themselves; what is in the new
      tables needs code (`web/js/core/universe.js`).

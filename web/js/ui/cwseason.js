@@ -239,4 +239,4 @@ function gambitPage(mode){
 const PAGE_OF={standard:()=>gambitPage('standard'),overclock:()=>gambitPage('overclock'),levels:levelsPage,startup:()=>guidePage('startup'),guide:()=>guidePage('guide'),profit:profitPage};
 const seasonPage=view=>PAGE_OF[view]();
 
-export {seasonPage};
+export {seasonPage, questTitle};

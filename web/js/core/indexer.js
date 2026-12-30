@@ -68,7 +68,7 @@ const idField=rows=>fieldsOf(rows).find(f=>rows.some(r=>/^(number|string)$/.test
 /* What only an older version has (its folder, classify.js): the rows of its tables whose ID no current one of that kind has, with the texts of
    their time. The newest version first, so that each is as it was last */
 function addKept(){
-  const old=[...S.files].filter(([path,{kind}])=>versionOf(path)&&/^(kept|itemOld)$/.test(kind)).sort(([a],[b])=>newestFirst(versionOf(a),versionOf(b)));
+  const old=[...S.files].filter(([path,{kind}])=>versionOf(path)&&/^(kept|itemOld|constValueOld)$/.test(kind)).sort(([a],[b])=>newestFirst(versionOf(a),versionOf(b)));
   const kindOf=new Map();for(const [path,{kind}] of S.files)if(!versionOf(path))kindOf.set(stem(path),kind);
   for(const [path,{d}] of old){
     const kind=kindOf.get(stem(path))||classify(stem(path)+'.json',d),id=idField(d);

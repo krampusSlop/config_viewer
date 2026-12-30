@@ -133,6 +133,19 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 .cwpair{position:sticky;top:-12px;z-index:3;background:var(--panel);padding:6px 0 4px;margin-top:4px}
 .cwadv{margin:-2px 0 6px}
 .cwnext{margin-top:10px}
+/* the page Constants (ui/constants.js). The bar with the selector of its sections stays at the top, over the padding of the page's box; on narrow screens the window scrolls, not the box.
+   The button of the marked section is no wider than before, so none moves to another line. Up to 1250 px the buttons would take four lines and more: a dropdown instead.
+   --catbar: how tall the bar is; a section or a link that is scrolled to starts below it. noproofs: the switch Proofs/Hints is off */
+.chips.constcats{position:sticky;top:-12px;z-index:3;background:var(--panel);margin:8px -12px 0;padding:8px 12px;border-bottom:1px solid var(--line)}
+.chips.constcats button.on{font-weight:inherit;-webkit-text-stroke:.35px}.constcats select{display:none;flex:0 1 auto;min-width:0}.constcats label{margin-left:auto;padding-left:8px;font-size:12.5px;white-space:nowrap}.constcats input{vertical-align:-2px;margin:0}
+.noproofs .proof{display:none}
+:is(.constsection,.constsection :is(.link,summary)){scroll-margin-top:calc(var(--catbar,0px) + 10px)}
+@media (max-width:1250px){.chips.constcats{flex-wrap:nowrap}.constcats button{display:none}.constcats select{display:block}}
+@media (max-width:760px){.chips.constcats{top:0}#main:has(.constcats){overflow:visible}}
+/* the list of the Trace points, and how sure a text is, each with a colour of its own */
+.tracetable td:last-child{max-width:none;width:100%}.tracetable .loot{gap:4px 14px}
+.consttable :is(td,th):first-child{width:25%}.consttable :is(td,th):nth-child(2){width:18%}.consttable :is(td,th):nth-child(3){width:31%}.consttable :is(td,th):nth-child(4){width:26%}
+.sure.certain{color:var(--stage)}.sure.likely{color:var(--num)}.sure.guess{color:var(--warn)}.sure.unknown{color:var(--mute)}.questname .desc{display:inline}
 /* toggle and link chips: search filters, Plot Armor tags */
 .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0 8px}
 .chips button{padding:1px 8px;font-size:12.5px}

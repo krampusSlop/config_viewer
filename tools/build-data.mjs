@@ -131,7 +131,7 @@ async function build(id,tmp,log){
 
   /* tables only the build reads (the browser gets what is made from them): not written */
   const BUILD_ONLY=new Set(['avatarNova','abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','cwBackExtra','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
-    'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','cwStreak','cwRating','cwTutorial',
+    'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','constValueOld','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
     'oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
@@ -357,6 +357,13 @@ async function build(id,tmp,log){
   {const x=(await imp('codenames.js')).codeNames();write('codenames',x);
     const odd=x?[...x.groups.flatMap(g=>[{unread:g.unread,at:g.set},...g.list.map(y=>({...y,at:g.set+'.'+y.key}))]),...x.single.map(y=>({...y,at:y.set})),...x.reports.map(r=>({...r,at:r.type})),...(x.calls||[]).map(c=>({...c,at:'call '+c.no}))].filter(y=>y.unread).map(y=>y.at):[];
     if(odd.length||x&&!x.calls)log('warning: GameCoreConstValue: not read, the page Names for the Code says so: '+(odd.join(', ')||'ModifierCustomEvents'))}
+  /* the settings of the whole game, with what they are for (core/constants.js) */
+  {const x=(await imp('constants.js')).constantsPage();write('constants',x);writeText('constants',x||{});
+    const all=x?x.groups.flatMap(g=>g.parts.flatMap(p=>p.list)):[],without=all.filter(y=>y.untexted).map(y=>y.name),odd=all.filter(y=>y.unread!==undefined).map(y=>y.name);
+    if(without.length)log('ConstValueCommon: settings without a text, which the page Constants shows with the ones that their names are most like: '+without.join(', '));
+    if(odd.length)log('warning: ConstValueCommon: not read, the page Constants says so: '+odd.join(', '));
+    const t=x&&x.traces;if(t&&!t.by.length)log('warning: AvatarSkillTreeConfig: the Trace points not read, the page Constants says so');
+    else if(t&&t.none.length)log('AvatarSkillTreeConfig: characters without a Trace that levels up a skill, which the page Constants lists: '+t.none.join(', '))}
   /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
      in one file. aiAt: entry -> piece */
   const aiAt=new Map();

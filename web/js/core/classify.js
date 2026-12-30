@@ -118,12 +118,13 @@ const UNIVERSE_TABLES=Object.fromEntries(`RogueCommonModeTitle RogueTournModule 
      tables       only the rows whose ID no current row has join the current ones (indexer.js addKept), and the page of what is shown
                   from there says so (ui/app.js). OLD_TABLES are also kept apart, for pages of their own that need more than that:
                   the Affixes and Seasonal Advantages of a season, whose IDs a later one uses again; items whose name or icon was
-                  another then; and the sources of items, which come and go one by one
+                  another then; the sources of items, which come and go one by one; and the settings of ConstValueCommon, of which
+                  those with another value now are here too
      other files  (configs, abilities, skill pools) are read if no current file has their name
      TextMaps     fill in texts the current ones lack (the current ones win: build-data.mjs reads this folder first), and the
                   folder's tables have their texts from them (indexer.js addTexts)
    Deeper folders named like this (Config/ConfigAbility/GridFight/4.7) are the game's own */
-const OLD_TABLES={GridFightAffixConfig:'cwAffixOld',GridFightSeasonTalent:'cwSeasonTalentOld',ItemConfig:'itemOld',ItemComefrom:'itemFromOld'};
+const OLD_TABLES={GridFightAffixConfig:'cwAffixOld',GridFightSeasonTalent:'cwSeasonTalentOld',ItemConfig:'itemOld',ItemComefrom:'itemFromOld',ConstValueCommon:'constValueOld'};
 const versionOf=path=>(/^(\d+\.\d+)\//.exec(path||'')||[])[1],newestFirst=(a,b)=>b.split('.').map(Number).reduce((n,x,i)=>n||x-a.split('.')[i],0);
 /* the version from whose folder a row or a file is shown because the current files lack it; the Currency Wars tables above explain
    themselves on their pages */

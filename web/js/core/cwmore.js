@@ -257,7 +257,8 @@ function bonusItems(ids){
     if(SUPPLY_POOL[id]&&SUPPLY_POOL[id].every(x=>combo.has(x))){out.push({t:'either',of:SUPPLY_POOL[id].map(x=>bonusItems([x])),n,bonus:id});return}
     out.push({t:'unknown',id,n});
   };
-  for(const id of ids||[])add(id,undefined,0);
+  /* DelayedShowBonus was one ID in 3.7 */
+  for(const id of Array.isArray(ids)?ids:ids?[ids]:[])add(id,undefined,0);
   return out.length?out.map(x=>x.n===1||x.n===undefined?Object.assign(x,{n:undefined}):x):undefined;
 }
 /* what an environment gives at the start by its description alone. p: its EffectParamList (the description's #1, …); l: what its

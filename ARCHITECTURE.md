@@ -10,6 +10,7 @@
   `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
   `battlerules` (build only) reads the settings that hold in every fight; see "Battle Rules";
   `codenames` (build only) collects the names that the game's program looks for itself, and what uses them; see "Names for the Code";
+  `constants` (build only) puts the settings of `ConstValueCommon` together with what they are for (`constanttexts`, the texts); see "Constants";
   `universe` (build, but for the functions at its end) makes the entries of Simulated and Divergent Universe; see the chapter of that name;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
@@ -23,7 +24,7 @@
   guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
   The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
-  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules` and `codenames` for the pages Battle Rules and Names for the Code; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
+  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules`, `codenames` and `constants` for the pages Battle Rules, Names for the Code and Constants; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
@@ -82,6 +83,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `profiles` + `text/<lang>/profiles` | the faction and the introduction of every character (`profilesData` in `core/lore.js`; see "Stories and lore"): 15 KB compressed with the text. `null` without any |
 | `rules` + `text/<lang>/rules` | the settings that hold in every fight, and which effects have the marks they name (`battleRules` in `core/battlerules.js`; see "Battle Rules"): 22 KB compressed with the text. `null` without `GameCoreConstValue` |
 | `codenames` | the names in `GameCoreConstValue` that the game's program looks for, and which definitions set, read or call them, as numbers in `defs` (`codeNames` in `core/codenames.js`; see "Names for the Code"): 4 KB compressed. It has no texts of the game. `null` without that file |
+| `constants` + `text/<lang>/constants` | every setting of `ConstValueCommon` in its section: value, what it is for, how sure that is and why, values of older versions, what its numbers stand for, and the Trace points of all characters (`constantsPage` in `core/constants.js`; see "Constants"): 22 KB compressed with the text. `null` without that file |
 | `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
@@ -176,7 +178,7 @@ A click on a modifier or an ability must move neither the scrollbars of the list
 
 ## Visitors' storage
 The site may be hosted publicly, so it must not fill visitors' caches. It fetches only what the pages they open need, stores
-nothing in Cache Storage or IndexedDB (in localStorage only the chosen language, in sessionStorage one number), and leaves eviction to the browser's
+nothing in Cache Storage or IndexedDB (in localStorage only the chosen language and whether the page Constants shows its proofs, in sessionStorage one number), and leaves eviction to the browser's
 HTTP cache. Don't add whole-data downloads, service-worker precaching or prefetching beyond what a page reads.
 Known cost: a new data build changes every file's address, so after an update returning visitors fetch again what they open.
 
@@ -298,7 +300,8 @@ folder changes nothing, with these exceptions:
     Season 1's Affixes (`4.6`) and those that Season 2's table lost since (`4.7`); `GridFightSeasonTalent` as `cwSeasonTalentOld`,
     Season 1's Seasonal Advantages, and in every folder with Affixes what tells the version's season (the table only ever has the
     season it is from); `ItemConfig` as `itemOld`, for the item they cost, which had another name and icon (a row that is gone joins as above); and
-    `ItemComefrom` as `itemFromOld`, the sources of items, which come and go one by one ("in the data until version 4.7" on the item's page).
+    `ItemComefrom` as `itemFromOld`, the sources of items, which come and go one by one ("in the data until version 4.7" on the item's page); and `ConstValueCommon` as `constValueOld`, the
+    settings that have another value by now (one that is gone joins as above).
   - *Other files* (configs, abilities, skill pools) are read if no current file has their name.
   - *TextMaps* fill in texts the current ones lack (they are read first, so the current ones win) and may hold just those. A language of which only
     such a folder has texts is none of the site's. The game also gives a text key another text in a
@@ -417,6 +420,10 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
   the whole table. Several occurrences can share a page; one that only moved to another's page is not counted as gone. Under "To look at": new tables with "Rogue" in
   their names (there may be a new kind of thing in a new season), what `core/universe.js` warns of (a mode without a name, columns it can't read), and tasks in
   dialogues that it does not know.
+- **Constants** (2026-12-30): every setting of `ConstValueCommon` is an entry, too, so one that the game takes out stays on the page. One that gets another value is saved as it
+  was, in the folder of the last version that had it (`4.8/ConstValueCommon.json` then has only these rows); a value that is only written in another form (`FloatValue` until 4.1,
+  now `DoubleValue`) is no other value (`sameValue` in `core/constants.js`). Tried from 2.6 to 4.8: it found the eight changes that there were, each in its version, and nothing
+  else. A made-up 5.0 that takes out three settings, changes five and brings seven: all on the page, those without a text in the section that their name is most like.
 - **What it says:** new entries by group; what is gone and kept; new files; new tables that are only like those there and were left out; and "To look at":
   new entries that lack what others have (skills, stats, effects, an enemy's AI file), entries that have less than before or another name, words and fields the
   site's code does not know, hashes without a name, names of abilities and modifiers that no file defines, and what enemies do on their turns that their pages do
@@ -690,6 +697,35 @@ with a key such as `KeyHashShield`. Collected by `core/codenames.js`, shown by `
 - **"nothing in the files"** is about this site's files. A value that is read but that nothing sets is set by the game's program; not so for `ConstKeys`, where it can be a tag that nobody has.
 - **What it does not understand it says**, as Battle Rules does: a name, a group or a call in another form is "not known" (the build prints a warning). Without ability files, `StageConfig`, `JsonEnumDefineConfig` or `MultiplePathAvatarConfig`
   the page says which is missing, and "not known" in place of "nothing in the files".
+
+## Constants
+A page in Mechanics (user, 2026-12-30: "make the Constants page with all of the constants in the file / put the event stuff last"): all settings of `ConstValueCommon.json`, 284 in 4.8, such as the Relic
+limit. Model: `core/constants.js`; texts: `core/constanttexts.js`; page: `ui/constants.js`. It is there when this file is in the data folder. `GameCoreConstValue` is another file; it has pages of its own (above).
+- **Values** come from the file: a number, a text, yes or no, a list, or a map, of which the file only has the last pair and not of what it is ("Costs without an item" in the page's notes). Item IDs link to
+  the item, missions have their name beside them, seconds are also given in minutes or hours. What the numbers of a setting are is in its text (`item`, `mission`, `quest`, `time`); without one its name tells
+  (`…ItemID`, `…MissionID`, `…QuestID`), but only if there is something with each of its IDs. A value in another form is shown as the file has it, with "The site can't read it".
+- **Texts** are written by hand, as the file explains nothing: `GROUPS` has the sections in the order of the page, events last, and for each setting how sure the text is (certain, likely, a guess, not known),
+  what it is for, and why. They come from the user's tests and notes, the game's texts, the files of 2.6 to 4.8, and the installed game, whose interface scripts are not on this site. Each stands on its own (user,
+  2026-12-27: no "The same, …"), never repeats the value, and says its version where it can go out of date. One that is not known can go without a reason (`[N]`; user, 2026-12-30: the two `Gameplay_Savedata_…`).
+- **What a later version brings** needs nothing: a setting without a text is on the page as well, "not known", in the section of the one whose name begins with the most of the same words (`placeOf`); one of a
+  new event under "Other events", one that is like none under "Others". The build and `update_data.mjs` list them ("New constants, which their page shows without a text"); a text in `GROUPS` puts it in its place.
+  One that the game takes out stays, "Only in the files up to Version 4.8". An older value is below the current one, "Until Version 2.7: 240": from the folders of older versions, and those from before them from
+  `EARLIER` (the uploads of 2.6 to 4.8 have eight, and no setting was ever taken out).
+- **Trace points** (user, 2026-12-30: "add the table as smth that auto updates"): below the formula for Traces, folded, what the Traces of every character count for Combat Power at their highest levels, most first.
+  The build works it out (`tracePoints`), nothing of it is written by hand: `Combat_Power_PerSkillTree_Level` × Level × the number of `LevelUpSkillID`, of the highest row of each Trace in `AvatarSkillTreeConfig`
+  (and `…LD`), without trial and event characters and with one of the two Trailblazers. A new character is in it as soon as the tables have it. If the Normal and the Novaflare version of one differ, both are listed
+  (none do in 4.8); a character without such Traces is named below the list; a table that can't be read gives a note in its place and a warning of the build; without the table or the setting there is no list. A
+  formula in `GROUPS` gets a list by its fifth part (`LISTS` in `ui/constants.js`). The rule is from the user's tests in game; which characters were in them is in `TRACES_TESTED`, by hand and with its version.
+- **Combat Power, how sure** (user, 2026-12-30: "update explanations for stuff in the combat power section that we tested"): the texts say what the user's 47 tests in game show for each setting and what they don't cover. `FITS` gives the
+  values with which all 47 come out as they did, the other settings as they are; the numbers are rounded outwards and, like all numbers in these texts, written by hand for 4.8.
+- **The bar at the top** (`selector` in `ui/constants.js`; user, 2026-12-30: "it's only on top and it jumps down / either freeze it on top or put it on the side / prbably freeze it") stays in view while the page
+  scrolls. It has a button for each section, and the one in view is marked (`markSection`: the last section that starts at the bar or above it; after a click the one that was asked for, as the last ones may be too short to
+  get to the top). Up to 1250 px the buttons would take four lines and more, and a dropdown takes their place. `--catbar` is the bar's height: what is scrolled to starts below it (`scroll-margin-top` of the sections and
+  links, not `scroll-padding-top` of the page, with which the browser scrolls when a button of the bar itself gets the focus).
+- **Proofs/Hints** (user, 2026-12-30: "it wouldn't touch the "What is it for" column / it's just there is a lot of text and if someone doesn't want/need it then it can be turned off"): a switch in the bar, off at first (user:
+  "make the proofs/hints unitcked by default"), shows everything of class `proof`: the reasons below "How sure it is", and how the formulas were checked. So a formula in `GROUPS` has what belongs to it (third part) apart from how it was checked (fourth part), and `about`
+  has `text` and `proof`. The row in sight stays where it is, and switching back in the same place returns exactly there (`showProofs`). The browser remembers it (localStorage `hsr-proofs`, only while it is on).
+- **Search:** the page's words include every setting's name, so the search box finds it by any of them.
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").

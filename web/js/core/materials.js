@@ -14,12 +14,14 @@ import {itemsByID, STARS} from './items.js';
 import {farmData} from './farm.js';
 
 const TYPE={AvatarRank:'ascension',WeeklyMonsterDrop:'traces'};
+/* a character of the game, not one that only a trial or an event has */
+const playable=e=>e.group==='Characters'&&!/^(Trial|Event)$/.test(e.sub);
 /* made by the build: {kindOf(item ID), own: character -> kind -> [[item, how many]], from: item -> the kind of stage that gives it} */
 function upgrades(){
   const item=itemsByID(),from=new Map(),own=new Map();
   for(const key of ['shadow','eow'])for(const s of (farmData(key)||{stages:[]}).stages)for(const l of s.levels)for(const [id] of l.gives.mats)from.set(id,key);
   const kindOf=id=>{const k=TYPE[(item.get(id)||{}).ItemSubType];return k==='traces'&&from.get(id)!=='eow'?undefined:k};
-  for(const e of S.ents)if(e.group==='Characters'&&!/^(Trial|Event)$/.test(e.sub))own.set(e.id,{ascension:[],traces:[]});
+  for(const e of S.ents)if(playable(e))own.set(e.id,{ascension:[],traces:[]});
   const add=(who,kind,costs)=>{const l=own.get(who)?.[kind];if(l)for(const {ItemID:id,ItemNum:n} of costs||[])if(kindOf(id)===kind){const x=l.find(y=>y[0]===id);if(x)x[1]+=n||0;else l.push([id,n||0])}};
   for(const r of rows('avatarPromo'))add(r.AvatarID,'ascension',r.PromotionCostList);
   /* Novaflare's traces (EnhancedID) are there instead of the others, at the same cost */
@@ -53,4 +55,4 @@ function materialsData(){
   }
   return Object.keys(of).length?{items,of}:null;
 }
-export {neededBy, materialsData};
+export {playable, versionReader, neededBy, materialsData};
