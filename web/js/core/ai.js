@@ -487,4 +487,4 @@ function aiOf(en,skills){
   return out;
 }
 
-export {numOf, keyOf, nameOf, holds, typeOf, newChoices, stepsIn, whoOf, isSelf, anyway, namesOf, positionOf, ONE_MORE, not, condOf, testsIn, setOf, endsOf, condsOf, decisionsOf, partsOf, numbersOf, prune, nosOf, rowsOf, thenOf, after, phasesOf, hasAi, aiKey, aiFileOf, aiOf};
+export {numOf, keyOf, nameOf, opOf, holds, typeOf, newChoices, stepsIn, whoOf, isSelf, anyway, namesOf, positionOf, ONE_MORE, not, condOf, testsIn, setOf, endsOf, condsOf, decisionsOf, partsOf, numbersOf, prune, nosOf, rowsOf, thenOf, after, phasesOf, hasAi, aiKey, aiFileOf, aiOf};

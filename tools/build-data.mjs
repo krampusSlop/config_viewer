@@ -134,7 +134,7 @@ async function build(id,tmp,log){
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','constValueOld','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
-    'oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
+    'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
@@ -364,6 +364,8 @@ async function build(id,tmp,log){
     if(odd.length)log('warning: ConstValueCommon: not read, the page Constants says so: '+odd.join(', '));
     const t=x&&x.traces;if(t&&!t.by.length)log('warning: AvatarSkillTreeConfig: the Trace points not read, the page Constants says so');
     else if(t&&t.none.length)log('AvatarSkillTreeConfig: characters without a Trace that levels up a skill, which the page Constants lists: '+t.none.join(', '))}
+  /* the points that a fight counts (core/battlescore.js) */
+  {const x=(await imp('battlescore.js')).scoring();write('scoring',x);writeText('scoring',x||{})}
   /* what enemies do on their turns (core/aiscan.js): a piece for each enemy, one for all with the same; the texts, only names of effects, of all
      in one file. aiAt: entry -> piece */
   const aiAt=new Map();

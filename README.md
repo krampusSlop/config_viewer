@@ -57,6 +57,10 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
      Wars), memosprites and battle events; points that depend on it are "?".
    - "New constants, which their page shows without a text": they are on the page Mechanics: Constants as "not known", until they have a text in
      `GROUPS` in `web/js/core/constanttexts.js`.
+   - "New scoring groups of which the page Scoring can't say what fights they are for": they are on the page Mechanics: Scoring with the kind of
+     their stages, until they have their mode in `MODE` in `web/js/core/battlescore.js`.
+   - "New in how points are counted, and shown on the page Scoring as the files have it": the same page shows these names of the files until
+     `web/js/ui/battlescore.js` has words for them.
    - "New tables with “Rogue” in their names": maybe a new season of Divergent Universe with something of its own (Season 3
      brought Masks and Miracles). Its Blessings, Equations, Curios and Occurrences show by themselves; what is in the new
      tables needs code (`web/js/core/universe.js`).

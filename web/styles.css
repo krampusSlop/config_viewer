@@ -238,6 +238,12 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 .ordertable{width:100%;table-layout:fixed}.ordertable td{max-width:none}.ordertable :is(td,th){width:24%;overflow-wrap:anywhere}.ordertable :is(td,th):first-child{width:28%}.steptable :is(td,th):first-child,.tagtable :is(td,th):first-child{width:18%}.steptable :is(td,th):nth-child(2){width:26%}.tagtable :is(td,th):nth-child(2){width:36%}.steptable tr.on td{background:var(--accent-bg)}
 @media (max-width:760px){#main .ordertable,.ordertable>tr,.ordertable>tr>td{display:block;width:auto}.ordertable>tr.aphead{display:none}.aitable.ordertable>tr>td{border-bottom:0;padding:3px 0}.aitable.ordertable>tr{border-bottom:1px solid var(--line);padding:4px 0}.ordertable>tr>td:nth-child(n){width:auto}
   .ordertable [data-head]::before{content:attr(data-head);display:block;color:var(--mute);font-size:12px}.kinds li{font-size:11px}}
+@media (min-width:761px){
+  .scoregroups :is(td,th):nth-child(n){width:16%}.scoregroups :is(td,th):first-child{width:9%}.scoregroups :is(td,th):last-child{width:59%}.scoregroups .cwpart td{width:auto}.scorecases :is(td,th):nth-child(n){width:auto}.scorecases :is(td,th):first-child{width:44%}
+  .scoresteps :is(td,th):first-child{width:44%}.scoresteps :is(td,th):last-child{width:56%}.scorenames :is(td,th):first-child{width:28%}.scorenames :is(td,th):nth-child(2){width:26%}.scorenames :is(td,th):last-child{width:46%}
+  .scoreach :is(td,th):first-child{width:9%}.scoreach :is(td,th):nth-child(2){width:24%}.scoreach :is(td,th):nth-child(3){width:41%}.scoreach :is(td,th):last-child{width:26%}.scorelost :is(td,th):first-child{width:9%}.scorelost :is(td,th):last-child{width:91%}
+}
+.scorerule{margin:8px 0;scroll-margin-top:8px}.scorepart{margin:6px 0 16px}.scorepart table{margin:8px 0}.scorecases th .mono{display:inline-block;max-width:100%}
 
 /* Simulated and Divergent Universe (ui/universe.js): the modes, one line for each of the two; texts by level; the dialogues, a choice in each other's */
 .unimode{width:100%;margin:0 0 8px;padding:4px 8px}

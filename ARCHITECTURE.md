@@ -11,6 +11,7 @@
   `battlerules` (build only) reads the settings that hold in every fight; see "Battle Rules";
   `codenames` (build only) collects the names that the game's program looks for itself, and what uses them; see "Names for the Code";
   `constants` (build only) puts the settings of `ConstValueCommon` together with what they are for (`constanttexts`, the texts); see "Constants";
+  `battlescore` (build, but for the names of the modes) finds what gives points in the fights that count some; see "Scoring" (`ui/scoring.js` is something else: the points that autoplay goes by);
   `universe` (build, but for the functions at its end) makes the entries of Simulated and Divergent Universe; see the chapter of that name;
   `remote` (browser only) loads data on demand; `state` holds `S`; `text` reads tables and the TextMap.
   Some `core` files still import view helpers from `ui` (they build elements); they only run in the browser. But the data build
@@ -24,7 +25,7 @@
   guides, Expected Profit), `cwtables` (Store Items, the characters' special tables), `cwadvantages`
   (the Advantage Layout).
   The Abilities tab: `ability`, and `deflist` for where its list stands and how it scrolls; see "The list on the Abilities tab".
-  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules`, `codenames` and `constants` for the pages Battle Rules, Names for the Code and Constants; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`.
+  Mechanics pages (tables of the game's rules): `mechanics`, and `battlerules`, `codenames`, `constants` and `battlescore` for the pages Battle Rules, Names for the Code, Constants and Scoring; a new one needs an entry in `core/mechanics.js` and a page in `ui/mechanics.js`, and if it has a data file of its own, a loader in `core/remote.js`.
   Items: `items` (an item's page, the table of all items, their part of the sidebar and of the home page); see "Items" below.
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
@@ -84,6 +85,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `rules` + `text/<lang>/rules` | the settings that hold in every fight, and which effects have the marks they name (`battleRules` in `core/battlerules.js`; see "Battle Rules"): 22 KB compressed with the text. `null` without `GameCoreConstValue` |
 | `codenames` | the names in `GameCoreConstValue` that the game's program looks for, and which definitions set, read or call them, as numbers in `defs` (`codeNames` in `core/codenames.js`; see "Names for the Code"): 4 KB compressed. It has no texts of the game. `null` without that file |
 | `constants` + `text/<lang>/constants` | every setting of `ConstValueCommon` in its section: value, what it is for, how sure that is and why, values of older versions, what its numbers stand for, and the Trace points of all characters (`constantsPage` in `core/constants.js`; see "Constants"): 22 KB compressed with the text. `null` without that file |
+| `scoring` + `text/<lang>/scoring` | the points that some fights count: the groups with their stages and events, the rules, what each gives points for, in which numbers and with which conditions, and the marks that enemies have for it (`scoring` in `core/battlescore.js`; see "Scoring"): 20 KB compressed with the text. `null` without both tables, `ScoringGroup` and `ScoringConfig` |
 | `universe/index` + `text/<lang>/universe/index` | the entries of Simulated and Divergent Universe (`universeFiles` in `core/universe.js`): one list per field, their names, the modes and the groups of the lists. Loaded when the section is opened; its entries then join `S.ents` (`makeUniverse` in `core/remote.js`). 38 KB compressed. `boot` has only how many there are and the categories of the newest season (`universe`), for the home page |
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
@@ -245,7 +247,7 @@ folder changes nothing, with these exceptions:
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment, GridFightBackSkillExtraDesc,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
   reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js`, `core/drops.js` and
-  `core/universe.js` read). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  `core/universe.js` read, and `ScoringGroup`, `ScoringConfig`, AchievementData and the tables of events of `core/battlescore.js`). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give,
   `cwSupplies`, what every run starts with, and `cwNpcQuest`, the quests that count NPCs. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -269,6 +271,9 @@ folder changes nothing, with these exceptions:
   (`PARAM_TABLES` in `classify.js`, build only, all optional).
 - **Configs** of characters, monsters, servants and Battle Events are found by the file name their table row points to
   (`JsonPath`, `JsonConfig`, `Config`): they keep their names too, in any folder.
+- **Points of fights** (user, 2026-12-31; all optional, see "Scoring"): known by their names (`SCORING_TABLES` in `classify.js`): `ScoringGroup`, `ScoringConfig`, and only for names `AchievementData`
+  and the tables of events that lead from a stage to its event (`FantasticStoryBattleID`, `ActivityRogueAreaConfig`, `StrongChallengeStage`, `ActivityTelevisionLevel`, `ActivityTelevisionStage`,
+  `EvolveBuildConstValueCommon`, `EvoBdSCConstValueCommon`).
 - **What enemies do on their turns** (user, 2026-12-24; all optional, see "Enemies' turns"): found by content.
   - *AI files* (`Config/ConfigAI/…`; an `AIName` and a `DecisionList`): each keeps its name, as `AIPath` of MonsterTemplateConfig or `OverrideAIPath` of MonsterConfig
     gives it. An enemy whose file is not there lacks the three tabs, and nothing else changes.
@@ -726,6 +731,24 @@ limit. Model: `core/constants.js`; texts: `core/constanttexts.js`; page: `ui/con
   "make the proofs/hints unitcked by default"), shows everything of class `proof`: the reasons below "How sure it is", and how the formulas were checked. So a formula in `GROUPS` has what belongs to it (third part) apart from how it was checked (fourth part), and `about`
   has `text` and `proof`. The row in sight stays where it is, and switching back in the same place returns exactly there (`showProofs`). The browser remembers it (localStorage `hsr-proofs`, only while it is on).
 - **Search:** the page's words include every setting's name, so the search box finds it by any of them.
+
+## Scoring
+A page in Mechanics (user, 2026-12-31: "let's just make a Scoring page in mechanics / use both of these tables together"): the points that fights count, as in Pure Fiction, Apocalyptic Shadow and events. Model:
+`core/battlescore.js` (its first comment has the fields of the piece); page: `ui/battlescore.js`. It is there when `ScoringGroup` or `ScoringConfig` is in the data folder.
+- **What belongs together:** `StageConfig.BattleScoringGroup` names a group; `ScoringGroup` has what the fight shows (`ScoreName`) and the rules of the group; `ScoringConfig` has the ability of a rule. The points are in the
+  abilities: a task `SetBattleScoringItem` names the rule that it gives points to. All abilities are searched for it, as some give points to the rule of another one.
+- **How it is read:** for every effect with that task: when it gives points, under which conditions, how many (the formula), whom it is on (the `AddModifier` that brings it), and where each number in the formula
+  comes from. What numbers are at the start depends on the enemy in most rules; `casesOf` goes through all ways that the tasks can take and `shortest` makes them the fewest rows that say the same, tried out for every
+  combination of what they ask. What a number is ("points for its defeat") goes by how the formulas use it (`rolesOf`), not by its name; for some effects of 4.8 it is written by hand (`ABOUT` in `ui/battlescore.js`).
+- **"nothing in the files gives it a value":** no definition that can reach the number sets it (`others`: also those that name the effect, and the other effects of its ability). So the game's program has to do it, as with
+  the points for an enemy's HP in Excessive Conversion (rule 90012).
+- **Where a group is used:** endgame rotations by their stages; events by the tables that lead from a stage or a group to the event (`eventNames`). The modes built on Simulated Universe share one kind of stage, so which
+  of them a group is for is written by hand (`MODE` in `core/battlescore.js`; user, 2026-12-31: Conversion Data "is for Divergent Universe Conversion domains"). A later group with the same words is of the same mode; any
+  other is shown with the kind of its stages.
+- **Rules for achievements:** the first rules have the IDs of achievements and give no points; an ability reports them with `SetBattleAchievement`. Name and text: `BattleAchievement` → `FinishWay` → `QuestData` → `AchievementData`.
+- **What a later version brings** needs nothing: groups and rules, their conditions, cases and formulas are read from the files, and an event, a condition or a value without words is shown as the files have it. `update_data.mjs`
+  lists new groups that `MODE` lacks and new kinds of conditions. A group or a rule that the game takes out stays, with the note of its last version (no version from 2.6 to 4.8 took one out).
+- **What is missing it says:** without one of the two tables, `StageConfig` or the ability files there is a note and the rest of the page.
 
 ## Items
 A group of the Viewer (user, 2026-12-22: "add an Item section to the viewer, it should have the rarities, max held, descriptions, ids etc.").

@@ -19,6 +19,7 @@ import {autoplayMechanics} from './autoorder.js';
 import {battleRulesPage} from './battlerules.js';
 import {codeNamesPage} from './codenames.js';
 import {constantsPage} from './constants.js';
+import {battleScorePage} from './battlescore.js';
 
 /* a link to one of these pages; only its text when the page is not there */
 function mechanicLink(id,label){
@@ -145,8 +146,8 @@ function trailblazeLevels(){
     source('PlayerLevelConfig','RewardData',...last.Convert?['ConstValueCommon']:[]));
 }
 const PAGE={
-  'battle-rules':battleRulesPage,'voracity-corrosion':corrosionPage,'trailblaze-level':trailblazeLevels,autoplay:autoplayMechanics,'names-for-the-code':codeNamesPage,constants:constantsPage,
+  'battle-rules':battleRulesPage,'voracity-corrosion':corrosionPage,'trailblaze-level':trailblazeLevels,autoplay:autoplayMechanics,'names-for-the-code':codeNamesPage,scoring:battleScorePage,constants:constantsPage,
   'break-level-multiplier':()=>levelTable('breakDamage','BreakBaseDamage','The multiplier for each level of the attacker, which is used in Break and Super Break damage calculation.','AvatarBreakDamage'),
   'elation-level-multiplier':()=>levelTable('elationDamage','ElationBasicLevelDamage','The multiplier for each level of the attacker, which is used in Elation damage calculation.','ElationBasicLevelDamage')};
 const mechanicsPage=en=>h('div',{class:'mechanics'},PAGE[en.id]());
-export {mechanicLink, mechanicsPage};
+export {mechanicLink, stagePlaces, mechanicsPage};

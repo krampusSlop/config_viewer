@@ -50,6 +50,8 @@ const LOADERS={
   async rules(){const [x,t]=await Promise.all([getJson('rules'),getJson(`text/${lang}/rules`)]);addText(t);return x},
   /* the names that the game's program looks for (core/codenames.js); null without the file */
   codenames:()=>getJson('codenames'),
+  /* the points that fights count (core/battlescore.js); null without its tables */
+  async scoring(){const [x,t]=await Promise.all([getJson('scoring'),getJson(`text/${lang}/scoring`)]);addText(t);return x},
   /* the settings of ConstValueCommon with what they are for (core/constants.js); null without the file */
   async constants(){const [x,t]=await Promise.all([getJson('constants'),getJson(`text/${lang}/constants`)]);addText(t);return x},
   /* the factions and introductions of the characters (core/lore.js) */

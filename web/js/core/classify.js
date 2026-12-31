@@ -15,6 +15,10 @@ const STAGE_TABLES={StageConfig:'stage',StageInfiniteGroup:'infGroup',StageInfin
   ActivityVoracityInvasionBuf:'invasionSupport',
   /* level multipliers and Trailblaze Levels (ui/mechanics.js) */
   AvatarBreakDamage:'breakDamage',ElationBasicLevelDamage:'elationDamage',PlayerLevelConfig:'playerLevel'};
+/* the points that a fight counts (core/battlescore.js): its two tables, and for the names of where that is the tables with the fights of an event, the settings of
+   events that name a scoring group, and the achievements */
+const SCORING_TABLES={ScoringGroup:'scoringGroup',ScoringConfig:'scoringRule',FantasticStoryBattleID:'stageEvent',ActivityRogueAreaConfig:'stageEvent',StrongChallengeStage:'stageEvent',ActivityTelevisionLevel:'stageEvent',ActivityTelevisionStage:'stageEvent',
+  EvolveBuildConstValueCommon:'eventConst',EvoBdSCConstValueCommon:'eventConst',AchievementData:'achievement'};
 /* what belongs to the items (core/items.js); the item tables themselves are found by their layout, below. RelicConfig: the set of
    each relic piece */
 const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemComefrom:'itemFrom',RelicConfig:'relicItem',StaminaSaleConfig:'staminaSale',TextJoinConfig:'textJoin',TextJoinItem:'textJoinItem',
@@ -192,6 +196,7 @@ function classify(name,d){
     if(has('ElationSkillID'))return 'elationSkill';
     /* stage and endgame tables: several share a shape, so they are matched by exact file name */
     if(Object.hasOwn(STAGE_TABLES,table))return STAGE_TABLES[table];
+    if(Object.hasOwn(SCORING_TABLES,table))return SCORING_TABLES[table];
     if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
     if(Object.hasOwn(ITEM_TABLES,table))return ITEM_TABLES[table];
     if(Object.hasOwn(LORE_TABLES,table))return LORE_TABLES[table];
@@ -245,4 +250,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, UNIVERSE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};
+export {STAGE_TABLES, SCORING_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, UNIVERSE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};

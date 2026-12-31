@@ -34,7 +34,7 @@ import {fileURLToPath} from 'node:url';
 import {ROOT,config,walk} from './config.mjs';
 import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj,xxh64} from '../web/js/core/decode.js';
-import {STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
+import {STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
 import {COLUMNS} from '../web/js/core/universe.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 import {modeOf} from '../web/js/core/endgame.js';
@@ -49,6 +49,7 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
    as it takes some seconds; unread: kinds in the rules of autoplay that its pages have no words for -> the rules; start: the tasks a fight begins with;
+   counted: events, conditions and values in how points are counted -> the rules, unplaced: scoring groups of which nothing says what they are for;
    farmTypes: the kinds of farming stages that the site does not know (core/farm.js); of Simulated and Divergent Universe (core/universe.js) absent:
    {files, rows: [table, field, value]} that its pages look for in vain, noted: what the site's code can't place, tasks: those of dialogues that it
    does not know -> the entries */
@@ -95,6 +96,13 @@ async function readFolder({dir,turns}){
   const more=items.itemMore();for(const {row} of items.itemRows())entry('Items',row.ID,gameName(row.ItemName),[row],filled(more(row)));
   /* the settings of the whole game (core/constants.js) */
   for(const r of rows('constValue'))entry('Constants',r.ConstValueName,r.ConstValueName,[r],[]);
+  /* the groups and rules of points (core/battlescore.js); unplaced: the groups of which nothing says what fights they are for; counted: what they ask for -> the rules */
+  const {scoring,kindsIn,unplaced}=await core('battlescore'),counts=scoring(),counted=counts?kindsIn(counts):new Map(),loose=[];
+  if(counts){
+    const row=new Map(rows('scoringGroup').map(r=>[r.ScoringGroupID,r]));
+    for(const g of counts.groups){if(!g.none)entry('Scoring groups',g.id,gameName(g.name),[row.get(g.id)],filled({rules:g.rules,stages:Object.keys(g.stages),event:g.events}));if(unplaced(counts,g))loose.push(String(g.id))}
+    for(const r of rows('scoringRule'))entry('Scoring rules',r.ScoringID,r.AbilityName,[r],filled({points:(counts.rules[r.ScoringID]||{}).parts,achievement:(counts.rules[r.ScoringID]||{}).achievements}));
+  }
   /* endgame rotations: also the rows that their pages read and that no other entry has, as enemies have theirs: stages, waves, buffs, dates, … */
   const T=tablesIn([...S.files].map(([f,{d}])=>[f,d])),{rowsOf}=reader(T,new Set(rows('beConfig').map(r=>r.BattleEventID))),idOf=new Map(Object.entries(tables).map(([f,t])=>[stem(f),t.id])),reads=new Map();
   for(const r of rotationsIn(T)){
@@ -145,7 +153,7 @@ async function readFolder({dir,turns}){
   for(const e of S.ents)for(const p of pointsOf(e))for(const [k,q] of Object.entries(pointsIn(p))){for(const n of rulesIn(q))if(!p.own[n]&&!p.rules[n])lacking.add(n);for(const y of [...unknownInAbility(q),...['AIUltraSkillPriority','AISkillPrecheckPriority'].flatMap(f=>{const w=q[f]??(q.ComplexSkillAIPreCheck||{})[f];return w&&priority(f)[w]===undefined?[f+': '+w]:[]})])add(unread,y,stem(p.path)+' '+k)}
   for(const [n,rule] of S.aiScores)for(const x of unknownIn(rule,priority('AIUpperGroupPriority')))add(unread,x,n);
   if(typeWritten())add(unread,'InBattleBindingType: StageAbility is written out now, so a buff without a type may join a fight in another step','web/js/core/autoplay.js');
-  return {entries,tables,hashes,failed,lacking,unknown,unread,start:startTasks(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
+  return {entries,tables,hashes,failed,lacking,unknown,unread,counted,unplaced:loose,start:startTasks(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -214,7 +222,7 @@ function placeFor(p){
   }
   return (([...places].sort((a,b)=>b[1]-a[1])[0]||[d])[0]+'/'+base(p)).replace(/^\/+/,'');
 }
-const KNOWN=new Set([STAGE_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
+const KNOWN=new Set([STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
 /* the word that the names of all endgame modes' tables begin with: Challenge */
 const ENDGAME=Object.values(MODE).map(m=>m.tables).reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i)});
 /* and those of Simulated and Divergent Universe: each season of the latter brought its own tables, beside those that all have */
@@ -464,6 +472,8 @@ check('New tasks in dialogues of the Universe, which their pages name as unknown
 check('Used by abilities, but defined in none of the game’s files',[...after.lacking].filter(n=>!start.lacking.has(n)));
 check('New in what enemies do on their turns, and not known to their pages, which show it as the files have it or name it as unsure',[...after.unknown].filter(([x])=>!start.unknown.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
 check('New in the rules of autoplay, and shown as the files have it',[...after.unread].filter(([x])=>!start.unread.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
+check('New scoring groups of which the page Scoring can’t say what fights they are for (MODE in web/js/core/battlescore.js)',after.unplaced.filter(x=>!start.unplaced.includes(x)));
+{const words=new Set(fs.readFileSync(path.join(ROOT,'web/js/ui/battlescore.js'),'utf8').match(/\w+/g));check('New in how points are counted, and shown on the page Scoring as the files have it',[...after.counted].filter(([x])=>!start.counted.has(x)&&!words.has(x)).map(([x,l])=>x+' (rule '+some([...l],3)+')'))}
 check('New tasks at the start of a fight; one that brings something into it needs a word in STEP (web/js/core/autoplay.js)',after.start.filter(x=>!start.start.includes(x)));
 check('Files that could not be read',after.failed);
 if(todo.length){say('\nTo look at:');for(const [t,l] of todo)say('  '+t+(l.length>1?' ('+num(l.length)+')':'')+': '+some(l,8))}
