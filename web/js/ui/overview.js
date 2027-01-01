@@ -86,7 +86,7 @@ function overview(en){
     if(cr.monsters.length)f('Created by monsters',h('span',null,cr.monsters.map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},entityLink(x.en))])));
     const defs=uniqueBy(cr.defs,d=>d.name);
     if(defs.length)f('Created in',h('span',null,defs.map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
-    if(!cr.monsters.length&&!defs.length)f('Created by',h('span',{class:'mute'},'no fixed EventID for it in the abilities (it may be created by a stage, or by an ID from a parameter)'));
+    if(!cr.monsters.length&&!defs.length)f('Created by',h('span',{class:'mute'},'no CreateBattleEvent task in the abilities has its ID (it may be created by a stage, by an ID from a parameter, or by another kind of task)'));
     /* in which step of the start of a fight, before or after the characters (user, 2026-12-26) */
     if(hasJoins())facts.push(h('dt',{class:'add'},'Joins the fight'),h('dd',{class:'add joinlines'},joinLines(en.id)));
   }

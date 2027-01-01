@@ -16,6 +16,7 @@ import {pathName, elementName, tableData} from './format.js';
 import {abilitiesTab, folded} from './ability.js';
 import {itemLink} from './items.js';
 import {render} from './app.js';
+import {sideSwitch, syncSwitches, keepInSight} from './sidebar.js';
 import {afterRender} from './router.js';
 
 const TITLE='Simulated Universe and Divergent Universe',TABS=[['overview','Overview'],['abilities','Abilities']];
@@ -167,17 +168,23 @@ function renderUniList(){
       /* all modes together have over 3,000 entries: a group is filled when it opens */
       const fill=()=>{if(sec.children.length<2)sec.append(...list.map(e=>h('button',{class:'item'+(S.mode==='uni'&&e===S.sel?' on':''),title:'ID '+e.id,onclick:()=>openUni(e)},imgEl(e.icon,'','thumb'),e.label,same(e)?h('span',{class:'mute small'},' '+e.id):null,modeTag(e))))};
       if(was)fill();
-      sec.addEventListener('toggle',()=>{if(sec.open)fill();if(!q&&sec.open!==was){was=sec.open;S.uniOpen[key]=sec.open}});
+      sec.addEventListener('toggle',()=>{if(sec.open)fill();if(!q&&sec.open!==was){was=sec.open;S.uniOpen[key]=sec.open;syncSwitches()}});
       box.append(sec);
     }
   }
   if(q&&!any)box.append(h('p',{class:'mute small'},'No name or ID matches “'+$('search').value.trim()+'” in '+longName(uniMode())+'. ',h('button',{class:'link',onclick:uniSearch},'Search descriptions and dialogues too'),'.'));
   side.scrollTop=top;
 }
-/* opens one group in the sidebar and shuts the others */
-function showGroup(kind,tab){
-  S.uniOpen=Object.fromEntries(uniInfo().tabs.map(t=>[t.kind+'-'+t.tab,t.kind===kind&&t.tab===tab]));renderUniList();
-  const g=document.getElementById(groupId(kind,tab));if(g)g.scrollIntoView({block:'start'});
+/* opens groups of a category in the sidebar and shuts the others */
+function showGroups(kind,tabs){
+  S.uniOpen=Object.fromEntries(uniInfo().tabs.map(t=>[t.kind+'-'+t.tab,t.kind===kind&&tabs.includes(t.tab)]));renderUniList();syncSwitches();
+  const g=document.getElementById(groupId(kind,tabs[0]));if(g)g.scrollIntoView({block:'start'});
+}
+function showGroup(kind,tab){showGroups(kind,[tab])}
+/* shuts them again. Only what is open stays noted, so that an entry's page opens its own group as before */
+function hideGroups(kind,tabs){
+  const shut=new Set(tabs.map(t=>kind+'-'+t));
+  S.uniOpen=Object.fromEntries(Object.entries(S.uniOpen).filter(([k,open])=>open&&!shut.has(k)));renderUniList();syncSwitches();keepInSight(groupId(kind,tabs[0]));
 }
 
 /* ----- tables ----- */
@@ -267,9 +274,9 @@ function uniHome(){
   const mode=uniMode();
   if(KINDS.includes(S.uniView))return kindHome(S.uniView);
   const M=mode===ALL_MODES?null:modeOf(mode),kinds=KINDS.map(k=>[k,entriesOf(k)]).filter(x=>x[1].length),go=k=>()=>openUni(null,false,k);
-  const card=([k,l])=>{const same=twice(l);return h('section',{class:'card'},h('h3',null,h('button',{class:'link',onclick:go(k)},KIND[k].title)),h('div',{class:'mute small'},plural(l.length,'entry','entries')),
+  const card=([k,l])=>{const same=twice(l),tabs=tabsOf(k).map(t=>t.tab).filter(t=>l.some(e=>e.un.tab===t));return h('section',{class:'card'},h('h3',null,h('button',{class:'link',onclick:go(k)},KIND[k].title)),h('div',{class:'mute small'},plural(l.length,'entry','entries')),
     h('div',null,l.slice(0,6).map(e=>h('button',{class:'item',onclick:()=>openUni(e)},imgEl(e.icon,'','thumb'),e.label,same(e)?h('span',{class:'mute small'},' '+e.id):null,modeTag(e)))),
-    h('button',{class:'link small',onclick:()=>showGroup(k,l[0].un.tab)},'Show them in the sidebar'))};
+    sideSwitch(()=>tabs.every(t=>!!S.uniOpen[k+'-'+t]),open=>open?showGroups(k,tabs):hideGroups(k,tabs)))};
   return h('div',null,h('h2',null,TITLE),modePicker(),
     h('p',{class:'mute'},(M?withSeason(M):longName(mode))+'. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:uniSearch},'search page'),', also in descriptions and dialogues.'),
     h('nav',{class:'chips cwcats','aria-label':'Categories'},kinds.map(([k,l])=>h('button',{title:'All of '+longName(mode)+', in a table',onclick:go(k)},KIND[k].title,h('span',{class:'mute'},' '+l.length)))),

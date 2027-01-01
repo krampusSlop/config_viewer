@@ -42,4 +42,19 @@ function renderList(){
   side.scrollTop=top;
 }
 
-export {GROUPS, renderList, PREVIEW};
+/* The switch on the cards of the overviews (the home page's, Currency Wars', Universe's): "Show all in the sidebar" opens the card's groups there and
+   closes the others, "Show fewer in the sidebar" takes that back (user, 2027-01-01, on Currency Wars: "there is no Show fewer"). The sidebars call
+   syncSwitches() when a group is opened or closed there, so the words always fit */
+const sideSwitch=(isOpen,change)=>{
+  const b=h('button',{class:'link small sideswitch',onclick:()=>change(!isOpen())});
+  b.sync=()=>{b.textContent=(isOpen()?'Show fewer':'Show all')+' in the sidebar'};
+  b.sync();return b;
+};
+const syncSwitches=()=>{for(const b of document.querySelectorAll('.sideswitch'))b.sync()};
+/* after a long group was closed: its heading back in sight, without moving the page */
+function keepInSight(id){
+  const g=document.getElementById(id),side=$('list').parentElement;if(!g)return;
+  const d=g.getBoundingClientRect().top-side.getBoundingClientRect().top;if(d<0||d>side.clientHeight-30)side.scrollTop+=d;
+}
+
+export {GROUPS, renderList, PREVIEW, sideSwitch, syncSwitches, keepInSight};

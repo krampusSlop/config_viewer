@@ -14,6 +14,7 @@ import {gameText, termsOf, termIds, openEntity, withTerms, withLack, paramLine, 
 import {abilitiesTab, levelPicker, showDef} from './ability.js';
 import {withIcon} from './images.js';
 import {render, rememberBox} from './app.js';
+import {sideSwitch, syncSwitches, keepInSight} from './sidebar.js';
 import {afterRender} from './router.js';
 import {KIND, KINDS, KIND_TABS, PLANES} from '../core/cwmore.js';
 import {kindEnts, kindById} from '../core/cw.js';
@@ -143,7 +144,7 @@ function renderCwList(){
       let was=tabOpen(tab,q);
       const sec=h('details',{class:'grp cwgrp',id:'cwgrp-'+tab,open:was},h('summary',{class:'cap'},name+' ('+items.length+')'));
       /* only a change counts: a section made open also fires "toggle" */
-      sec.addEventListener('toggle',()=>{if(!q&&sec.open!==was){was=sec.open;S.cwOpen[tab]=sec.open}});
+      sec.addEventListener('toggle',()=>{if(!q&&sec.open!==was){was=sec.open;S.cwOpen[tab]=sec.open;syncSwitches()}});
       for(const e of items)sec.append(h('button',{class:'item'+(S.mode==='cw'&&e===S.sel?' on':''),title:'ID '+shownId(e),onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label,e.sub?h('span',{class:'mute small'},' '+e.sub):null,seasonTag(e)));
       box.append(sec);
     }
@@ -184,7 +185,7 @@ function renderCwList(){
     if(shown.length){
       let was=tabOpen('plot',q);
       const sec=h('details',{class:'grp cwgrp',id:'cwgrp-plot',open:was},h('summary',{class:'cap'},'All Plot Armors ('+shown.length+')'));
-      sec.addEventListener('toggle',()=>{if(!q&&sec.open!==was){was=sec.open;S.cwOpen.plot=sec.open}});
+      sec.addEventListener('toggle',()=>{if(!q&&sec.open!==was){was=sec.open;S.cwOpen.plot=sec.open;syncSwitches()}});
       for(const e of shown)sec.append(h('button',{class:'item'+(S.mode==='cw'&&e===S.sel?' on':''),title:'ID '+e.id+(e.sub?' · '+e.sub:''),onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label));
       box.append(sec);
     }
@@ -198,10 +199,15 @@ function renderCwList(){
 }
 
 /* ----- landing pages ----- */
-/* opens one sidebar group (an equipment tab, a cost, or "plot": All Plot Armors) and closes the others */
-function showGroup(tab){
-  S.cwOpen=Object.fromEntries([...CW_TABS,...COST_TABS,['plot'],...KIND_TABS].map(([t])=>[t,t===tab]));renderCwList();
-  const g=document.getElementById('cwgrp-'+tab);if(g)g.scrollIntoView({block:'start'});
+/* opens groups in the sidebar (an equipment tab, a cost, "plot": All Plot Armors, all of a category's) and closes the others */
+function showGroups(tabs){
+  S.cwOpen=Object.fromEntries([...CW_TABS,...COST_TABS,['plot'],...KIND_TABS].map(([t])=>[t,tabs.includes(t)]));renderCwList();syncSwitches();
+  const g=document.getElementById('cwgrp-'+tabs[0]);if(g)g.scrollIntoView({block:'start'});
+}
+function showGroup(tab){showGroups([tab])}
+/* closes them again. Only what is open stays noted, so that an entry's page opens its own group as before */
+function hideGroups(tabs){
+  S.cwOpen=Object.fromEntries(Object.entries(S.cwOpen).filter(([t,open])=>open&&!tabs.includes(t)));renderCwList();syncSwitches();keepInSight('cwgrp-'+tabs[0]);
 }
 function cwHome(){
   if(!cwEnts().length)return h('div',null,h('h2',null,'Currency Wars'),h('div',{class:'note'},'The data folder has no Currency Wars tables (GridFightEquipment, GridFightItems, GridFightSeasonItem, GridFightSpotLight, …).'));
@@ -217,19 +223,20 @@ function cwHome(){
   const go=view=>()=>openCw(null,false,view),title=(view,name,n)=>h('h3',n?{class:'plothead'}:null,h('button',{class:'link',onclick:go(view)},name),n?h('span',{class:'mute small'},' '+n):null);
   const categories=[['chars','Characters',chars],servants,['equipment','Equipment',all],['plot','Plot Armor',plots],...kinds].filter(x=>x[2].length);
   const sample=list=>h('div',null,list.slice(0,6).map(e=>h('button',{class:'item',onclick:()=>openCw(e)},imgEl(e.icon,'','thumb'),e.label,seasonTag(e))));
-  const sidebar=tab=>h('button',{class:'link small',onclick:()=>showGroup(tab)},'Show all in the sidebar');
+  const sidebar=tabs=>sideSwitch(()=>tabs.every(t=>tabOpen(t)),open=>open?showGroups(tabs):hideGroups(tabs));
   /* one card per group of a category (a cost, an index tab), or per category */
-  const group=([tab,name],list,order)=>{const l=list.filter(e=>e.cw.tab===tab).sort(order);return l.length?h('section',{class:'card'},h('h3',null,name),h('div',{class:'mute small'},plural(l.length,'entry','entries')),sample(l),sidebar(tab)):null};
-  const category=(view,name,list,tab)=>h('section',{class:'card'},title(view,name),h('div',{class:'mute small'},plural(list.length,'entry','entries')),sample(list.filter(e=>tab==='plot'||tabOf(e)===tab)),sidebar(tab));
+  const group=([tab,name],list,order)=>{const l=list.filter(e=>e.cw.tab===tab).sort(order);return l.length?h('section',{class:'card'},h('h3',null,name),h('div',{class:'mute small'},plural(l.length,'entry','entries')),sample(l),sidebar([tab])):null};
+  /* tabs: its groups in the sidebar; the card shows the beginning of the first */
+  const category=(view,name,list,tabs)=>h('section',{class:'card'},title(view,name),h('div',{class:'mute small'},plural(list.length,'entry','entries')),sample(list.filter(e=>tabs[0]==='plot'||tabOf(e)===tabs[0])),sidebar(tabs));
   return h('div',null,h('h2',null,'Currency Wars'),
     h('nav',{class:'chips cwcats','aria-label':'Categories'},categories.map(([view,name,l])=>h('button',{title:'All '+name+' of '+seasonName(season),onclick:go(view)},name,h('span',{class:'mute'},' '+l.length))),
       PAGES.map(p=>h('button',{title:PAGE[p].hint,onclick:go(p)},PAGE[p].title))),
     h('p',{class:'mute'},capital(seasonName(season))+', chosen at the top of the sidebar. Pick a category or an entry, or search for one: Enter shows every match on the ',h('button',{class:'link',onclick:advancedSearch},'search page'),', which also has filters.'),
-    chars.length?[title('chars','Characters',chars.length),h('div',{class:'cards'},COST_TABS.map(t=>group(t,chars,byId)),servants[2].length?category(...servants,'servants'):null)]:null,
+    chars.length?[title('chars','Characters',chars.length),h('div',{class:'cards'},COST_TABS.map(t=>group(t,chars,byId)),servants[2].length?category(...servants,['servants']):null)]:null,
     all.length?[title('equipment','Equipment',all.length),h('div',{class:'cards'},CW_TABS.map(t=>group(t,all,cwOrder)))]:null,
     h('h3',{class:'plothead'},'More'),
-    h('div',{class:'cards'},plots.length?category('plot','Plot Armor',plots,'plot'):null,
-      kinds.map(([k,name,l])=>category(k,name,l,KIND[k].tabs.find(([t])=>l.some(e=>tabOf(e)===t))[0])),
+    h('div',{class:'cards'},plots.length?category('plot','Plot Armor',plots,['plot']):null,
+      kinds.map(([k,name,l])=>category(k,name,l,KIND[k].tabs.map(([t])=>t).filter(t=>l.some(e=>tabOf(e)===t)))),
       PAGES.map(p=>h('section',{class:'card'},title(p,PAGE[p].title),h('div',{class:'mute small'},PAGE[p].hint)))));
 }
 /* the equipment's landing page: the tabs of the game's Equipment Index with their entries (user, 2026-12-12) */

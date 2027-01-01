@@ -1,7 +1,7 @@
 import {S} from '../core/state.js';
 import {h, $} from './dom.js';
 import {imgEl} from './images.js';
-import {GROUPS} from './sidebar.js';
+import {GROUPS, sideSwitch} from './sidebar.js';
 import {LISTS} from './stages.js';
 import {openEntity} from './text.js';
 import {render} from './app.js';
@@ -26,8 +26,10 @@ function homePage(){
       h('div',null,some.map(e=>h('button',{class:'item',onclick:()=>openEntity(e)},imgEl(e.icon,'','thumb'),e.label))),
       /* the same switch as the sidebar's own "Show all" / "Show fewer"; opening shows only this group, so the others are collapsed
          and back to their short lists */
-      S.expanded[g]?h('button',{class:'link small',onclick:()=>{S.expanded[g]=false;render()}},'Show fewer in the sidebar')
-        :h('button',{class:'link small',onclick:()=>{S.expanded={[g]:true};S.closed={};for(const x of GROUPS)if(x!==g)S.closed[x]=true;render();$('list').parentElement.scrollTop=0}},'Show all in the sidebar'));
+      sideSwitch(()=>!!S.expanded[g],open=>{
+        if(!open){S.expanded[g]=false;render();return}
+        S.expanded={[g]:true};S.closed={};for(const x of GROUPS)if(x!==g)S.closed[x]=true;render();$('list').parentElement.scrollTop=0;
+      }));
   };
   return h('div',null,h('h2',null,'Honkai: Star Rail config data'),
     h('p',{class:'mute'},'Search by name, ID or file name (Enter shows every match, also among skills, status effects and ability definitions; Advanced search has filters and sorting by base stats), or start from a type. Data loads as you open pages.'),

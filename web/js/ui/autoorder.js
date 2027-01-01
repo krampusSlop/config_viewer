@@ -83,7 +83,7 @@ function howOf(g){
 function joinLines(id){
   const g=joinGroups(id),n=data().steps?data().steps.list.length:0;
   if(!n)return null;
-  if(!g.length)return h('span',{class:'mute'},'not known: nothing in these files creates it');
+  if(!g.length)return h('span',{class:'mute'},'not known: no stage and no CreateBattleEvent task in these files names its ID');
   return g.map(x=>h('div',null,x.step===undefined?'':[partLink('ap-steps',(x.from?'from step ':'step ')+x.step+(x.from?' on':''),'All '+n+' steps of the start of a fight'),h('span',{class:'mute'},x.from?', ':' of '+n+', '),h('b',null,SIDE[sideOf(x)]),': '],howOf(x)));
 }
 

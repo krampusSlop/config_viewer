@@ -649,6 +649,9 @@ Cocolia) and so the enemies' three tabs; it is found by what its file does, not 
 - **When a battle event joins:** the files have no number for it. The steps are those tasks of the template that bring something into a fight, counted in its order (`STEP`, `fightSteps`), and a battle event joins in
   the step of what creates it (`joinsOf`): the stage, a buff (its `InBattleBindingType` names the step; none counts as `StageAbility`, concluded), an ability of a stage, of an enemy or of a character ("6+": its step or later).
   Callbacks that only a running fight has are in `DURING`; one that is in no list gives no step, and the page says so. Which of two in the same step is first is not in the files.
+  Not read so far, here and for "Created by" (`eventCreators` in `core/scans.js`), so the pages say only that no `CreateBattleEvent` task names the ID: two other tasks that create a
+  battle event, `CreateBattleEventFromGridFightBackend` (without an ID: the Off-Field ability of a Currency Wars character, whose battle event stands in the same row of
+  `GridFightRoleStar`) and `CreateBattleEventServant` (with one), and the scripts of stages (`SubLevelGraphs`).
 - **Formulas:** an ID that a file writes as a formula is worked out where it holds nothing but a number, or where a table gives the parameters of its ability (`#ADF_1`). The page always shows the
   formula, too (user, 2026-12-26). Those that no table settles are listed below the steps.
 - **Points in words** (`ui/scoring.js`): the factors of a rule are joined from left to right, a factor with `Mul` multiplies all that the rule gave before, and a rule with `Mul` multiplies with the sum of
@@ -976,7 +979,9 @@ home cards and search page; links to them (`openEntity`) open the section.
   landing page) and one group, "All Plot Armors", the one tab of the game's Plot Armor Index (by ID; a group so the
   sidebar stays short, user 2026-12-11). Groups open on a click, while searching, or when they hold the entry on
   screen (`S.cwOpen`; keys `costN` and `plot`). A season without Plot Armor (Season 1) has no Plot Armor in the
-  sidebar.
+  sidebar. Each card of the section's overview has a switch, "Show all in the sidebar" / "Show fewer in the sidebar", which opens and closes the card's groups there
+  (`sideSwitch` in `ui/sidebar.js`, the same as on the home page and on Universe's overview; user, 2027-01-01). Whatever opens or closes a group calls
+  `syncSwitches`, so that the words fit.
 - **Search:** the search box searches this section's entries while in it (name, type, ID, Plot Armor tags, ability and
   internal names; the Viewer and the section keep their own text). Enter opens `#/cw/search`, also with an empty box,
   and so does "Advanced search": the search page with filters (`S.cwFilter`, in the address): the season (the
