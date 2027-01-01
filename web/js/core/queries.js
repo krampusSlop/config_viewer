@@ -14,6 +14,7 @@ import {uniAbilities, uniAbilityBasis} from './universe.js';
 const eventFile=name=>{const defs=S.defs.get(name)||[];return defs.length&&defs.every(d=>/(^|\/)ConfigAbility\/Activity\//.test(d.file))?defs[0].file:undefined};
 function abilityGroups(en,countOnly){
   const groups=[],used=new Set();let basis='',note='';
+  /* unnamed: in its file or named like it, but no config or table names them */
   const add=(title,names,extra)=>{const n=[...new Set(names)];if(n.length){groups.push(Object.assign({title,names:n},extra));n.forEach(x=>used.add(x))}};
   const {abilities,abilitiesIn,defsIn,order}=S.index;
   /* definitions from a set of files, in their original order */
@@ -63,13 +64,13 @@ function abilityGroups(en,countOnly){
     else if(en.group==='Characters'&&en.prefix){
       const mine=abilities.filter(d=>d.name.startsWith(en.prefix+'_'));
       const by={};for(const d of mine){const rest=d.name.slice(en.prefix.length+1);const m=rest.match(/^(SkillMaze|SkillP?\d+|PassiveSkill\d*|Passive|Insert)/);(by[m?m[1]:'Other']=by[m?m[1]:'Other']||[]).push(d.name)}
-      Object.keys(by).sort().forEach(k=>add(mazeLabel(k),by[k],{trigger:k}));
+      Object.keys(by).sort().forEach(k=>add(mazeLabel(k),by[k],{trigger:k,unnamed:true}));
       basis='Grouped by ability name, which is a guess: '+en.config+'.json is not in the data folder.';
     }else if(en.config)basis+=en.config+'.json is not in the data folder, so its skill abilities are unknown.';
   }
   if(en.nova&&!en.ownConfig){
     const re=new RegExp('^Avatar_Advanced_'+coreName(en)+'(_00)?_');
-    add('Novaflare abilities',abilities.filter(d=>re.test(d.name)&&!used.has(d.name)).map(d=>d.name));
+    add('Novaflare abilities',abilities.filter(d=>re.test(d.name)&&!used.has(d.name)).map(d=>d.name),{unnamed:true});
     basis+=' The Novaflare config is not in the data folder, so the skill groups are the normal version’s and Advanced abilities are listed separately.';
   }
   if(en.group==='Characters'){
@@ -91,7 +92,7 @@ function abilityGroups(en,countOnly){
     for(const p of grantedPools(fileOf(used)))for(const sk of poolSkills(p.pool))add('Granted skill '+sk.id+(sk.name?' '+sk.name:'')+(sk.title?' “'+sk.title+'”':'')+' (skill pool '+p.name+')',sk.abilities.filter(n=>!used.has(n)),{trigger:sk.name,skillId:sk.id});
     const mineFiles=fileOf(used);
     /* an event character's files hold only its own abilities, also under other names (March 7th's SwordTrainingAbility_…) */
-    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>(en.sub==='Event'||d.name.startsWith(en.prefix+'_'))&&!used.has(d.name)).map(d=>d.name));
+    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>(en.sub==='Event'||d.name.startsWith(en.prefix+'_'))&&!used.has(d.name)).map(d=>d.name),{unnamed:true});
   }
   /* a monster's own files are the used files named after it; shared "Common" files are not */
   let ownFiles=null;
@@ -102,7 +103,7 @@ function abilityGroups(en,countOnly){
     for(const p of grantedPools(files0))for(const sk of poolSkills(p.pool))add('Granted skill '+sk.id+(sk.name?' '+sk.name:'')+(sk.title?' “'+sk.title+'”':'')+' (skill pool '+p.name+')',sk.abilities.filter(n=>!used.has(n)),{trigger:sk.name,skillId:sk.id});
     const base=en.config&&en.config.replace(/_Config(_.*)?$/,'')+'_';
     ownFiles=new Set([...fileOf(used)].filter(f=>base&&stem(f).startsWith(base)));
-    add('Not listed in the config',from(abilitiesIn,ownFiles).map(d=>d.name).filter(n=>!used.has(n)));
+    add('Not listed in the config',from(abilitiesIn,ownFiles).map(d=>d.name).filter(n=>!used.has(n)),{unnamed:true});
     if(cfg&&cfg.d.ParentConfigPath)basis+=' It names a parent config ('+stem(cfg.d.ParentConfigPath)+'), which is not merged in.';
   }
   for(const [f,x] of events){

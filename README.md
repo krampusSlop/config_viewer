@@ -70,6 +70,9 @@ Needs `historyDir` (step 5 above) and a data folder that is already filled: the 
      `storyReader` in the same file needs it.
    - "New tasks at the start of a fight": if one of them brings something into the fight, it is a step that the site does not
      count yet (`STEP` in `web/js/core/autoplay.js`).
+   - "New battle events of which the files do not say what creates them": nothing to do, their pages say so, too. A later upload may have it.
+   - "New kinds of tasks that create battle events": the table "Created by" on the pages of these battle events lacks what such a task does, until the
+     kind has its place in `CREATES` in `web/js/core/scans.js`.
 5. "New tables that are like others here, not copied" are used by nothing on the site yet. Copy one by hand if it should be.
 6. New hashes without a name stay numbers on the site. When a name is found, it goes into `hashes.json` in `dataDir` and
    into `resources/hashes.json`, which have to stay the same.

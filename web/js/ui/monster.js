@@ -4,7 +4,7 @@ import {guard} from '../core/remote.js';
 import {evaluate, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows, currentRows, text, richText} from '../core/text.js';
-import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
+import {gameName, asVariant, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
 import {keptFrom} from '../core/classify.js';
 import {skillRows, paramMap} from '../core/queries.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
@@ -73,7 +73,7 @@ function monsterStats(r,t,levelRow,ctx){
     /* max HP changed by the monster's abilities: phase-tagged ones are flagged in the phase table when there is one */
     if(label==='HP'){const m=monsterEntry(r.MonsterID),en=m&&m.en;
       if(en){const cfg=en.config&&S.configs.get(en.config),table=(cfg&&cfg.d.PhaseList||[]).some(p=>PHASE_KEYS.some(k=>p[k]));
-        flat.push(...hpChanges(en).filter(c=>c.phase===null||!table).map(c=>(c.phase?'Phase '+c.phase+': ':'')+hpNote(c)))}}
+        flat.push(...hpChanges(asVariant(en,r)).filter(c=>c.phase===null||!table).map(c=>(c.phase?'Phase '+c.phase+': ':'')+hpNote(c)))}}
     box.append(h('div',{class:'stat'},label,h('b',null,label==='Toughness'?round2(x):stat3(x),flat.length?warnMark(flat):null),label==='Toughness'?h('div',{class:'small'},'(',round2(x/3),' displayed)'):null,
       h('div',{class:'small mute'},shown),[...missing,...flat].map(f=>h('div',{class:'small missing'},f))));
   }

@@ -3,7 +3,7 @@ import {S} from '../core/state.js';
 import {mapAll} from '../core/remote.js';
 import {val} from '../core/decode.js';
 import {rows} from '../core/text.js';
-import {gameName} from '../core/entities.js';
+import {gameName, asVariant} from '../core/entities.js';
 import {ownCorrosion} from '../core/scans.js';
 import {modeOf} from '../core/endgame.js';
 import {corrosionOf, corrosionLevels, corrosionDamage, elationDebt, fullDebt} from '../core/corrosion.js';
@@ -52,7 +52,8 @@ function stagePlaces(){
 /* the enemies with a version of their own, whatever stage they are in (Divine Skull of Indulgence): once per name and values */
 function ownVersions(){
   const seen=new Set();
-  return mapAll(S.ents.filter(e=>e.group==='Monsters'&&ownCorrosion(e).length),e=>{const c=corrosionOf(e,e.row,null);return c&&{...c,name:e.label}})
+  const withOne=e=>ownCorrosion(e).length?e:e.variants.map(r=>asVariant(e,r)).find(v=>ownCorrosion(v).length);
+  return mapAll(S.ents.filter(e=>e.group==='Monsters').map(withOne).filter(Boolean),e=>{const c=corrosionOf(e,e.row,null);return c&&{...c,name:e.label}})
     .filter(c=>{const k=c&&c.name+JSON.stringify(c.params);if(!c||seen.has(k))return false;seen.add(k);return true});
 }
 function corrosionPage(){

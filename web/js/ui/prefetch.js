@@ -19,7 +19,7 @@ const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink se
 const BY_GROUP={
   Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials','profiles'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
   Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans','drops'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
-  'Battle Events':{overview:[...T('beConfig beData'),'scans','autoplay'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
+  'Battle Events':{overview:[...T('beConfig beData'),'creators','autoplay'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
   Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
   'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},

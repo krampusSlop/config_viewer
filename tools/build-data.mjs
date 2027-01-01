@@ -61,7 +61,7 @@ async function build(id,tmp,log){
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
   const {parseGame,stem,isObj,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
-  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,eventCreators,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
+  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
   const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,profilesData,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
@@ -279,22 +279,8 @@ async function build(id,tmp,log){
      ADF_MOST different lists only how far each parameter ranges. The same task type reads other names from a buff
      (buffParams: "ID|Index" -> its values, one per level) */
   const ADF=new Map(Array.from({length:20},(_,i)=>[stableHash('#ADF_'+(i+1)),i+1])),ADF_MOST=8,nums=l=>(l||[]).map(x=>Number(val(x)));
-  const rowID=r=>r.ID??r.EventID??r.ItemID??r.InfiniteWaveID,tableOf=r=>stem(r.__file||'');
-  /* a table can fill its lists up with zeros (FateMazeBuff: 20 parameters, never a value past the 5th), so positions that are
-     0 in every row of a table give nothing: the FateChess abilities read their main values from 11 to 14, which the game
-     must set elsewhere */
-  const lastUsed=new Map();
-  for(const list of Object.values(state.tables))for(const r of list)if(Array.isArray(r.ParamList)){
-    const t=tableOf(r),p=nums(r.ParamList);let i=p.length;while(i&&!p[i-1])i--;
-    lastUsed.set(t,Math.max(lastUsed.get(t)||0,i));
-  }
-  const giving=new Map(),buffLists=new Map();
-  for(const list of Object.values(state.tables))for(const r of list){
-    if(!Array.isArray(r.ParamList))continue;
-    const n=r.InBattleBindingKey||r.AbilityName||r.Ability;
-    if(typeof n==='string'&&n){if(!giving.has(n))giving.set(n,[]);giving.get(n).push([tableOf(r),rowID(r),r.Lv,nums(r.ParamList).slice(0,lastUsed.get(tableOf(r)))])}
-    if('InBattleBindingKey' in r&&r.ID!==undefined){if(!buffLists.has(r.ID))buffLists.set(r.ID,[]);buffLists.get(r.ID).push(nums(r.ParamList))}
-  }
+  const tableOf=r=>stem(r.__file||''),{startingRows,creatorOwners,creatorsIndex}=await imp('creators.js'),giving=startingRows(),buffLists=new Map();
+  for(const list of Object.values(state.tables))for(const r of list)if(Array.isArray(r.ParamList)&&'InBattleBindingKey' in r&&r.ID!==undefined){if(!buffLists.has(r.ID))buffLists.set(r.ID,[]);buffLists.get(r.ID).push(nums(r.ParamList))}
   const usesADF=a=>{
     for(const n of hashesIn(a.body,new Set()))if(ADF.has(n))return true;
     return Object.keys((a.body.DynamicValues||{}).Floats||{}).some(k=>ADF.has(Number(k)))||/"#ADF_\d+"/.test(JSON.stringify(a.body));
@@ -379,6 +365,26 @@ async function build(id,tmp,log){
     }
     if(made.size)writeText('ainames',names);
   }
+  /* which entries have each definition. listedBy: definition -> number of the entry -> version, by the Abilities tabs; namedBy: name -> the same, only by what a config or a table
+     names, not by the file. version: the one that has it, where the one that the entry's page starts with does not (Novaflare or not, On-Field or Off-Field, a monster's variant) */
+  const versionsOf=e=>{
+    if(e.group==='Characters'&&hasNova(e)){const both=[[novaView(e),true],[e,false]];return e.sub==='Trial'?both.reverse():both}
+    if(e.group==='Monsters'){const own=new Map();for(const r of [e.row,...e.variants]){const k=(r.AbilityNameList||[]).join();if(!own.has(k))own.set(k,[{...e,row:r},r.MonsterID])}return [...own.values()]}
+    return hasVersions(e)?e.cw.versions.map(v=>[cwView(e,v,e.cw.stars[0]||1),v]):[[e]];
+  };
+  const statusRows=['monsterStatus','avatarStatus','status'].flatMap(k=>state.tables[k]||[]),listedBy=new Map(),namedBy=new Map();
+  const listDefs=(e,i)=>versionsOf(e).forEach(([v,version],n)=>{
+    /* a listed name opens its first definition */
+    const g=abilityGroups(v),named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
+    for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,n?version:undefined)}
+    for(const name of g.groups.flatMap(x=>x.unnamed?[]:x.names)){if(!namedBy.has(name))namedBy.set(name,new Map());const by=namedBy.get(name);if(!by.has(i))by.set(i,n?version:undefined)}
+  });
+  state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))listDefs(e,i)});
+  /* the entries of Simulated and Divergent Universe by their place in an index of their own: -1 is the first (ui/search.js). They are added to the
+     others, and take no place of theirs: the nearest that list or mention it are looked for among the others alone, and on the way there among these */
+  if(uni)uniFiles.list.forEach((e,i)=>{if(e.detail.abilities)listDefs({group:'Universe',key:'Universe:'+e.kind+':'+e.id,id:e.id,un:{kind:e.kind,abilities:e.detail.abilities},row:{}},-1-i)});
+  /* who creates each battle event (core/creators.js): the steps in which they join a fight go by it, too */
+  const ownersFor=creatorOwners(giving,namedBy);
   /* what characters, memosprites and battle events do on autoplay (core/autoplay.js): a piece for each, one for all with the same, and one for all of it: the
      order of the Ultimates, the tags, the start of a fight. autoAt: entry -> [its piece, that of its Novaflare version]; of a Currency Wars character or
      servant that of its On-Field version, or {star: piece} where the stars differ (none do in 4.8); backAt: the Battle Event of its Off-Field version, if
@@ -414,8 +420,9 @@ async function build(id,tmp,log){
       for(const n of [...(cfg.d.SkillAbilityList||[]).flatMap(s=>s.AbilityList||[]),...(cfg.d.SkillList||[]).map(s=>s.EntryAbility)])for(const d of state.defs.get(n)||[]){if(!votes.has(d.file))votes.set(d.file,new Map());const m=votes.get(d.file),v=m.get(e)||{e,n:0,of:new Set()};m.set(e,v);v.n++;v.of.add(x===e?'Normal':'Novaflare')}
     }
     const whose=new Map([...votes].map(([f,m])=>{const {e,of}=[...m.values()].reduce((a,b)=>b.n>a.n?b:a);return [f,{e,only:hasNova(e)&&of.size===1?[...of][0]:undefined}]}));
-    if(list.length){const x=autoIndex(list,all,giving,d=>({...whose.get(d.file),cw:cwOf(d),plot:plotOf.get(d.kind==='ability'?d.name:d.parent)}),startsOf);write('autoplay',x);writeText('autoplay',x);writeText('autonames',names);log(`  autoplay: ${list.length} entries in ${made.size} pieces, ${x.ultras.length} Ultimates, ${Object.keys(x.tags).length} tags, ${Object.keys(x.joins).length} battle events with what creates them`)}
+    if(list.length){const x=autoIndex(list,all,giving,d=>({...whose.get(d.file),cw:cwOf(d),plot:plotOf.get(d.kind==='ability'?d.name:d.parent)}),startsOf,ownersFor);write('autoplay',x);writeText('autoplay',x);writeText('autonames',names);log(`  autoplay: ${list.length} entries in ${made.size} pieces, ${x.ultras.length} Ultimates, ${Object.keys(x.tags).length} tags, ${Object.keys(x.joins).length} battle events with what creates them`)}
   }
+  {const x=creatorsIndex(giving,ownersFor);write('creators',x);writeText('creators',x);log(`  creators: ${Object.keys(x).length} battle events`)}
   perFile.forEach((list,n)=>{
     const names=[...new Set(list.map(i=>all[i].name))],bodies=list.map(i=>all[i].body),own={},links={},status={},inputs={},adf={},be={},buffParams=buffReads(list.filter(i=>!all[i].parent).map(i=>all[i].body),{});
     for(const name of names){const b=back(name);if(b.length)links[name]=b}
@@ -439,10 +446,10 @@ async function build(id,tmp,log){
   const drop=m=>[...m||[]].filter(([,v])=>v.length);
   const monsters=state.ents.filter(e=>e.group==='Monsters');
   for(const e of monsters){hpChanges(e);sharedHP(e);ownCorrosion(e);monsterEventInfo(e);monsterCharacters(e)}
-  eventCreators(0);characterGivers(0);const ec=state.idx.get('eventCreators'),cg=state.idx.get('characterGivers');
+  characterGivers(0);const cg=state.idx.get('characterGivers');
   const defsOf=c=>[...c.defs].map(([k,v])=>[k,[...v].map(d=>defNo.get(d))]),monstersOf=c=>[...c.monsters].map(([k,v])=>[k,v.map(x=>[x.en.key,x.chains])]);
   write('scans',{hpChanges:drop(state.idx.get('hpChanges')),sharedHP:drop(state.idx.get('sharedHP')),ownCorrosion:drop(state.idx.get('ownCorrosion')),corrosionStops:corrosionStops(),elationDebt:elationDebt(),monsterEvents:drop(state.idx.get('monsterEvents')),monsterCharacters:drop(state.idx.get('monsterCharacters')),
-    eventDefs:defsOf(ec),eventMonsters:monstersOf(ec),characterDefs:defsOf(cg),characterMonsters:monstersOf(cg)});
+    characterDefs:defsOf(cg),characterMonsters:monstersOf(cg)});
 
   /* entities: what the sidebar needs, plus where the rest of each one lives */
   const at=r=>rowAt.get(r),icon=e=>{const r=e.row||{},t=e.template;return e.icon||(e.group==='Monsters'?t&&(t.RoundIconPath||t.IconPath):r.AvatarSideIconPath||r.DefaultAvatarHeadIconPath||r.HeadIcon||r.ThumbnailPath||r.SetIconPath)||undefined};
@@ -473,21 +480,6 @@ async function build(id,tmp,log){
      the one the entry's page starts with does not (Novaflare or not, On-Field or Off-Field, a monster's variant). Where no entry lists it, as one in a
      file for all (GlobalModifier_…) or one without a definition (made from a template, or a status that another modifier shows): the entries that
      list what mentions it, at that; where none does, what mentions that, and so on. ways: for these, the definitions in between, by the one to open */
-  const versionsOf=e=>{
-    if(e.group==='Characters'&&hasNova(e)){const both=[[novaView(e),true],[e,false]];return e.sub==='Trial'?both.reverse():both}
-    if(e.group==='Monsters'){const own=new Map();for(const r of [e.row,...e.variants]){const k=(r.AbilityNameList||[]).join();if(!own.has(k))own.set(k,[{...e,row:r},r.MonsterID])}return [...own.values()]}
-    return hasVersions(e)?e.cw.versions.map(v=>[cwView(e,v,e.cw.stars[0]||1),v]):[[e]];
-  };
-  const statusRows=['monsterStatus','avatarStatus','status'].flatMap(k=>state.tables[k]||[]),listedBy=new Map();
-  const listDefs=(e,i)=>versionsOf(e).forEach(([v,version],n)=>{
-    /* a listed name opens its first definition */
-    const g=abilityGroups(v),named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
-    for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,n?version:undefined)}
-  });
-  if(statusRows.length)state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))listDefs(e,i)});
-  /* the entries of Simulated and Divergent Universe by their place in an index of their own: -1 is the first (ui/search.js). They are added to the
-     others, and take no place of theirs: the nearest that list or mention it are looked for among the others alone, and on the way there among these */
-  if(statusRows.length&&uni)uniFiles.list.forEach((e,i)=>{if(e.detail.abilities)listDefs({group:'Universe',key:'Universe:'+e.kind+':'+e.id,id:e.id,un:{kind:e.kind,abilities:e.detail.abilities},row:{}},-1-i)});
   const statusFiles=[...new Set(statusRows.map(r=>stem(r.__file||'')))];
   write('statuses',{files:statusFiles,list:statusRows.map(r=>{
     const defs=(state.defs.get(r.ModifierName)||[]).filter(d=>d.kind==='modifier'),by=new Map();

@@ -6,7 +6,7 @@ import {evaluate, val} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows} from '../core/text.js';
 import {keptFrom} from '../core/classify.js';
-import {uniqueBy, gameName} from '../core/entities.js';
+import {uniqueBy, gameName, asVariant} from '../core/entities.js';
 import {paramMap} from '../core/queries.js';
 import {monsterEvents, sharedHP, hpChanges} from '../core/scans.js';
 import {elementName, percent, array, ownHash, keptNote} from './format.js';
@@ -93,7 +93,7 @@ function grouped(list,show,mark){
 }
 function stageMonsterLink(id,ctx,cls){
   const m=monsterEntry(id);if(!m)return h('span',{class:'missing',title:'Not in MonsterConfig'},'Monster '+id);
-  const shared=sharedHP(m.en),corrosion=inStage(id,ctx);
+  const shared=sharedHP(asVariant(m.en,m.row)),corrosion=inStage(id,ctx);
   return [corrosionSign(corrosion),shared.length?h('span',{class:'linkhp',title:'Linked HP: main target of a DefineHPSharedGroup ('+uniqueBy(shared,x=>x.chain.join('>')).map(x=>x.chain.join(' → ')).join('; ')+')','aria-label':'Linked HP'},'\u{1F517} '):null,h('button',{class:['link',cls,nameClass(corrosion)].filter(Boolean).join(' '),title:'Monster ID '+id+' (opens with this stage’s values)',onclick:()=>{S.variant[m.en.key]=id;S.levels[m.en.key]=ctx.level;S.tab='overview';openEntity(m.en,ctx)}},nameOf(id))];
 }
 const eventOf=id=>S.ents.find(x=>x.group==='Battle Events'&&x.id===id);
@@ -158,11 +158,11 @@ function ctxFromLink({stage,wave,group,from}){
 /* weaknesses, toughness, SPD, HP per phase, RES of 40% or more and the first-action advance of one enemy in a stage */
 function enemyFacts(id,ctx,note){
   const st=stageStats(id,ctx);if(!st)return [];
-  const r=st.r,facts=[];const f=(k,v)=>facts.push(h('div',null,h('span',{class:'k'},k+': '),v));
+  const r=st.r,me=asVariant(st.en,r),facts=[];const f=(k,v)=>facts.push(h('div',null,h('span',{class:'k'},k+': '),v));
   f('Weaknesses',elements(r.StanceWeakList));
   f('Toughness',st.tough?grouped(st.phases,p=>p.tough===undefined?'?':((p.bars||1)>1?p.bars+' × ':'')+brief(String(Math.round(p.tough/3*100)/100),p.tough/3)):h('span',{class:'mute'},'none (no StanceBase)'));
   if(st.spd)f('SPD',stat3(st.spd.value));
-  f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(st.en,i+1)),hpMark(st.en,null)]);
+  f('HP',[grouped(st.phases,p=>p.hp===undefined?'?':stat3(p.hp,true),(p,i)=>hpMark(me,i+1)),hpMark(me,null)]);
   {const c=inStage(id,ctx),line=c&&corrosionLine(c,st.en,id,ctx,st.phases);if(line)facts.push(line)}
   const res=(r.DamageTypeResistance||[]).filter(y=>Number(val(y.Value))>=0.4);
   if(res.length)f('RES 40% or more',h('span',null,res.map((y,i)=>[i?', ':'',elementName(y.DamageType),' ',percent(y.Value)])));
@@ -181,7 +181,7 @@ function enemyEntries(ids,ctx,counts,main){
   order.sort((a,b)=>(main&&b===main.id)-(main&&a===main.id)||rankOf(b)-rankOf(a));
   return mapAll(order,id=>{
     const m=monsterEntry(id),rank=m&&m.en.template&&m.en.template.Rank,isMain=main&&id===main.id;
-    const summons=m?(m.row.SummonIDList||[]):[],events=m?monsterEvents(m.en):[],characters=m?characterLinks(m.en):[];
+    const summons=m?(m.row.SummonIDList||[]):[],me=m&&asVariant(m.en,m.row),events=m?monsterEvents(me):[],characters=m?characterLinks(me):[];
     const facts=enemyFacts(id,ctx,true);
     return h('div',{class:isMain?'enemy boss':'enemy'},isMain?h('div',{class:'cap',title:main.why},'Main enemy'):null,
       h(isMain?'div':'span',{class:isMain?'bossname':''},m&&m.en.template?imgEl(m.en.template.RoundIconPath||m.en.template.IconPath,'',isMain?'portrait':'thumb'):null,stageMonsterLink(id,ctx),counts?h('b',null,' ×'+n.get(id)):null,rank?h('span',{class:'mute small'},' '+rank):null),

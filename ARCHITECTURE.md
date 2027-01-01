@@ -8,6 +8,7 @@
   `classify` + `indexer` (build only) recognise files and index them; `entities`, `queries`, `scans` answer questions;
   `ai` reads what enemies do on their turns, `aiscan` (build only) finds what their abilities have to do with it; see "Enemies' turns";
   `autoplay` (build, but for a few small functions) collects what characters, memosprites and battle events do on autoplay, also those of Currency Wars; see "Autoplay";
+  `creators` (build, but for a few small functions) finds who creates each battle event; see "Who creates a battle event";
   `battlerules` (build only) reads the settings that hold in every fight; see "Battle Rules";
   `codenames` (build only) collects the names that the game's program looks for itself, and what uses them; see "Names for the Code";
   `constants` (build only) puts the settings of `ConstValueCommon` together with what they are for (`constanttexts`, the texts); see "Constants";
@@ -30,6 +31,7 @@
   Enemies' turns: `aitabs` (the tabs Skill order and Targets), `aifile` (the tab AI file), `ai` (how both say it in words); see "Enemies' turns" below.
   Autoplay: `autoplay` (the tabs Autoplay and AI file of characters, memosprites and battle events, also of Currency Wars characters and servants), `autoorder` (what holds for all: who goes first, the start of a fight,
   the tags; also on the Overview of battle events and on the page Mechanics: Autoplay), `scoring` (the points in words); see "Autoplay" below.
+  Battle events: `creators` (the table "Created by" on their Overview); see "Who creates a battle event" below. `places` has where stages and stage buffs are, in which rotations, for this table and for the page Scoring.
   Stories and lore: `lore` (the Story and Lore tabs, and which tabs a Viewer page has); see "Stories and lore" below.
   Readables: `books` (what their item pages have on top); see "Readables". Texts to read of all three kinds are set by `prose`; see "Texts to read".
   Past endgame rotations in the versions they ran in: `endgame` (the buttons, the list of what was different), with `core/endgame.js`
@@ -71,7 +73,8 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `ai/<n>` | what an enemy does on its turns: its AI files, and what the build found in its abilities, modifiers and task templates (`aiPiece` in `core/aiscan.js` says what is in one). 1 KB compressed, the largest 3 KB. Enemies with the same content share one (in 4.8: 493 for 665 enemies); an entry's `ai` in `boot` says which |
 | `text/<lang>/ainames` | the names of the effects in all of these, one file (2 KB compressed) |
 | `auto/<n>` | the points by which a character, memosprite or battle event chooses on autoplay: its abilities with their lists of rules, the rules, its tags, whom each ability can be aimed at (`autoPiece` in `core/autoplay.js`). 1 to 2 KB compressed; entries with the same content share one (in 4.8: 408 for 420 entries). An entry's `auto` in `boot` says which, `autoNova` that of its Novaflare version. Of a Currency Wars character or servant `auto` is that of its On-Field version (`{star: number}` if the stars differ, which they do not in 4.8), and `autoBack` the ID of the Battle Event that it is Off-Field, if that one has points |
-| `autoplay` + `text/<lang>/autoplay` | what holds for all (`autoIndex`): the kinds of Ultimates with their numbers and who has which, the steps of the start of a fight, what creates each battle event and in which step, the tags with who has, sets and asks them. 15 + 4 KB compressed |
+| `autoplay` + `text/<lang>/autoplay` | what holds for all (`autoIndex`): the kinds of Ultimates with their numbers and who has which, the steps of the start of a fight, in which step each battle event joins, the tags with who has, sets and asks them. 16 KB compressed |
+| `creators` + `text/<lang>/creators` | what creates each battle event, and whose that is (`creatorsIndex` in `core/creators.js`, which has the fields; see "Who creates a battle event"). 24 KB compressed with the text |
 | `text/<lang>/autonames` | the names of the effects in the rules, one file (1 KB compressed) |
 | `lore/<n>` + `text/<lang>/lore/<n>` | the stories of one character, or the lore of 10 Light Cones or 2 relic sets; an entry's `lore` in `boot` says where its own is: `[file, place in it]` |
 | `book/<n>` + `text/<lang>/book/<n>` | the texts of 10 readables with their series and world (`bookReader` in `core/books.js`), 3 to 8 MB per language, so they are loaded with the page of one; the 1s in `book` of the index `items` count them |
@@ -90,7 +93,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `universe/<n>` + `text/<lang>/universe/<n>` | what their pages and tables show: the entries of a category and mode in one file, occurrences eight at a time. 2 to 97 KB compressed with the text, half of them under 10 KB |
 | `universe/raw/<n>` + `text/<lang>/universe/raw/<n>` | the table rows behind the entries of `universe/<n>`, for "Raw data"; the text only where the other file does not have it |
 | `universe/words` + `text/<lang>/universe/words` | all texts of the section once each, and which of them each entry has, for its search page (0.5 MB compressed; loaded with the first search for a word) |
-| `scans` | max HP flags, linked HP, corrosion modifiers that stop at the Dirty HP threshold, the character with Elation Debt and its values, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`) |
+| `scans` | max HP flags, linked HP, corrosion modifiers that stop at the Dirty HP threshold, the character with Elation Debt and its values, created Battle Events, characters that enemies turn yours into (need the whole data set): found by walking each monster's own abilities, where checks on its own ID are followed (`ownIdCheck` in `core/scans.js`). Its own are those of its config and those that its rows in MonsterConfig name (`AbilityNameList`); what only some variants have is marked with them (`variants`), and a page shows what the variant in question has (`ofVariant`) |
 | `names`, `enums` | hash names, enum names |
 
 The build id is a fingerprint of the sources, model code and build script, so files never change once written and cache
@@ -289,6 +292,8 @@ folder changes nothing, with these exceptions:
   - `AvatarConfigEnhanced` (the Novaflare versions): only its `AIPath` is read, in the build.
   - The scores that `AIPath` of `GridFightRoleStar` and `GridFightServantStar` names (`…/GridFight/3.5/…`, `4.7/…`): those of the Currency Wars characters and servants. Without them
     their pages show the points of the normal game, and say that the file is not there.
+- **Scripts of stages** (user, 2027-01-01; all optional, see "Who creates a battle event"): files of `Config/Level/SubLevelGraph` (an `OnStartSequece`). StageConfig names them by their paths in the game (`SubLevelGraphs`);
+  the build looks for them by that path, else by the file's name. Only those that create a battle event are of use, 13 of the 318 that stages name in 4.8.
 - **Dialogues of Simulated and Divergent Universe** (user, 2026-12-26; all optional): three kinds of files, found by content (`rogueNpc`: a `DialogueList`;
   `rogueOptions`: an `OptionList`; `graph`: an `OnStartSequece`). A table names the first kind (`NPCJsonPath`), which names the other two, by their paths in the game.
   The build looks for them by that path, else by the file's name alone (`S.graphs`; no two have the same name), so they may lie in any folder. An entry whose dialogue
@@ -425,6 +430,8 @@ turnbasedgamedata (`historyDir` in `settings.ini`), then in this folder (user, 2
   the whole table. Several occurrences can share a page; one that only moved to another's page is not counted as gone. Under "To look at": new tables with "Rogue" in
   their names (there may be a new kind of thing in a new season), what `core/universe.js` warns of (a mode without a name, columns it can't read), and tasks in
   dialogues that it does not know.
+- **Who creates a battle event** (2027-01-01): a new script of a stage comes if it creates one, and new tables of battle events with the others. From 4.7 to 4.8 that brought the 13 scripts in the data folder, and the
+  list named the one new battle event that nothing in the files creates (30602).
 - **Constants** (2026-12-30): every setting of `ConstValueCommon` is an entry, too, so one that the game takes out stays on the page. One that gets another value is saved as it
   was, in the folder of the last version that had it (`4.8/ConstValueCommon.json` then has only these rows); a value that is only written in another form (`FloatValue` until 4.1,
   now `DoubleValue`) is no other value (`sameValue` in `core/constants.js`). Tried from 2.6 to 4.8: it found the eight changes that there were, each in its version, and nothing
@@ -647,11 +654,9 @@ Cocolia) and so the enemies' three tabs; it is found by what its file does, not 
   effects are no crowd control for it (`CtrlExcludeModifierNames`; in 4.8 Grudge Ablaze, which otherwise is), and which abilities set another order: the text that `OverrideGroupsKey` names, `texts` of the piece
   `autoplay` (in 4.8 two versions of a Bond of Currency Wars). What the check does with them comes from the tests alone, so that part is written in the page, with its version (`FIGHTS`).
 - **When a battle event joins:** the files have no number for it. The steps are those tasks of the template that bring something into a fight, counted in its order (`STEP`, `fightSteps`), and a battle event joins in
-  the step of what creates it (`joinsOf`): the stage, a buff (its `InBattleBindingType` names the step; none counts as `StageAbility`, concluded), an ability of a stage, of an enemy or of a character ("6+": its step or later).
+  the step of what creates it (`joinsOf`; who that is: "Who creates a battle event" below): the stage, a script of the stage, a buff (its `InBattleBindingType` names the step; none counts as `StageAbility`,
+  concluded), an ability of a stage. What an ability of an enemy, a character or another battle event creates can't be there before its owner, so it joins in its owner's step or later ("6+").
   Callbacks that only a running fight has are in `DURING`; one that is in no list gives no step, and the page says so. Which of two in the same step is first is not in the files.
-  Not read so far, here and for "Created by" (`eventCreators` in `core/scans.js`), so the pages say only that no `CreateBattleEvent` task names the ID: two other tasks that create a
-  battle event, `CreateBattleEventFromGridFightBackend` (without an ID: the Off-Field ability of a Currency Wars character, whose battle event stands in the same row of
-  `GridFightRoleStar`) and `CreateBattleEventServant` (with one), and the scripts of stages (`SubLevelGraphs`).
 - **Formulas:** an ID that a file writes as a formula is worked out where it holds nothing but a number, or where a table gives the parameters of its ability (`#ADF_1`). The page always shows the
   formula, too (user, 2026-12-26). Those that no table settles are listed below the steps.
 - **Points in words** (`ui/scoring.js`): the factors of a rule are joined from left to right, a factor with `Mul` multiplies all that the rule gave before, and a rule with `Mul` multiplies with the sum of
@@ -665,6 +670,26 @@ Cocolia) and so the enemies' three tabs; it is found by what its file does, not 
   - No words in 4.8 for the sources `SourceMaxSkillTagWeight`, `SourceValueEvaluator`, and one `SourceRetarget`.
 - **Tested against the raw files** by separate scripts: every rule, ability and tag, the kinds and steps of all battle events; and the words of all 2,051 scores read back as numbers, in
   1.3 million made-up situations. An update from 4.7 brought exactly the files that 4.8 has.
+
+## Who creates a battle event
+The table "Created by" on a battle event's Overview, below its descriptions (user, 2026-12-31: "add stages to "Created by" in Battle Event Viewer"; 2027-01-01: "can we fully automate this, including
+for any updates in the future"): who creates it, with what, and when it then joins the fight. Model: `core/creators.js`; page: `ui/creators.js`. No ID of a battle event, a stage or a character is written in
+either, so an update needs nothing. In 4.8, 595 of 750 battle events have the table; the other 155 are named by nothing that creates battle events, and their pages say so.
+- **The ways:** a stage names it (`_CreateBattleEvent` in StageConfig); a stage runs a script that creates it (`SubLevelGraphs`, files of `Config/Level/SubLevelGraph`: 13 of them do, see "Data folder"); an ability,
+  modifier or template has a task that does (`CREATES` in `core/scans.js`), with the ID as a number or as a formula for which a table has the numbers (`byTable`); or the Off-Field ability of a Currency Wars
+  character does, whose task has no ID (`CreateBattleEventFromGridFightBackend`). For this one the ID stands beside the ability in `GridFightRoleStar` (`BackAbilityName`, `BEID`). That it comes from there is concluded: no
+  file says it, but it fits in 481 of 481 rows, and the page says that it is concluded.
+- **Whose a task is** (`ownersOf`): from the definition it stands in, back over everything that *starts* that one (adds the modifier, triggers or adds the ability, includes the template), until something names the
+  ability: the config or table of an entry, a stage, the file that every fight begins with, a row of a table such as a stage buff. Every way back is followed. What only mentions a definition (looks for it, removes it)
+  does not count, and neither does the file it is in: some files have abilities that nobody uses, and then the page says "not known" and names the file. In 4.8 that is so for 50 of the 753 rows. A config that no entry of the site
+  has is named as what it is ("Config without a page here"), such as those of an event's characters in `Config/ConfigCharacter/FinalityBattle`.
+  Which names a config or table gives an entry, the build collects with the lists of the Abilities tabs (`namedBy` in `tools/build-data.mjs`), without the groups that only the file brings (`unnamed` in `core/queries.js`).
+- **Enemies** are found in two ways, as their own scan (`core/scans.js`) knows the checks on their own ID. Where only some variants of an enemy have the ability, they are named (in 4.8 once: Asat Pramad creates 20048 only as 801503001). An enemy whose check keeps it from the task is left out (`isKept`), such as Live Stream Assistant (Battle Event 20040).
+- **When it joins** is worked out in `core/autoplay.js` (see "Autoplay") for each task, by the same owners (`ownerSides`), and shown in the last column.
+- **What an update brings:** new stages, abilities, buffs and characters come by themselves. `update_data.mjs` copies scripts of stages that create a battle event, and lists under "To look at" the new battle events without
+  a creator and tasks that by their name create battle events and that `CREATES` does not have. Tried on the files of every version from 2.6 to 4.8: only 3.7 brought such tasks.
+- **What is missing** only takes its own rows away: tried without the scripts, StageConfig, Currency Wars, the Universe, the tables of stage buffs, MonsterConfig, the configs, the enemies' abilities and the file that every fight begins with
+  (then nothing has a step, and the column is left out).
 
 ## Battle Rules
 A page in Mechanics (user, 2026-12-26: "ooh we could make this another page on mechanics / the damage stuff, turns stuff, immunities, and the 114 stats"), with what `GameCoreConstValue` says
@@ -931,6 +956,8 @@ list its Overview shows as Event parameters and its description's #1, #2, … us
 abilities are shown for a Battle Event (its own page, or a monster page's linked Battle Events); on an ability file's own
 page there is no Battle Event, so they stay names. The value's hover starts with `#BattleEvent[n]:`, which the local
 comparison test uses to turn it back into the name the single-file viewer shows.
+
+Who creates a Battle Event is a table on the site (class `add`; see "Who creates a battle event"); the single-file viewer has lines for it, "Created by monsters", "Created in" and "Created by".
 
 A Battle Event's Overview shows its own texts from BattleEventConfig with #1, #2, … filled from its `ParamList`
 (`eventTexts` in `ui/overview.js`, class `add`): the description (`DescrptionText`, a text key) and the action bar's

@@ -3,7 +3,8 @@ import {S} from '../core/state.js';
 import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {uniqueBy, piecesOf} from '../core/entities.js';
 import {abilityGroups, linkedEntities, entityLink, stats} from '../core/queries.js';
-import {eventCreators, characterGivers} from '../core/scans.js';
+import {characterGivers} from '../core/scans.js';
+import {creatorTable} from './creators.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {imageRefs} from './images.js';
 import {pathName, elementName, ownHash} from './format.js';
@@ -16,7 +17,6 @@ import {need} from '../core/remote.js';
 import {itemLink} from './items.js';
 import {stars} from './farm.js';
 import {gameName} from '../core/entities.js';
-import {hasJoins, joinLines} from './autoorder.js';
 import {profileOf, factionsOf} from '../core/lore.js';
 import {unlockWords} from './lore.js';
 import {prose} from './prose.js';
@@ -80,23 +80,13 @@ function overview(en){
   const ov=c.OverrideProperty||[],noValue=ov.some(p=>p.Value===undefined);
   f('Override properties',ov.length?h('span',null,'{ ',ov.map((p,i)=>[i?', ':'',p.PropertyType+': ',p.Value===undefined?h('span',{class:'tip',title:'No value in the data; assumed 0'},'0'):fmt(val(p.Value))]),' }',
     noValue?h('div',{class:'small mute'},'Underlined 0: no value in the data, assumed to be 0.'):null):'');f('Event parameters',(c.ParamList||[]).length?list(c.ParamList):'');f('Config file',en.config);f('Skill IDs',list((en.dataRow||{}).SkillIDList))}
-  /* who creates this Battle Event (fixed EventID in a CreateBattleEvent task) */
-  if(en.group==='Battle Events'){
-    const cr=eventCreators(en.id);
-    if(cr.monsters.length)f('Created by monsters',h('span',null,cr.monsters.map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},entityLink(x.en))])));
-    const defs=uniqueBy(cr.defs,d=>d.name);
-    if(defs.length)f('Created in',h('span',null,defs.map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
-    if(!cr.monsters.length&&!defs.length)f('Created by',h('span',{class:'mute'},'no CreateBattleEvent task in the abilities has its ID (it may be created by a stage, by an ID from a parameter, or by another kind of task)'));
-    /* in which step of the start of a fight, before or after the characters (user, 2026-12-26) */
-    if(hasJoins())facts.push(h('dt',{class:'add'},'Joins the fight'),h('dd',{class:'add joinlines'},joinLines(en.id)));
-  }
   /* enemies that turn a character into this event character */
   const givers=en.group==='Characters'&&en.sub==='Event'?characterGivers(en.id):{monsters:[],defs:[]},turned=givers.defs.length>0;
   if(givers.monsters.length)f('Given by',h('span',null,givers.monsters.map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},entityLink(x.en))])));
   if(turned)f('Given in',h('span',null,uniqueBy(givers.defs,d=>d.name).map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
   if(en.group==='Servants'){f('HP base / inherit',r.HPBase+' / '+r.HPInherit);f('Speed base / inherit',r.SpeedBase+' / '+r.SpeedInherit);f('Config file',en.config);f('Skill IDs',list(r.SkillIDList))}
   out.append(h('dl',{class:'facts'},facts));
-  if(en.group==='Battle Events')out.append(...eventTexts(en.cfgRow||{}));
+  if(en.group==='Battle Events')out.append(...eventTexts(en.cfgRow||{}),h('div',{class:'add'},h('div',{class:'cap'},'Created by'),creatorTable(en)));
   const promo=en.group==='Characters'?rows('avatarPromo').filter(x=>x.AvatarID===en.id):en.group==='Light Cones'?rows('equipPromo').filter(x=>x.EquipmentID===en.id):null;
   if(promo){
     out.append(h('h3',null,'Base stats by level'));

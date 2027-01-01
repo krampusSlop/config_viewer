@@ -3002,6 +3002,9 @@
  "-1914997614": [
   "#SkillRank_Rank02_P1_SpeedUp"
  ],
+ "-1914840372": [
+  "#Activity_ModifiedSkill_P7_ElationPoint"
+ ],
  "-1914684447": [
   "MDF_NihiluxTalkFlag"
  ],
@@ -6352,6 +6355,9 @@
  ],
  "-1645631956": [
   "_Burn_Layer"
+ ],
+ "-1645425117": [
+  "#Activity_ModifiedSkill_P4_MinionRecordRatio"
  ],
  "-1645324774": [
   "#Skill02P3_P2_DamagePercentage"
@@ -11276,6 +11282,9 @@
  "-1269837499": [
   "TotalDamageHealth"
  ],
+ "-1269835090": [
+  "#Activity_ModifiedSkill_P1_InsertExtraRatio"
+ ],
  "-1269800829": [
   "#Skill05_P3_ActionDelay"
  ],
@@ -14657,6 +14666,9 @@
  "-994813524": [
   "MDF_FinalAddSp"
  ],
+ "-994703809": [
+  "#Activity_Stage_P1_DamagePercentage"
+ ],
  "-994683215": [
   "#Skill09_P2_ErosionCutRatio"
  ],
@@ -16771,6 +16783,9 @@
  ],
  "-822182192": [
   "MDF_Phase01LoseHPRatio"
+ ],
+ "-821987776": [
+  "#Activity_Stage_P7_ExtraDamageRatio"
  ],
  "-821643781": [
   "#SkillP01_P4_DmgUpHyperRatio"
@@ -22934,6 +22949,9 @@
  "-321925978": [
   "MDF_CurrentShield2"
  ],
+ "-321442406": [
+  "#Activity_Stage_P3_BuffRatio"
+ ],
  "-321212612": [
   "ExtraDelay_676920_Copy"
  ],
@@ -25193,6 +25211,9 @@
  "-152554747": [
   "MDF_Inferno_Skill02_SuccessChance"
  ],
+ "-151975673": [
+  "#Activity_Stage_P5_HealDownRatio"
+ ],
  "-151669226": [
   "#Skill51_P3_DamagePercentage"
  ],
@@ -26876,6 +26897,9 @@
  "-17283222": [
   "RageTime"
  ],
+ "-16974087": [
+  "#Activity_ModifiedSkill_P2_DamageRatio"
+ ],
  "-16909728": [
   "#Skill03_P3_CriticalDamage"
  ],
@@ -27623,6 +27647,9 @@
  "41796156": [
   "#Skill03_P3_MinHitCount"
  ],
+ "41940576": [
+  "#Activity_ModifiedSkill_P2_ComboExtraRatio"
+ ],
  "42147370": [
   "StealthCondition"
  ],
@@ -28162,6 +28189,9 @@
  ],
  "83041787": [
   "#SkillTree_PointB3_P2_DamageUpRatio"
+ ],
+ "83239071": [
+  "#Activity_Stage_P8_InfectRatio"
  ],
  "83946494": [
   "MDF_CriticalDamageTemp"
@@ -32162,6 +32192,9 @@
  "378728352": [
   "TriggerBreak_Flag"
  ],
+ "379043482": [
+  "#Activity_Stage_P7_Switch"
+ ],
  "379288399": [
   "ADF_MaxHp_634122"
  ],
@@ -33511,6 +33544,9 @@
  ],
  "500328216": [
   "MDF_EffectInterval"
+ ],
+ "500420811": [
+  "#Activity_ModifiedSkill_P6_LoseHPRatio"
  ],
  "501439929": [
   "#SkillP01_P2_InsertSkillEnergy"
@@ -38264,6 +38300,9 @@
  "869321762": [
   "#Skill01_P2_Resistance"
  ],
+ "869429793": [
+  "#Activity_Stage_P6_MinionRecordRatio"
+ ],
  "869809346": [
   "9601_Show"
  ],
@@ -39784,6 +39823,9 @@
  ],
  "986655982": [
   "Klara_CounterEnergyRecover"
+ ],
+ "986936505": [
+  "#Activity_ModifiedSkill_P3_MinionFixedDamage"
  ],
  "987020740": [
   "MDF_HPRatioCurrent"
@@ -41614,6 +41656,9 @@
  ],
  "1128628367": [
   "#SkillPC02_P3_EnterLayer"
+ ],
+ "1128763863": [
+  "#Activity_ModifiedSkill_P6_DelayRatio"
  ],
  "1128827184": [
   "MDF_IF_BOSS_WeaknessDMGDefenceRatio"
@@ -44441,6 +44486,9 @@
  "1350472599": [
   "#SkillP01_P2_AllDamageReduce"
  ],
+ "1350683732": [
+  "#Activity_ModifiedSkill_P7_DamagePercentageUp"
+ ],
  "1350874904": [
   "#PassiveSkill01_P2_Draw"
  ],
@@ -46417,6 +46465,9 @@
  ],
  "1504272685": [
   "MDF_PartnerCount"
+ ],
+ "1504502515": [
+  "#Activity_Stage_P7_ExtraLayer"
  ],
  "1504758933": [
   "AnimalSaved_14"
@@ -51539,6 +51590,9 @@
  "1909396551": [
   "#SkillPC01_P1_DotPercentageAdd"
  ],
+ "1909592422": [
+  "#Activity_Stage_P3_InfectRatio"
+ ],
  "1910149537": [
   "_BPFlag"
  ],
@@ -51925,6 +51979,9 @@
  ],
  "1936245622": [
   "_Last_Partner_Show"
+ ],
+ "1936397251": [
+  "#Activity_Stage_P1_FeverMaxHPRatio"
  ],
  "1936665191": [
   "#Skill06_P4_MaxLayer"
@@ -52489,6 +52546,9 @@
  ],
  "1981371143": [
   "MDF_TotalRatio"
+ ],
+ "1981530944": [
+  "#Activity_Stage_P6_MaxLayer"
  ],
  "1981627995": [
   "SkillPC01_P1_KillChargeGain"

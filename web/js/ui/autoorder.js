@@ -12,8 +12,7 @@ import {entityLink} from '../core/queries.js';
 import {h, fmt} from './dom.js';
 import {ref, formula, folded} from './ability.js';
 import {openEntity} from './text.js';
-import {farmKind} from '../core/farm.js';
-import {afterRender, settlePlace, openStagePath} from './router.js';
+import {afterRender, settlePlace} from './router.js';
 
 const data=()=>need('autoplay'),hasJoins=()=>{const x=data();return !!x&&!!x.steps};
 const mono=x=>h('span',{class:'mono'},x),mute=(...x)=>h('span',{class:'mute small'},...x);
@@ -64,27 +63,34 @@ const stepChips=on=>h('ol',{class:'aiturns kinds steps'},data().steps.list.map((
    down the actual formula bc it may contain information past just the BE it references"), and the row that gives its inputs */
 const idNote=j=>j.v?[' (EventID: ',formula(j.v,new Map()),!(j.v.PostfixExpr||{}).DynamicHashes?.length?', a formula with only this number':'',(j.of||[]).length?[', from the parameters of ',[...new Set(j.of.map(x=>x[0]))].join(', '),' ',j.of.map(x=>x[1]).join(', ')]:'',')']:'';
 const once=l=>{const seen=new Set();return l.filter(j=>!seen.has(j.def+JSON.stringify(j.v))&&seen.add(j.def+JSON.stringify(j.v)))};
-/* the abilities and effects of a group; more than a few are only counted, as "Created in" lists them */
+/* the abilities and effects of a group; more than a few are only counted, as the Overview of the battle event lists them */
 const names=g=>{const l=once(g.list.filter(j=>j.def));return l.length>4&&!l.some(j=>j.v)?[l.length+' abilities and effects']:listed(l.map(j=>[ref(j.def),idNote(j)]))};
-/* the stages that name it: farming stages as links, the others by the names of their fights, or by their type where they have none */
-function stagesOf(s){
-  const what=[...(s.farm||[]).map(f=>h('button',{class:'link',title:'Opens the stage',onclick:()=>openStagePath(f.path)},farmKind(f.path.split('/')[0]).name+' · '+(gameName(f.name)||f.path.split('/')[1]))),
-    ...new Set(s.names.map(n=>gameName(n)).filter(Boolean)),...(s.types||[]).map(t=>h('span',null,'StageType ',mono(t)))];
-  return [s.stages+(s.stages===1?' stage':' stages'),what.length?[': ',what.map((x,i)=>[i?', ':'',x])]:''];
-}
+/* whose ability creates it, where that decides the step */
+const OWNER={team:'a character',enemies:'an enemy',event:'another battle event'};
+/* how many stages; which, the Overview of the battle event says (ui/creators.js) */
+const stagesOf=s=>s.stages.toLocaleString('en-US')+(s.stages===1?' stage':' stages');
 function howOf(g){
-  const s=g.list.find(j=>j.stages),l=g.list.filter(j=>j.def),k=g.step===undefined?null:data().steps.list[g.step-1].k,calls=[...new Set(l.map(j=>j.cb).filter(Boolean))];
+  const s=g.list.find(j=>j.stages&&!j.script),runs=g.list.filter(j=>j.script),l=g.list.filter(j=>j.def),k=g.step===undefined?null:data().steps.list[g.step-1].k,calls=[...new Set(l.map(j=>j.cb).filter(Boolean))];
   const stage=s&&['the stage names it (',mono('_CreateBattleEvent'),'; ',stagesOf(s),')'];
-  const own=l.length?k===null?['created by ',names(g),'; when that is, the files do not say']:g.from?['created by ',names(g),' of ',k==='enemies'?'an enemy':'a character']:g.waves?['with the enemies of each wave, by ',names(g)]
+  const script=runs.length&&['created by a script of the stage (',runs.map((j,i)=>[i?', ':'',mono(j.script),'; ',stagesOf(j)]),')',k===null?'; when that is, the page cannot read from it':', just before the one that the stage itself can name'];
+  const own=l.length?k===null?['created by ',names(g),'; when that is, the files do not say']:g.from?['created by ',names(g),' of ',[...new Set(l.flatMap(j=>j.own||[]))].map(x=>OWNER[x]).join(' or ')]:g.waves?['with the enemies of each wave, by ',names(g)]
     :k==='enter'?['as the battle begins, by ',names(g)]:k==='fight'?['during the battle, by ',names(g)]:[names(g),l.length>1?' are added then':' is added then']:null;
-  return [stage,stage&&own?'; ':'',own,own&&calls.length?mute(' ',calls.join(', ')):''];
+  return [stage,stage&&script?'; ':'',script||'',(stage||script)&&own?'; ':'',own,own&&calls.length?mute(' ',calls.join(', ')):''];
 }
 /* when a battle event joins, a line per step */
 function joinLines(id){
   const g=joinGroups(id),n=data().steps?data().steps.list.length:0;
   if(!n)return null;
-  if(!g.length)return h('span',{class:'mute'},'not known: no stage and no CreateBattleEvent task in these files names its ID');
+  if(!g.length)return h('span',{class:'mute'},'not known, as it is not known what creates it');
   return g.map(x=>h('div',null,x.step===undefined?'':[partLink('ap-steps',(x.from?'from step ':'step ')+x.step+(x.from?' on':''),'All '+n+' steps of the start of a fight'),h('span',{class:'mute'},x.from?', ':' of '+n+', '),h('b',null,SIDE[sideOf(x)]),': '],howOf(x)));
+}
+
+/* the steps of some of what creates a battle event (ui/creators.js), each with the events of the files that do it */
+function joinSteps(id,test){
+  const n=data().steps.list.length,by=new Map();
+  for(const x of joinsOf(id).filter(test)){const k=[x.step,!!x.from].join();if(!by.has(k))by.set(k,{x,calls:new Set()});if(x.cb)by.get(k).calls.add(x.cb)}
+  const line=({x,calls})=>h('div',null,x.step===undefined?h('span',{class:'mute'},'not in the files'):[partLink('ap-steps',(x.from?'from step ':'step ')+x.step+(x.from?' on':''),'All '+n+' steps of the start of a fight'),h('span',{class:'mute'},x.from?', ':' of '+n+', '),SIDE[sideOf(x)]],calls.size?mute(' ('+[...calls].join(', ')+')'):'');
+  return by.size?[...by.values()].sort((a,b)=>(a.x.step??99)-(b.x.step??99)).map(line):h('span',{class:'mute'},'not in the files');
 }
 
 /* ----- Currency Wars ----- */
@@ -114,7 +120,7 @@ function orderTable(me){
   /* side: before, after; without a step: null */
   const events=(k,side,cw)=>{
     const by=new Map();
-    for(const u of of(k))if(u.group==='Battle Events'&&!!u.cw===!!cw){const g=joinGroups(u.id).filter(j=>side===null?joinGroups(u.id).every(y=>y.step===undefined):j.step!==undefined&&(side==='before')===(sideOf(j)==='before')),none=side===null&&!joinGroups(u.id).length;if(!g.length&&!none)continue;const n=nameOf(u),key=n+g.map(numberOf);if(!by.has(key))by.set(key,[u,n,g.filter(y=>y.step!==undefined)])}
+    for(const u of of(k))if(u.group==='Battle Events'&&!!u.cw===!!cw){const g=joinGroups(u.id).filter(j=>side===null?joinGroups(u.id).every(y=>y.step===undefined):j.step!==undefined&&(side==='before')===(sideOf(j)==='before')),none=side===null&&!joinGroups(u.id).length;if(!g.length&&!none)continue;const n=nameOf(u),at=g.filter(y=>y.step!==undefined),key=n+at.map(numberOf);if(!by.has(key))by.set(key,[u,n,at])}
     return [...by.values()].map(([u,n,g],i)=>[i?', ':'',mark(u,n),g.map(y=>[' ',stepMark(y)])]);
   };
   const cell=(k,side)=>{const l=events(k,side),more=[['in Currency Wars: ',events(k,side,true)],...side==='after'?[['not clear when they join: ',events(k,null)],['not clear when they join, in Currency Wars: ',events(k,null,true)]]:[]].filter(m=>m[1].length);return l.length||more.length?[l,more.map(m=>h('div',{class:'mute small'},m))]:NONE()};
@@ -173,7 +179,7 @@ const NOTES={
     const l=[...new Set(data().ultras.filter(u=>u.group==='Battle Events'&&!u.none&&!data().asks.includes(u.id)&&u.team).filter(u=>joinGroups(u.id).some(g=>sideOf(g)===(u.team==='TeamLight'?'before':'after'))).map(u=>labelOf(u.group,u.id)))];
     return 'with the same number, the order in which they join the fight decides. It fits all fights that were tested (4.8): a Boundary Equation joins before the characters and went before Anaxa, who has the same number, and Horizon’s Echo From Afar joins after them and went after him. The points of these abilities do not fit (90 for both battle events, 60 for Anaxa). Not ruled out: that the team of the battle event decides (Team in its table: TeamNeutral before the characters, TeamLight after them).'+(l.length?' That would only be different for '+l.join(', ')+'.':'');
   }],
-  steps:['Read from the files','the steps, their order and what creates each battle event. An ability that is added by a stage or a buff runs its OnAdd at once, so its battle event joins in that step; OnEnterBattle and OnWaveMonster have steps of their own, and events of turns, skills and phases only happen in the battle. What an enemy’s or character’s ability creates cannot come before its owner: that is the “+” behind the number of a step. A buff whose row has no type counts as StageAbility: tables leave out first values, and it is the only one of these types that none of them writes (concluded).'],
+  steps:['Read from the files','the steps, their order and what creates each battle event. An ability that is added by a stage or a buff runs its OnAdd at once, so its battle event joins in that step; OnEnterBattle and OnWaveMonster have steps of their own, and events of turns, skills and phases only happen in the battle. What an ability of an enemy, a character or another battle event creates cannot come before its owner: that is the “+” behind the number of a step. A buff whose row has no type counts as StageAbility: tables leave out first values, and it is the only one of these types that none of them writes (concluded).'],
   same:['Not in the files','a number by which battle events join, and which of two that join in the same step is first: that goes by the order of the buffs in the fight.'],
   tags:['About the tags','the names stand in each config (AITagList), without values. The abilities that switch one off set it to 0 and later back to 1, so a tag in the list counts as 1 (concluded). Values that abilities set are listed; others are not in the files.']};
 const noteList=(...keys)=>h('ul',{class:'ailist small'},keys.map(k=>h('li',null,h('b',null,NOTES[k][0]+': '),typeof NOTES[k][1]==='function'?NOTES[k][1]():NOTES[k][1])));
@@ -187,4 +193,4 @@ function autoplayMechanics(){
     h('div',{class:'aifoot'},folded('ap-notes-all','How this is read, and how sure it is',()=>noteList('order','join','steps','same','tags'))));
 }
 
-export {hasJoins, NOTES, noteList, listed, mono, mute, kindNo, kindChips, stepChips, joinGroups, joinLines, sideOf, orderTable, tagNode, tagInfo, setNode, partLink, autoplayMechanics};
+export {hasJoins, idNote, joinSteps, NOTES, noteList, listed, mono, mute, kindNo, kindChips, stepChips, joinGroups, joinLines, sideOf, orderTable, tagNode, tagInfo, setNode, partLink, autoplayMechanics};

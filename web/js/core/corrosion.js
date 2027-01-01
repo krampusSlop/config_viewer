@@ -14,7 +14,7 @@ import {rows} from './text.js';
 import {val, evaluate, stableHash} from './decode.js';
 import {ownCorrosion, corrosionStops} from './scans.js';
 import {paramMap} from './queries.js';
-import {namedValues} from './entities.js';
+import {namedValues, asVariant} from './entities.js';
 
 const ROMAN={1:'I',2:'II',3:'III',4:'IV'},SIGN={1:'①',2:'②',3:'③',4:'④'};
 /* ParamList in order, as the modifiers read it (MDF_Param1 to 5) */
@@ -33,9 +33,9 @@ const phaseCount=en=>{const c=en.config&&S.configs.get(en.config);return c?Math.
    comes in; ratio: the new max HP as a part of that phase's */
 function corrosionOf(en,row,ctx){
   if(!en||en.group!=='Monsters'||!row)return null;
-  const own=ownCorrosion(en)[0];
+  const me=asVariant(en,row),own=ownCorrosion(me)[0];
   if(own){
-    const pm=paramMap(Object.assign({},en,{row}),null),params=[1,2,3,4,5].map(n=>own.values['MDF_Param'+n]?evaluate(own.values['MDF_Param'+n],pm):undefined);
+    const pm=paramMap(me,null),params=[1,2,3,4,5].map(n=>own.values['MDF_Param'+n]?evaluate(own.values['MDF_Param'+n],pm):undefined);
     return params.some(x=>x===undefined)?null:{own:true,modifier:own.modifier,params,phase:2,ratio:params[4],source:'PassiveSkill01 (MonsterSkillConfig)',turns:[]};
   }
   const e=ctx&&stageEntry(ctx.stageId,row.MonsterID);if(!e)return null;

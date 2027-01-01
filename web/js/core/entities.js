@@ -125,9 +125,11 @@ function monsterEntities(){
     return {group:'Monsters',id,label:gameName(row.MonsterName)||(t&&gameName(t.MonsterName))||internal||'Monster '+id,sub:internal,row,template:t,variants:list,config,search:[...list.map(r=>r.MonsterID),...names].join(' ')};
   });
 }
+/* an enemy as one of its variants, a row of MonsterConfig */
+const asVariant=(en,row)=>Object.assign({},en,{row});
 function monsterView(en){
   if(!en||en.group!=='Monsters')return en;
-  const row=en.variants.find(r=>r.MonsterID===S.variant[en.key]),view=row?Object.assign({},en,{row}):en;
+  const row=en.variants.find(r=>r.MonsterID===S.variant[en.key]),view=row?asVariant(en,row):en;
   /* opened from a past version of an endgame rotation: as it was then (core/endgame.js) */
   return S.old?S.old.view(view):view;
 }
@@ -150,4 +152,4 @@ function namedValues(list){
   return (list||[]).map(x=>{const v=Object.values(x),i=v.findIndex(y=>typeof y==='string'),other=v.find((y,j)=>j!==i);return [v[i],val(other)]});
 }
 
-export {characterOrder, exRank, uniqueBy, piecesOf, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};
+export {characterOrder, exRank, uniqueBy, piecesOf, readInfos, relicInfo, lightConeId, trailblazerName, pathText, variantKey, eventName, buildEntities, gameName, monsterEntities, monsterView, asVariant, withOverride, OVERRIDE_NOTE, overrideNote, namedValues};

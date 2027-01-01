@@ -13,8 +13,8 @@ import {h, fmt} from './dom.js';
 import {monsterLink, keptNote} from './format.js';
 import {folded, formula, idLink, openDef, showDef} from './ability.js';
 import {stagePlaces} from './mechanics.js';
+import {rotationsOf, rotationLines} from './places.js';
 import {ENDGAME} from './stages.js';
-import {openStagePath} from './router.js';
 
 /* long names break at their parts: Modifier_|Rogue_|…; in the head of a narrow column also as Remaining|Score|Phase3 */
 const broken=(n,at)=>String(n).split(at).flatMap((p,i)=>i?[h('wbr'),p]:[p]),parts=n=>broken(n,/(?<=_)/),mono=x=>h('span',{class:'mono'},parts(x)),mute=(...x)=>h('span',{class:'mute'},x);
@@ -273,9 +273,7 @@ function ruleBlock(x,id,label,open){
 function placesOf(x,places){
   const out=new Map();
   for(const g of x.groups){
-    const by=new Map();let lost=0;
-    for(const id of g.stages.Challenge||[]){const l=places.get(id);if(!l){lost++;continue}for(const p of l){const k=p.sec+'/'+p.group;if(!by.has(k))by.set(k,{...p,label:p.label.split(' · ')[0]})}}
-    out.set(g.id,{list:[...by.values()].sort((a,b)=>a.sec-b.sec||b.group-a.group),lost});
+    out.set(g.id,rotationsOf(g.stages.Challenge||[],places));
   }
   return out;
 }
@@ -287,15 +285,8 @@ function shortWhere(x,g,at){
   return l;
 }
 const oneLine=e=>(gameName(e)||'').replace(/\s*(\n|\\n)\s*/g,' ');
-/* "Painted Mortal Realm (2029)"; one without a name in the data: its ID */
-const rotation=p=>p.label.slice(ENDGAME[p.sec].name.length+2).trim().replace(/^\((\d+)\)$/,'$1');
 function whereCell(x,g,at){
-  const out=[],modes=[...new Set(at.list.map(p=>p.sec))],types=Object.entries(g.stages);
-  for(const sec of modes){
-    const l=at.list.filter(p=>p.sec===sec),link=p=>h('button',{class:'link',onclick:()=>openStagePath(p.path)},rotation(p));
-    out.push(h('div',null,h('b',null,ENDGAME[sec].name),l.length<=3?[': ',listed(l.map(link))]:folded('bs-where-'+g.id+'-'+sec,plural(l.length,'rotation')+', from '+rotation(l[l.length-1])+' to '+rotation(l[0]),()=>h('ul',{class:'ailist small'},l.map(p=>h('li',null,link(p)))))));
-  }
-  if(at.lost)out.push(h('div',{class:'small mute'},plural(at.lost,'stage')+(modes.length?' more':'')+' of the endgame that no rotation has'));
+  const out=rotationLines('bs-where-'+g.id,at),types=Object.entries(g.stages);
   const others=types.filter(([t])=>t!=='Challenge'),n=others.reduce((s,[,l])=>s+l.length,0);
   if(g.events.length)out.push(h('div',null,'Event ',listed(g.events.map(e=>h('b',null,oneLine(e)))),mute(' · '+plural(n,'stage'))));
   else for(const [t,l] of others){const m=t==='VerseSimulation'&&modeOf(x,g)||[TYPES[t]||mono(t)];out.push(h('div',null,h('b',null,m[0]),m[1]?' · '+m[1]:'',mute(' · '+plural(l.length,'stage'))))}

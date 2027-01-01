@@ -254,3 +254,7 @@ span.corrosion{color:var(--corrosion)}span.corrosion:not(.link){cursor:help;font
 .story .say{margin:6px 0}.story .say .desc{display:inline;white-space:pre-line}.choices{margin:8px 0}.choices>*{margin:6px 0}.choice .title{font-weight:600}.choice .title mark,.story .desc mark{background:none;color:var(--num);font-weight:700}.choices>details>summary{border-radius:4px}.choices>details>summary:hover{background:var(--sunk)}
 .choice>.small{margin-left:14px}span.choice{display:inline-block;vertical-align:top;max-width:calc(100% - 20px)}.choices>div.choice{padding-left:16px}
 @media (max-width:760px){.wide{display:none}.unimodes>.small{flex:0 0 100%}}
+/* who creates a battle event (ui/creators.js): where its stages are is indented below how many there are */
+.creatortable{margin-bottom:12px}.creatortable td{padding:6px 22px 6px 0;overflow-wrap:anywhere}.creatortable td:first-child{min-width:240px}.creatortable td:nth-child(2){min-width:330px}.creatortable td:nth-child(3){min-width:190px;padding-right:0}.creatortable td>div+div{margin-top:2px}.where{margin:2px 0 2px 14px}.where>div{margin:2px 0}
+@media (max-width:760px){#main .creatortable,.creatortable>tr,.creatortable>tr>td{display:block;min-width:0}.creatortable>tr.aphead{display:none}.creatortable>tr>td:nth-child(n){border-bottom:0;padding:3px 0;min-width:0}.creatortable>tr{border-bottom:1px solid var(--line);padding:4px 0}
+  .creatortable [data-head]::before{content:attr(data-head);display:block;color:var(--mute);font-size:12px}}

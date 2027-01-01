@@ -17,11 +17,12 @@
      GameCoreConstValue.json  who is in a group of characters that a rule names (CharacterIDGroups)
    The order was tested in game by the user (4.8, 2026-12-25 and 26; the fights: NOTES in ui/autoorder.js): the lowest number first, one without a kind counts as 0; with the same number,
    the one that joined the fight first; decided again after each one. */
-import {isObj, stem, val, evaluate, stableHash} from './decode.js';
+import {isObj, stem, val} from './decode.js';
 import {S} from './state.js';
-import {rows, text} from './text.js';
+import {rows} from './text.js';
 import {numOf, keyOf, nameOf, typeOf} from './ai.js';
-import {FARM, farmData} from './farm.js';
+import {CREATES, createdEventId} from './scans.js';
+import {creatingTasks, settingOf, scriptsOf, scriptAt, eventsOfScript, offFieldEvents, byTable, ownerSides} from './creators.js';
 import {isServantEntry, hasVersions, cwView} from './cw.js';
 import {skillRows, hasNova, novaView} from './queries.js';
 
@@ -102,19 +103,21 @@ const flat=l=>(l||[]).flatMap(t=>[t,...flat(t.SuccessTaskList),...flat(t.FailedT
 /* the kinds of all tasks in the part of a template that makes the team, for tools/update_data.mjs: a new one may be a step */
 const beginning=d=>d.OnStartSequece.map(g=>flat(g.TaskList)).find(l=>l.some(t=>typeOf(t)==='CreatePlayerTeam'))||[];
 const startTasks=()=>[...new Set([...S.stageTemplates.values()].flatMap(d=>beginning(d).map(typeOf)))];
-/* the template that most stages name, and its steps in the order of the file: {k, names, table, types, team} */
+/* the template that most stages name, and its steps in the order of the file: {k, names, table, types, team}; signals: what it calls out to the scripts of a stage
+   (TriggerCustomString) -> the number of the step that comes next */
 function fightSteps(){
   const use=new Map();for(const s of rows('stage'))if(s.LevelGraphPath)use.set(s.LevelGraphPath,(use.get(s.LevelGraphPath)||0)+1);
   const [path,d]=[...S.stageTemplates].sort((a,b)=>(use.get(b[0])||0)-(use.get(a[0])||0))[0]||[];if(!d)return null;
-  const list=[];
+  const list=[],signals={};
   for(const t of beginning(d)){
+    if(typeOf(t)==='TriggerCustomString'){const n=nameOf(t.CustomString);if(n&&!signals[n])signals[n]=list.length+1;continue}
     const k=STEP[typeOf(t)];if(!k)continue;let last=list[list.length-1];
     if(!last||last.k!==k||k!=='abilities')list.push(last={k});
     if(k==='abilities'){if(t.ReadFromTable)last.table=true;else (last.names=last.names||[]).push(nameOf(t.StageAbilityName))}
     if(k==='buffs')last.types=t.BindingTypes||[];
     if(k==='passives')last.team=t.TeamType;
   }
-  return {path,stages:use.get(path)||0,of:rows('stage').length,list};
+  return {steps:{path,stages:use.get(path)||0,of:rows('stage').length,list},signals};
 }
 
 /* ----- what the abilities do with battle events and tags ----- */
@@ -123,52 +126,56 @@ function fightSteps(){
 const NO_TYPE='StageAbility',typeWritten=()=>Object.values(S.tables).some(l=>l.some(r=>r.InBattleBindingType===NO_TYPE));
 /* events that only a running fight has. One that is not known here gives no step */
 const DURING=new Set(['OnListenTurnEnd','OnListenAllowAction','OnListenActionPhaseBegin','OnListenAfterSkillUse','OnAfterSkillUse','OnListenBreak','OnListenInsertAbilityFinish','OnMonsterPhaseChanged','OnPhase1','OnPhase2']);
-/* every task that creates a battle event, and every one that sets, asks or sorts by a tag, with the callback it stands in: of an ability its list (OnAdd,
+/* every task that sets, asks or sorts by a tag, with the callback it stands in: of an ability its list (OnAdd,
    OnStart), of a modifier the event. A modifier that is part of an ability is a definition of its own. isTag: a task can also have several tags in one field,
    {tag: value, …}; the files have its name scrambled (4.8: AIGHNCCAJPL), so it is found by that. The one that undoes it has only a list of the tags.
    texts: every task that sets a text by a name */
 function tasksOf(all,isTag){
-  const creates=[],tags=[],texts=[];
+  const tags=[],texts=[];
   for(const d of all){
     const walk=(o,cb)=>{
       if(Array.isArray(o)){for(const x of o)walk(x,cb);return}if(!isObj(o))return;
       if(o.$type){
         const t=typeOf(o);
-        if(t==='CreateBattleEvent')creates.push({d,cb,id:o.EventID});
-        else if(o.ContextScope==='AITag')tags.push({d,cb,task:t,tag:nameOf(o.DynamicKey),value:o.Value??o.CompareValue,op:t.startsWith('By')?o.CompareType||'Equal':undefined,on:o.TargetType});
+        if(o.ContextScope==='AITag')tags.push({d,cb,task:t,tag:nameOf(o.DynamicKey),value:o.Value??o.CompareValue,op:t.startsWith('By')?o.CompareType||'Equal':undefined,on:o.TargetType});
         else if(t==='TargetSortByAITag')tags.push({d,cb,task:t,tag:o.AITagKey});
         else if(t==='DefineDynamicString'||t==='SetDynamicString')texts.push({d,name:nameOf(o.DynamicKey),value:nameOf(o.ResetValue??o.Value)});
-        else for(const v of Object.values(o))if(isObj(v)&&!v.$type){const l=Object.keys(v);if(l.length&&l.every(isTag))for(const n of l)tags.push({d,cb,task:t,tag:n,value:v[n]})}
+        else if(!Object.hasOwn(CREATES,t))for(const v of Object.values(o))if(isObj(v)&&!v.$type){const l=Object.keys(v);if(l.length&&l.every(isTag))for(const n of l)tags.push({d,cb,task:t,tag:n,value:v[n]})}
       }
       const at=typeof o.Event==='string'&&'CallbackConfig' in o?o.Event:cb;for(const k in o)walk(o[k],at);
     };
     for(const k in d.body)if(k!=='Modifiers')walk(d.body[k],d.kind==='ability'||/^On[A-Z]/.test(k)?k:undefined);
   }
-  return {creates,tags,texts};
+  return {tags,texts};
 }
 /* the modifiers that an ability adds the moment it is added itself */
 const atOnce=d=>{const out=new Set(),look=o=>{if(Array.isArray(o))o.forEach(look);else if(isObj(o)){if(typeOf(o)==='AddModifier')out.add(keyOf(o.ModifierName).name??S.names.get(keyOf(o.ModifierName).hash));for(const k in o)look(o[k])}};look(d.body.OnAdd);return out};
 
-/* when each battle event joins: battle event -> [{def, kind, cb, step, from, waves, v, of}], or {stages: how many, names, farm: the pages of farming stages
-   (core/farm.js), types: of the stages that have neither, step} for the setting of a stage. step: its number, none where the files do not say; from: at this step or any time after it; waves: also with each later wave; v: the formula of an ID that is
-   none of a plain number; of: the table row whose parameters give it. given: ability -> the rows that start it (tools/build-data.mjs) */
-function joinsOf(creates,steps,given,ownerOf){
+/* the step at which a script of a stage creates a battle event: the one after the signal that it waits for. None if it waits for anything else, too */
+function stepOfScript(p,id,signals){
+  for(const g of (scriptAt(p)||{}).OnStartSequece||[]){
+    const l=flat(g.TaskList),i=l.findIndex(t=>createdEventId(t)===id);if(i<0)continue;
+    const waits=l.slice(0,i).filter(t=>/^Wait/.test(typeOf(t)));return waits.length===1&&typeOf(waits[0])==='WaitCustomString'?signals[nameOf(waits[0].CustomString)]:undefined;
+  }
+}
+/* when each battle event joins: battle event -> [{def, at: its number, kind, cb, step, from, own, waves, v, of}], or for stages (core/creators.js has which)
+   {stages: how many, step}, {script: its name, stages, step}. step: its number, none where the files do not say; from: at this step or any time after it, as an
+   ability of its owner does it (own: 'team', 'enemies' or 'event', another battle event); waves: also with each later wave; v: the formula of an ID that is none
+   of a plain number; of: the table row whose parameters give it. given: ability -> the rows that start it (core/creators.js startingRows); ownersFor: whose a
+   task is (creatorOwners there) */
+function joinsOf(steps,signals,given,ownersFor){
   const out={},open=[],put=(id,x)=>{const l=out[id]=out[id]||[];if(!l.some(y=>JSON.stringify(y)===JSON.stringify(x)))l.push(x)};
   const at=(k,type)=>{const i=steps?steps.list.findIndex(s=>s.k===k&&(!type||s.types.includes(type))):-1;return i<0?undefined:i+1};
-  const bound=new Map(),inStage=new Set(),farm=new Map();
-  for(const {key} of FARM)for(const s of (farmData(key)||{stages:[]}).stages)for(const l of s.levels)for(const id of l.stages)if(!farm.has(id))farm.set(id,{path:key+'/'+s.id,name:s.name});
+  const bound=new Map(),inStage=new Set(((steps&&steps.list.find(s=>s.k==='abilities'))||{}).names);
   for(const list of Object.values(S.tables))for(const r of list)if(typeof r.InBattleBindingKey==='string'&&r.InBattleBindingKey){if(!bound.has(r.InBattleBindingKey))bound.set(r.InBattleBindingKey,new Set());bound.get(r.InBattleBindingKey).add(r.InBattleBindingType||NO_TYPE)}
   for(const s of rows('stage')){
     for(const a of s.StageAbilityConfig||[])inStage.add(a);
-    /* a stage can name several (30301011 does) */
-    const named=(s.StageConfigData||[]).map(x=>Object.values(x)).filter(x=>x.includes('_CreateBattleEvent')).flatMap(x=>String(x.find(y=>y!=='_CreateBattleEvent')).split(/[^0-9]+/).filter(Boolean));
-    for(const id of new Set(named)){
-      const l=out[id]=out[id]||[];let x=l.find(y=>y.stages);if(!x)l.push(x={stages:0,names:[],step:at('stage')});
-      x.stages++;const h=s.StageName&&text(s.StageName)?String(s.StageName.Hash):null,f=farm.get(s.StageID);
-      if(f){x.farm=x.farm||[];if(!x.farm.some(y=>y.path===f.path))x.farm.push(f)}else if(h){if(!x.names.some(n=>n.Hash===h))x.names.push({Hash:h})}else if(s.StageType&&!(x.types=x.types||[]).includes(s.StageType))x.types.push(s.StageType);
-    }
+    const count=(id,x)=>{const l=out[id]=out[id]||[],y=l.find(y=>y.stages&&y.script===x.script);if(y)y.stages++;else l.push({...x,stages:1})};
+    for(const id of settingOf(s))count(id,{step:at('stage')});
+    for(const p of scriptsOf(s))for(const id of eventsOfScript(p))count(id,{script:stem(p),step:stepOfScript(p,id,signals)});
   }
-  const stepsFor=(d,cb)=>{
+  const ownOf=l=>[...new Set(l.map(x=>typeof x==='number'?'event':x))],later=[],stepsFor=(id,task)=>{
+    const {d,cb}=task;
     if(cb==='OnEnterBattle')return [{step:at('enter')}];
     if(cb==='OnWaveMonster')return [{step:at('enemies'),waves:true}];
     if(DURING.has(cb))return [{step:at('fight')}];
@@ -177,19 +184,27 @@ function joinsOf(creates,steps,given,ownerOf){
       const l=[...(inStage.has(ab)?[at('abilities')]:[]),...[...types].map(t=>at('buffs',t))].filter(Boolean);
       if(l.length)return [...new Set(l)].map(step=>({step}));
     }
-    /* nobody's ability works before its owner is there */
-    const who=ownerOf(d).e;
-    if(who&&!types.size&&!inStage.has(ab)&&['Monsters','Characters','Servants'].includes(who.group))return [{step:at(who.group==='Monsters'?'enemies':'team'),from:true}];
-    return [{}];
+    const sides=ownerSides(ownersFor(id,task)),l=sides.map(x=>at(x));
+    if(sides.some(x=>typeof x==='number'))later.push([id,task,sides]);
+    return [l.length&&l.every(Boolean)?{step:Math.min(...l),from:true,own:ownOf(sides)}:{}];
   };
-  for(const {d,cb,id:v} of creates){
-    const n=numOf(v),plain=isObj(v)&&!v.IsDynamic,x={def:d.name,kind:d.kind,cb,v:plain?undefined:v},ab=d.kind==='ability'?d.name:d.parent;
+  for(const task of creatingTasks()){
+    const {d,at:no,cb,kind,id:v}=task,ab=d.kind==='ability'?d.name:d.parent;
+    /* no ID: the battle event of the Off-Field ability (core/creators.js). The program adds that ability, in no step that the files name */
+    if(CREATES[kind]==='none'){for(const [id] of offFieldEvents().get(ab)||[])put(id,{def:d.name,at:no,kind:d.kind,cb});continue}
+    const n=numOf(v),plain=isObj(v)&&!v.IsDynamic,x={def:d.name,at:no,kind:d.kind,cb,v:plain?undefined:v};
     let ids=typeof n==='number'?n?[[n]]:[]:[];
-    if(typeof n!=='number')for(const [table,row,,params] of given.get(ab)||[]){const y=evaluate(v,new Map(params.map((p,i)=>[stableHash('#ADF_'+(i+1)),{value:p}])));if(y)ids.push([y,[table,row]])}
+    if(typeof n!=='number')ids.push(...byTable(v,ab,given));
     if(!ids.length&&!plain)open.push(x);
     const by=new Map();for(const [id,of] of ids){if(!by.has(id))by.set(id,[]);if(of)by.get(id).push(of)}
     /* an ability that a table starts in the middle of a fight: its row has a time between two (Interval) */
-    for(const [id,of] of by)for(const s of stepsFor(d,cb))put(id,{...x,...(s.step||!of.length?s:(rows('abilityParams').some(r=>r.AbilityName===ab&&r.Interval)?{step:at('fight')}:s)),of:of.length?of:undefined});
+    for(const [id,of] of by)for(const s of stepsFor(id,task))put(id,{...x,...(s.step||!of.length?s:(rows('abilityParams').some(r=>r.AbilityName===ab&&r.Interval)?{step:at('fight')}:s)),of:of.length?of:undefined});
+  }
+  /* and those that another battle event creates: not before that one joins, which can be one of these itself */
+  const first=id=>{const l=(out[id]||[]).map(j=>j.step);return l.length&&l.every(Boolean)?Math.min(...l):undefined};
+  for(let more=true;more;){
+    more=false;
+    for(const [id,{at:no,cb},sides] of later)for(const j of out[id]||[])if(j.at===no&&j.cb===cb&&!j.step){const l=sides.map(x=>typeof x==='number'?first(x):at(x));if(l.every(Boolean)){j.step=Math.min(...l);j.from=more=true;j.own=ownOf(sides)}}
   }
   return {joins:out,open};
 }
@@ -199,8 +214,8 @@ function joinsOf(creates,steps,given,ownerOf){
    {e: the entry whose abilities its file has, only: "Normal" or "Novaflare" where just this version has them, cw: the entries of Currency Wars, by key, that have
    it On-Field, plot: the Plot Armor whose ability it is}; startsOf: definition -> [{key: the entry of Currency Wars that starts it, of, name: which version of a
    Bond}] */
-function autoIndex(list,all,given,ownerOf,startsOf){
-  const steps=fightSteps();
+function autoIndex(list,all,given,ownerOf,startsOf,ownersFor){
+  const {steps,signals}=fightSteps()||{steps:null,signals:{}};
   const ultras=[],tags={},tag=n=>tags[n]=tags[n]||{},add=(n,k,x)=>{const l=tag(n)[k]=tag(n)[k]||[];if(!l.some(y=>JSON.stringify(y)===JSON.stringify(x)))l.push(x)};
   const nameOfSkill=(en,key)=>(skillRows(en).find(r=>r.SkillTriggerKey===key)||{}).SkillName,same=l=>JSON.stringify(l.map(x=>[x.kind,x.none]));
   for(const [en,piece,nova] of list){
@@ -221,11 +236,11 @@ function autoIndex(list,all,given,ownerOf,startsOf){
     const of=nova?nova.tags:piece.tags;for(const n of new Set([...piece.tags,...of]))add(n,'has',[en.group,en.id,...(of.includes(n)?piece.tags.includes(n)?[]:['Novaflare']:['Normal'])]);
   }
   for(const [n,rule] of S.aiScores){const look=o=>{if(Array.isArray(o))o.forEach(look);else if(isObj(o)){if(typeOf(o)==='ComplexSkillAISourceAITag')add(o.DynamicValueKey,'rules',n);if(typeof o.AITagKey==='string')add(o.AITagKey,'rules',n);const m=/^AITag_(.+)$/.exec(o.ValueType||'');if(m)add(m[1],'rules',n);if(typeOf(o)==='ComplexSkillAISourceIsCombatPowerWeightedRandomTarget')add('DamageCarry','rules',n);for(const k in o)look(o[k])}};look(rule)}
-  const {creates,tags:tasks,texts:said}=tasksOf(all,n=>!!tags[n]),{joins,open}=joinsOf(creates,steps,given,ownerOf);
+  const {tags:tasks,texts:said}=tasksOf(all,n=>!!tags[n]),{joins,open}=joinsOf(steps,signals,given,ownersFor);
   /* the texts that a rule goes by, with what each ability sets (4.8: one, the order of the groups in the check of Himeko • Nova's Assist Skill) */
   const asked=wordsIn([...S.aiScores.values()],new Set()),texts={};for(const {d,name,value} of said)if(asked.has(name)){const l=texts[name]=texts[name]||[];if(!l.some(x=>x.def===d.name&&x.value===value))l.push({def:d.name,value,by:/GridFight/.test(d.file)?startsOf(d):undefined})}
   for(const {d,cb,task,tag:n,value,op,on} of tasks){const {e:who,only,cw=[],plot}=ownerOf(d);add(n,task==='TargetSortByAITag'||op?'asks':'sets',{def:d.name,kind:d.kind,cb,task,value,op,on:on&&!/^(Caster|ModifierOwnerEntity)$/.test(on.Alias||'')?on:undefined,who:who?who.key:undefined,only,cw:cw.length?cw:undefined,plot})}
   return {kinds:kindsOf(),upper:priority('AIUpperGroupPriority'),precheck:priority('AISkillPrecheckPriority'),steps,ultras,asks:list.filter(([en])=>en.group==='Battle Events'&&asksOnly(en)).map(([en])=>en.id),joins,open,tags,texts:Object.keys(texts).length?texts:undefined};
 }
 
-export {byPoints, priority, startTasks, typeWritten, LISTS, rulesIn, hasAuto, hasAutoTabs, autoKey, autoViews, pointsIn, autoPiece, autoIndex, asksOnly};
+export {byPoints, priority, startTasks, typeWritten, LISTS, rulesIn, hasAuto, hasAutoTabs, autoKey, autoViews, pointsIn, autoPiece, autoIndex, asksOnly, fightSteps};

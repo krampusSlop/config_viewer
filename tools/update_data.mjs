@@ -8,9 +8,9 @@
    Which files. Those that the data folder has: each is found by its name and content in the upload that the folder fits best. A file whose
    content is in no upload (hashes.json, or one that was edited) stays as it is. Others join them if the data folder has all the rest of their
    folder; if a field of a table names them, and the folder has the files that this field named before; if the site knows a table by its name, or
-   by its layout when the folder has none of that kind yet; if a table is one more of a family of which most are there (ItemConfig…); if they define
+   by its layout when the folder has none of that kind yet; if it is a table of battle events; if a table is one more of a family of which most are there (ItemConfig…); if they define
    an ability, modifier or template that the new files use, or the scores by which an enemy's skill picks its target; if they are dialogues that the
-   pages of Simulated and Divergent Universe look for, or files that these name; and if they are a part of a language that is there. New tables that
+   pages of Simulated and Divergent Universe look for, or files that these name; if they are scripts of stages that create a battle event; and if they are a part of a language that is there. New tables that
    are like others, but none of these, are only listed.
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
@@ -39,6 +39,8 @@ import {COLUMNS} from '../web/js/core/universe.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 import {modeOf} from '../web/js/core/endgame.js';
 import {plain,sameValue} from '../web/js/core/constants.js';
+import {CREATES} from '../web/js/core/scans.js';
+import {isNewMaker} from '../web/js/core/creators.js';
 
 const SELF=fileURLToPath(import.meta.url),JSON_FILE=n=>/\.json$/i.test(n),LAYOUT=n=>/\.layout\.json$/i.test(n),LANG=config.language.toUpperCase();
 const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
@@ -49,6 +51,7 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    fields, words: those of fields with few different ones}; hashes: those in configs and abilities -> "list" if hashes.json has it, "files" if it is
    one of their own strings, "" without a name; unknown: what the pages of enemies' turns do not know -> the enemies that have it, only with turns,
    as it takes some seconds; unread: kinds in the rules of autoplay that its pages have no words for -> the rules; start: the tasks a fight begins with;
+   scripts: those that stages run and that are not here; makers: kinds of tasks that create battle events, and that the site does not know -> where they are;
    counted: events, conditions and values in how points are counted -> the rules, unplaced: scoring groups of which nothing says what they are for;
    farmTypes: the kinds of farming stages that the site does not know (core/farm.js); of Simulated and Divergent Universe (core/universe.js) absent:
    {files, rows: [table, field, value]} that its pages look for in vain, noted: what the site's code can't place, tasks: those of dialogues that it
@@ -82,6 +85,8 @@ async function readFolder({dir,turns}){
   const all=(kind,key,f=x=>x)=>new Set(rows(kind).map(r=>f(r[key]))),stats={Characters:all('avatarPromo','AvatarID'),'Light Cones':all('equipPromo','EquipmentID')},ranks=all('avatarRank','RankID',x=>Math.floor(x/100));
   /* what characters, memosprites and battle events go by on autoplay, also those of Currency Wars (core/autoplay.js) */
   const {autoPiece,autoViews,pointsIn,priority,rulesIn,startTasks,typeWritten}=await core('autoplay'),{unknownIn,unknownInAbility}=await import('../web/js/ui/scoring.js'),pointsOf=e=>autoViews(e).map(v=>autoPiece(v)).filter(Boolean);
+  /* who creates the battle events (core/creators.js) */
+  const {creatorsIndex,startingRows,missingScripts,newMakers}=await core('creators'),{eventCreators}=await core('scans'),making=creatorsIndex(startingRows()),isMade=id=>{const x=eventCreators(id);return !!(making[id]||x.monsters.length||x.defs.length)};
   const aiFiles=e=>[(e.template||{}).AIPath,...e.variants.map(v=>v.OverrideAIPath)].filter(Boolean);
   for(const e of S.ents){
     /* of an ability file: its path, which is another in the folder of an older version */
@@ -89,6 +94,7 @@ async function readFolder({dir,turns}){
     part('abilities',!e.cw&&group!=='Ability files'&&e.score);part('config',e.config&&S.configs.has(e.config));part('stats',stats[group]&&stats[group].has(id));part('Eidolons',group==='Characters'&&ranks.has(id));
     part('skills',/^(Characters|Servants|Light Cones|Battle Events|Monsters)$/.test(group)&&skillRows(e).length);
     part('effects',group==='Relics'&&relicRows(e).some(x=>keyText(x.SkillDesc)!==undefined||x.AbilityName));
+    part('creator',group==='Battle Events'&&isMade(id));
     part('AI file',group==='Monsters'?aiFiles(e).length&&aiFiles(e).every(p=>S.ai.has(stem(p))):pointsOf(e).some(p=>!p.lost));
     entry(group,id,e.label,[e.row,e.cfgRow,e.dataRow,e.template],parts);
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
@@ -153,7 +159,7 @@ async function readFolder({dir,turns}){
   for(const e of S.ents)for(const p of pointsOf(e))for(const [k,q] of Object.entries(pointsIn(p))){for(const n of rulesIn(q))if(!p.own[n]&&!p.rules[n])lacking.add(n);for(const y of [...unknownInAbility(q),...['AIUltraSkillPriority','AISkillPrecheckPriority'].flatMap(f=>{const w=q[f]??(q.ComplexSkillAIPreCheck||{})[f];return w&&priority(f)[w]===undefined?[f+': '+w]:[]})])add(unread,y,stem(p.path)+' '+k)}
   for(const [n,rule] of S.aiScores)for(const x of unknownIn(rule,priority('AIUpperGroupPriority')))add(unread,x,n);
   if(typeWritten())add(unread,'InBattleBindingType: StageAbility is written out now, so a buff without a type may join a fight in another step','web/js/core/autoplay.js');
-  return {entries,tables,hashes,failed,lacking,unknown,unread,counted,unplaced:loose,start:startTasks(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
+  return {entries,tables,hashes,failed,lacking,unknown,unread,counted,unplaced:loose,start:startTasks(),scripts:missingScripts(),makers:newMakers(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -264,6 +270,8 @@ function changes(a,b,A,B,model){
       const name=t+(most>=.6?' (like '+x+')':'');if(t.startsWith(ENDGAME))modes.push(name);else if(t.startsWith(UNIVERSE))seasons.push(name);else if(most>=.6)left.push(name);
       return;
     }
+    /* Currency Wars (3.7) brought its own. What creates them names them by their IDs alone, whichever table they are in */
+    if(kind==='beConfig'||kind==='beData'){why(p,'a table of battle events');return}
     const family=has.filter(x=>t.startsWith(x)&&kinds.get(x)===kind).sort((x,y)=>x.length-y.length)[0];
     const all=every.filter(x=>x.startsWith(family)),here=all.filter(x=>has.includes(x));
     if(![...kinds.values()].includes(kind))why(p,'the site knows its layout');
@@ -281,6 +289,13 @@ function wanted(list,B){
     contents(next.map(p=>B.get(p)),(n,b)=>{for(const [,,p] of b.toString('latin1').matchAll(PATHS))if(B.has(p)&&!at.has(p)&&!out.has(p))named.add(p)});
     next=[...named];
   }
+  return out;
+}
+
+/* of the scripts that stages run and that are not here those that create a battle event; most of them only say something or move the camera */
+function creating(list,B){
+  const names=new Map(),out=[];for(const p of list)if(B.has(p)&&!at.has(p))add(names,B.get(p),p);
+  contents([...names.keys()],(n,b)=>{if([...b.toString('latin1').matchAll(/"RPG\.GameCore\.(\w*CreateBattleEvent\w*)"/g)].some(([,k])=>Object.hasOwn(CREATES,k)||isNewMaker(k)))out.push(...names.get(n))});
   return out;
 }
 
@@ -365,6 +380,7 @@ for(const b of steps){
   /* definitions that the new files use and that are in none of them, and dialogues that the pages look for */
   const unknown=m=>[...m.lacking].filter(n=>!before.lacking.has(n)),more=unknown(now).length?defining(b,unknown(now)):new Map();
   for(const p of wanted(now.absent.files,B))more.set(p,'a dialogue of the Universe');
+  for(const p of creating(now.scripts,B))more.set(p,'a script of stages that creates a battle event');
   if(more.size){bring([...more.keys()]);for(const x of more)join.set(...x);now=await reading(NEXT,called(b))}
   /* Affixes and Seasonal Advantages */
   if(WHOLE.every(t=>tableOf(before,t))){
@@ -474,6 +490,8 @@ check('New in what enemies do on their turns, and not known to their pages, whic
 check('New in the rules of autoplay, and shown as the files have it',[...after.unread].filter(([x])=>!start.unread.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
 check('New scoring groups of which the page Scoring can’t say what fights they are for (MODE in web/js/core/battlescore.js)',after.unplaced.filter(x=>!start.unplaced.includes(x)));
 {const words=new Set(fs.readFileSync(path.join(ROOT,'web/js/ui/battlescore.js'),'utf8').match(/\w+/g));check('New in how points are counted, and shown on the page Scoring as the files have it',[...after.counted].filter(([x])=>!start.counted.has(x)&&!words.has(x)).map(([x,l])=>x+' (rule '+some([...l],3)+')'))}
+check('New kinds of tasks that create battle events, which the site does not know, so it can’t say what these create (CREATES in web/js/core/scans.js)',[...after.makers].filter(([x])=>!start.makers.has(x)).map(([x,l])=>x+' ('+some(l,3)+')'));
+check('New battle events of which the files do not say what creates them (their pages say so, too)',fresh.filter(e=>e.group==='Battle Events'&&!e.parts.includes('creator')).map(nameOf));
 check('New tasks at the start of a fight; one that brings something into it needs a word in STEP (web/js/core/autoplay.js)',after.start.filter(x=>!start.start.includes(x)));
 check('Files that could not be read',after.failed);
 if(todo.length){say('\nTo look at:');for(const [t,l] of todo)say('  '+t+(l.length>1?' ('+num(l.length)+')':'')+': '+some(l,8))}
