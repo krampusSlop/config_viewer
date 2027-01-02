@@ -710,6 +710,9 @@ for every fight. It is there when this file is in the data folder. Collected by 
 - **Action Value of a turn** (user, 2026-12-27: "usually when people are talking about AV, base AV is 10000/SPD / does it appear somewhere"): the setting `SpeedToDelayDistance` is 1,000, and the page shows ten times
   that by SPD. Abilities count the time to a unit's next turn as 1000 / SPD (Firefly's `MAvatar_Sam_00_ActionBarPreShow`), and where a text names an Action Value they have a tenth of it (Welt in Currency Wars:
   `#Skill03_P9_TimeBackTurn / 10` for "delaying the combat end countdown by #9[i] action value").
+- **Turn order** (user, 2027-01-01 and 02; `ui/turnorder.js`): 11 rules and the 38 tests they come from, both written by hand, as the files don't say how the game breaks ties. They are from 4.8, and the page says so.
+  The tables work out SPD and Action Value themselves, in whole steps of 2^-32 as the game stores them (`stored`: digit by digit, so 18% is slightly more than 0.18): "AV, exact" without rounding, "AV in the game" with
+  a turn rounded to the nearest step. A new test is one more row in `TESTS`, with the numbers of the rules that decide.
 - **Left out**, as nothing says what they are for: `LowHPFlagRatio`, `DamageToLowHPRatio`, `RoundAddBoostPoint`, `MonsterHitAdditiveWeightBase`, `ComboConstConfig`, `MonsterInvasionSeq`; the groups of
   characters (`CharacterIDGroups`, on Himeko • Nova's Autoplay tab); looks. The names in the file have a page of their own:
 

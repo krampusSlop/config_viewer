@@ -8,6 +8,7 @@ import {h, fmt} from './dom.js';
 import {percent, elementName} from './format.js';
 import {folded, openDef, attackTypeName} from './ability.js';
 import {mechanicLink} from './mechanics.js';
+import {turnOrder} from './turnorder.js';
 
 const mono=x=>h('span',{class:'mono'},x),mute=(...x)=>h('span',{class:'mute'},x),lost=(...x)=>h('span',{class:'missing'},x);
 const listed=l=>l.map((x,i)=>[i?', ':'',x]),and=l=>l.map((x,i)=>[i?i===l.length-1?' and ':', ':'',x]);
@@ -143,6 +144,7 @@ const NOTES=[
   ['Vulnerability','the file has only the number (DamageTakenRatioMax). That it is the whole multiplier, with the 100% in it, is known from the game.'],
   ['Weakness Break','the values of Imprisonment and Entanglement are also in the tasks of a Weakness Break (StanceBreak_Imaginary and StanceBreak_Quantum in GlobalTaskListTemplate, 4.8). There the delay is multiplied by 1 + Break Effect.'],
   ['Action Value','the setting is only a number. What it is for is seen in abilities: Firefly’s works out how long her next turn takes as 1,000 / SPD (MAvatar_Sam_00_ActionBarPreShow), and Shadow of “Feixiao”, an enemy, sets a delay in the same way (Monster_W2_Feixiao_00_Skill07_Phase02). Where a text names an Action Value, the ability has a tenth of it: Welt in Currency Wars delays the end of the fight by his value / 10 (4.8). Together that is 10,000 / SPD.'],
+  ['Turn order','each rule names the tests it comes from, and what is only read or known from playing. That the game counts in steps of 1 / 2³² is read in its stored numbers; that it rounds a turn to the nearest step is concluded from the tests, as it doesn’t show these decimals.'],
   ['Punchline','called ElationPoint in the files. An ability that waits for a change of it has the text “When obtaining Punchline, …” (Battle Event 30143).'],
   ['Immunities','fit the game’s texts: “Immune to Crowd Control debuffs” (Godmode Player, Darkest Riddle), “inflicted by enemy targets” (Firewall), “Immune to debuffs” (Purgatorial Eradication), “ignore the target’s RES to Freeze/Control/Imprisonment” (StageAbility_633407). What the marks with LogicOnly do otherwise is not known. An enemy can also be immune without a mark, by 100% RES to an effect (Debuff RES on its page).'],
   ['What stays on a unit that dies','by the name of the setting (ModifierBehaviorFlagKeepOnDeathrattle). It fits that 107 of the 113 effects with the mark Deathrattle wait for the death of their owner (OnDeathrattle; 4.8).'],
@@ -156,6 +158,7 @@ function battleRulesPage(){
   return h('div',{class:'ai'},h('p',{class:'desc'},'Settings that hold in every fight, not only for one character or enemy.'),
     h('section',null,h('h3',null,'Damage'),damageTable(x),levels.length?h('p',{class:'small'},'Damage by level: ',listed(levels),'.'):null),
     h('section',null,h('h3',null,'Turns, Skill Points and Punchline'),turnTable(x)),
+    turnOrder(),
     h('section',null,h('h3',null,'Immunities'),noTables(x.lost,', so names of effects are missing here'),noTables(x.noNames,', so some marks are shown by their number'),immunities(x)),
     h('section',null,h('h3',null,'What stays on a unit that dies'),h('p',{class:'small'},'Effects with one of these marks stay on a unit that dies:'),keepTable(x)),
     h('section',null,h('h3',null,'Stats that a memosprite takes from its memomaster'),servantStats(x)),
