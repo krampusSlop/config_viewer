@@ -2,14 +2,14 @@ import {stem, val} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {uniqueBy, piecesOf} from '../core/entities.js';
-import {abilityGroups, linkedEntities, entityLink, stats} from '../core/queries.js';
+import {abilityGroups, linkedEntities, entityLink, stats, warsRoles} from '../core/queries.js';
 import {characterGivers} from '../core/scans.js';
 import {creatorTable} from './creators.js';
 import {h, fmt, list, round2, stat3} from './dom.js';
 import {imageRefs} from './images.js';
 import {pathName, elementName, ownHash} from './format.js';
 import {monsterOverview} from './monster.js';
-import {poolSkills, ref} from './ability.js';
+import {poolSkills, ref, warsLinks} from './ability.js';
 import {keyBlock, textBody} from './text.js';
 import {corrosionLevels} from '../core/corrosion.js';
 import {mechanicLink} from './mechanics.js';
@@ -84,6 +84,8 @@ function overview(en){
   const givers=en.group==='Characters'&&en.sub==='Event'?characterGivers(en.id):{monsters:[],defs:[]},turned=givers.defs.length>0;
   if(givers.monsters.length)f('Given by',h('span',null,givers.monsters.map((x,i)=>[i?', ':'',h('span',{title:'Through: '+x.chains.join('; ')},entityLink(x.en))])));
   if(turned)f('Given in',h('span',null,uniqueBy(givers.defs,d=>d.name).map((d,i)=>[i?', ':'',h('span',{title:d.kind+' in '+stem(d.file)},ref(d.name))])));
+  /* one that Currency Wars has: its page there, with the texts of its skills */
+  const roles=warsRoles(en);f('Currency Wars',roles.length?h('span',null,warsLinks(roles)):'');
   if(en.group==='Servants'){f('HP base / inherit',r.HPBase+' / '+r.HPInherit);f('Speed base / inherit',r.SpeedBase+' / '+r.SpeedInherit);f('Config file',en.config);f('Skill IDs',list(r.SkillIDList))}
   out.append(h('dl',{class:'facts'},facts));
   if(en.group==='Battle Events')out.append(...eventTexts(en.cfgRow||{}),h('div',{class:'add'},h('div',{class:'cap'},'Created by'),creatorTable(en)));

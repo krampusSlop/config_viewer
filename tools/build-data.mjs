@@ -61,8 +61,8 @@ async function build(id,tmp,log){
   const imp=f=>import(pathToFileURL(path.join(ROOT,'web/js/core',f)).href);
   const {reset}=await imp('state.js');
   const {parseGame,stem,isObj,xxh64,stableHash,val}=await imp('decode.js'),{addParsed,addTexts,fillIn,rebuild}=await imp('indexer.js');
-  const {novaView,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
-  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,profilesData,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,UNIVERSE_TABLES}=await imp('classify.js');
+  const {novaView,overworldView,givesValues,isNovaName,skillRows,hasNova,linkedEntities,inputLabel,abilityGroups}=await imp('queries.js'),{hpChanges,sharedHP,ownCorrosion,corrosionStops,monsterEventInfo,monsterCharacters,characterGivers}=await imp('scans.js'),{elationDebt}=await imp('corrosion.js');
+  const {gameName,buildEntities}=await imp('entities.js'),{hasVersions,cwView,offFieldEvent}=await imp('cw.js'),items=await imp('items.js'),{loreReader,profilesData,LORE_PIECE,LORE_FIELDS}=await imp('lore.js'),{BOOK_PIECE,bookReader}=await imp('books.js'),{takeOldTexts}=await imp('endgame.js'),{aiPiece}=await imp('aiscan.js'),{versionOf,keptFrom,abilitiesIn,UNIVERSE_TABLES}=await imp('classify.js');
   reset();
   const state=(await imp('state.js')).S,skipped=[],failed=[];
   /* Every TextMap is one language: TextMap<LANG>.json, also TextMapMain<LANG> and parts such as TextMapKR_0. The
@@ -139,7 +139,7 @@ async function build(id,tmp,log){
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','constValueOld','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','textSprite','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
-    'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','mission',...Object.values(UNIVERSE_TABLES)]);
+    'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','mission','overworld','overworldNova',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();
@@ -239,12 +239,13 @@ async function build(id,tmp,log){
     lc:[...state.lc].map(([k,v])=>[k,[...v]]),relics:[...state.relics].map(([k,v])=>[k,[...v]]),instances:[...state.instances].map(([k,v])=>[k,[...v].sort()]),
     name:all.map(d=>d.name),kind:all.map(d=>KINDS.indexOf(d.kind)).join(''),file:all.map(d=>fileNo.get(d.file)),parent:all.map(d=>d.parent?parentNo.get(d.parent):-1)});
 
-  /* for a plain ability file: the character or servant whose config lists the ability (first match, as in skillOf) */
+  /* for a plain ability file: the character or servant whose config lists the ability (first match, as in skillOf), and the version: 1 Novaflare, 2 in the overworld */
   const owners=new Map();
-  for(const e of state.ents)if(e.group==='Characters'||e.group==='Servants')for(const nova of [false,true]){
+  for(const e of state.ents)if(givesValues(e))for(const nova of [false,true]){
     const x=nova?novaView(e):e,cfg=x.config&&state.configs.get(x.config);if(!cfg)continue;
     for(const s of cfg.d.SkillAbilityList||[])for(const n of s.AbilityList||[])if(isNovaName(n)===nova&&!owners.has(n))owners.set(n,[e.key,nova?1:0]);
   }
+  for(const e of state.ents){const v=overworldView(e);if(v)for(const n of abilitiesIn(state.configs.get(v.config).d))if(!owners.has(n)&&(state.defs.get(n)||[]).some(d=>!state.sharedFiles.has(d.file)))owners.set(n,[e.key,2])}
   /* names for inputs that hashes.json does not have: a config lists abilities and says where their inputs are read from
      (DynamicValues ReadInfo: Skill04, index 0), so a formula of an ability can say Skill04[0] also where no monster or
      Battle Event is on screen (paramMap). Only inputs the ability uses, and does not declare with a source itself */
@@ -378,12 +379,15 @@ async function build(id,tmp,log){
     return hasVersions(e)?e.cw.versions.map(v=>[cwView(e,v,e.cw.stars[0]||1),v]):[[e]];
   };
   const statusRows=['monsterStatus','avatarStatus','status'].flatMap(k=>state.tables[k]||[]),listedBy=new Map(),namedBy=new Map();
-  const listDefs=(e,i)=>versionsOf(e).forEach(([v,version],n)=>{
-    /* a listed name opens its first definition */
-    const g=abilityGroups(v),named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
-    for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,n?version:undefined)}
-    for(const name of g.groups.flatMap(x=>x.unnamed?[]:x.names)){if(!namedBy.has(name))namedBy.set(name,new Map());const by=namedBy.get(name);if(!by.has(i))by.set(i,n?version:undefined)}
-  });
+  const listDefs=(e,i)=>{
+    const note=(g,version)=>{
+      /* a listed name opens its first definition */
+      const named=g.groups.flatMap(x=>x.names).map(name=>(state.defs.get(name)||[])[0]).filter(Boolean);
+      for(const d of [...named,...g.mods,...g.templates]){if(!listedBy.has(d))listedBy.set(d,new Map());const by=listedBy.get(d);if(!by.has(i))by.set(i,version)}
+      for(const name of g.groups.flatMap(x=>x.unnamed?[]:x.names)){if(!namedBy.has(name))namedBy.set(name,new Map());const by=namedBy.get(name);if(!by.has(i))by.set(i,version)}
+    };
+    versionsOf(e).forEach(([v,version],n)=>{note(abilityGroups(v),n?version:undefined);/* what it has in the overworld, on the same tab */const w=overworldView(v);if(w)note(abilityGroups(w),n?version:undefined)});
+  };
   state.ents.forEach((e,i)=>{if(!['Items','Mechanics','Ability files'].includes(e.group))listDefs(e,i)});
   /* the entries of Simulated and Divergent Universe by their place in an index of their own: -1 is the first (ui/search.js). They are added to the
      others, and take no place of theirs: the nearest that list or mention it are looked for among the others alone, and on the way there among these */
@@ -508,7 +512,7 @@ async function build(id,tmp,log){
   const search=[];
   const entities=state.ents.map((e,i)=>{
     search.push([e.search,e.files,[...skillIds[i]].join(' ')].filter(Boolean).join(' '));
-    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),ai:aiAt.get(e),aiPath:e.aiPath,auto:(autoAt.get(e)||[])[0],autoNova:(autoAt.get(e)||[])[1],autoBack:backAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
+    const o={group:e.group,id:e.id,label:e.label,sub:e.sub||undefined,name:e.name,prefix:e.prefix,config:e.config||undefined,overworld:e.overworld,overworldNova:e.overworldNova,overworldOf:e.overworldOf,skillId:e.skillId,score:e.score||undefined,hidden:e.hidden||undefined,icon:icon(e),cw:e.cw,lore:loreAt.get(e),ai:aiAt.get(e),aiPath:e.aiPath,auto:(autoAt.get(e)||[])[0],autoNova:(autoAt.get(e)||[])[1],autoBack:backAt.get(e),kept:keptFrom((e.row||{}).__file||e.file)};
     if(e.file)o.file=fileNo.has(e.file)?fileNo.get(e.file):e.file;
     if(e.group==='Battle Events'){o.cfgRow=at(e.cfgRow);o.dataRow=at(e.dataRow)}
     else if(e.group==='Monsters'){o.template=at(e.template);o.variants=e.variants.map(r=>at(r)[1]);o.ids=e.variants.map(r=>r.MonsterID)}

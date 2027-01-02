@@ -477,7 +477,7 @@ function roleGauges(en,v){
   return max?h('span',null,fmt(p&&p.Value&&val(p.Value)||0)+'/'+fmt(max),from('at the start of battle and at most; ExtraInitSP, '+(own?'GridFightFrontSpecialSP '+own.SpecialSPType:'AvatarConfig SPNeed'))):undefined;
 }
 /* ----- the game's Off-Field Eidolon/Light Cone tab (user's screenshots of Clara, 2026-12-12) -----
-   Eidolons: BackendRankList names GridFightBackRoleRank rows (83 of the 84 Off-Field characters, all but King Pom-Pom);
+   Eidolons: BackendRankList names GridFightBackRoleRank rows (83 of the 84 Off-Field characters, all but King Pom-Pom, who has no Eidolons at all);
    Jing Yuan has an EX Eidolon too (GridFightBackRoleExRank). Light Cone: GridFightBackEquipment, one per character (69),
    a row per Superimposition. */
 function roleOffField(en){
@@ -498,7 +498,7 @@ function roleOffField(en){
     /* Blade's is 4, "The maximum number of Charge stacks is reduced to 4"; Moze's 8 likewise */
     x.ModifyEnergyBar?h('div',{class:'small'},h('span',{class:'k'},'Maximum Charge: '),fmt(val(x.ModifyEnergyBar)),from('ModifyEnergyBar')):null,
     (x.RankAbility||[]).length?h('div',{class:'small'},h('span',{class:'k'},x.RankAbility.length>1?'Abilities: ':'Ability: '),x.RankAbility.map((a,i)=>[i?', ':'',ability(a)])):null);
-  const out=h('div',null,h('p',{class:'small mute'},'These apply only while the character is off-field, like the game’s tab of this name.',c?[' The character’s own Eidolons are on ',h('button',{class:'link',onclick:()=>openEntity(c)},'its page in the Viewer'),'.']:null),h('h3',{class:'plothead'},'Off-Field Eidolon'));
+  const out=h('div',null,h('p',{class:'small mute'},'These apply only while the character is off-field, like the game’s tab of this name.',c&&c.row.MaxRank?[' The character’s own Eidolons are on ',h('button',{class:'link',onclick:()=>openEntity(c)},'its page in the Viewer'),'.']:null),h('h3',{class:'plothead'},'Off-Field Eidolon'));
   if(ranks.length)out.append(...ranks.map(x=>eidolon(x,x.Rank,x.RankID)));else out.append(h('div',{class:'note'},'None: its GridFightRoleBasicInfo row lists no BackendRankList.'));
   if(ex.length)out.append(h('h3',{class:'plothead'},'Off-Field EX Eidolon'),...ex.map(x=>eidolon(x,'EX',x.ExRankID)));
   out.append(h('h3',{class:'plothead'},'Off-Field Light Cone'));

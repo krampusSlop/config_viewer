@@ -32,6 +32,9 @@ const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemCome
   LocalbookConfig:'book',BookSeriesConfig:'bookSeries',BookSeriesWorld:'bookWorld'};
 /* the stories of characters, their factions (core/lore.js); of MainMission only names of missions are used */
 const LORE_TABLES={AvatarAtlas:'avatarAtlas',AvatarCamp:'avatarCamp',AtlasAvatarChangeInfo:'factionChange',StoryAtlas:'story',StoryAtlasTextmap:'storyName',AtlasUnlockData:'storyUnlock',AtlasUnlockTextmap:'storyUnlockText',MultiplePathAvatarAtlas:'pathAtlas',MultiplePathAvatarConfig:'pathAvatar',MainMission:'mission'};
+/* what characters are in the overworld: the config that each has there (PlayerJsonPath), and that of its Novaflare version (core/entities.js). By name, as the
+   game has tables of the same layout for tests and for an event's two Trailblazers */
+const OVERWORLD_TABLES={AdventurePlayer:'overworld',AdventurePlayerLD:'overworld',AdventurePlayerEnhanced:'overworldNova'};
 /* Currency Wars (GridFight) equipment and Plot Armor tables; the game has about 200 GridFight tables, many of the same
    shapes, so these are matched by exact file name too */
 const CW_TABLES={GridFightEquipment:'cwEquip',GridFightItems:'cwItem',GridFightConsumables:'cwConsumable',GridFightEquipCategoryInfo:'cwCategory',
@@ -142,6 +145,8 @@ const PARAM_TABLES=new Set(['RogueMazeBuff','RogueMagicMazeBuff','FateMazeBuff',
 /* past endgame rotations with what was different while they ran, and the tables these were compared with (core/endgame.js); by their
    layout, as they are not the game's files */
 const oldRotationKind=d=>!isObj(d)?null:typeof d.Rotation==='string'&&Array.isArray(d.Versions)?'oldRotation':isObj(d.ComparedWith)?'oldRotationTables':null;
+/* the names of all abilities that a config lists */
+const abilitiesIn=d=>[...(d.SkillAbilityList||[]).flatMap(s=>s.AbilityList||[]),...(d.SkillList||[]).flatMap(s=>[s.EntryAbility,s.PrepareAbility]),...(d.AbilityList||[]).map(a=>typeof a==='string'?a:a&&a.Name)].filter(Boolean);
 function classify(name,d){
   if(oldRotationKind(d))return oldRotationKind(d);
   if(versionOf(name)&&Array.isArray(d))return OLD_TABLES[stem(name)]||'kept';
@@ -178,6 +183,8 @@ function classify(name,d){
     if(typeof d.Name==='string'&&Array.isArray(d.PresetList))return 'skillPreset';
     /* a few character configs have no SkillAbilityList, only each skill's entry ability */
     if(Array.isArray(d.SkillList)&&(Array.isArray(d.SkillAbilityList)||/(Character|BattleEvent)Config$/.test(d.$type||'')))return 'config';
+    /* a character's config in the overworld (Config/ConfigCharacter/LocalPlayer): the ability that each skill starts with, and the names of all */
+    if(Array.isArray(d.SkillList)&&d.SkillList.length&&d.SkillList.every(s=>isObj(s)&&s.EntryAbility)&&Array.isArray(d.AbilityList)&&d.AbilityList.every(a=>typeof a==='string'))return 'config';
     const e=Object.entries(d).slice(0,30);
     if(e.length&&e.every(([k,v])=>/^-?\d+$/.test(k)&&typeof v==='string'))return 'textmap';
     /* output of resolve_hashes.py: {"hash":["name", ...]}; an empty list: no name fits */
@@ -202,6 +209,7 @@ function classify(name,d){
     if(Object.hasOwn(CW_TABLES,table))return CW_TABLES[table];
     if(Object.hasOwn(ITEM_TABLES,table))return ITEM_TABLES[table];
     if(Object.hasOwn(LORE_TABLES,table))return LORE_TABLES[table];
+    if(Object.hasOwn(OVERWORLD_TABLES,table))return OVERWORLD_TABLES[table];
     if(Object.hasOwn(UNIVERSE_TABLES,table))return UNIVERSE_TABLES[table];
     /* every item table: ItemConfig, ItemConfigRelic, ItemConfigBook, ItemPlayerCard, … */
     if(has('ID','ItemMainType','ItemSubType'))return 'item';
@@ -252,4 +260,4 @@ function classify(name,d){
   return 'other';
 }
 
-export {STAGE_TABLES, SCORING_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, UNIVERSE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, classify};
+export {STAGE_TABLES, SCORING_TABLES, CW_TABLES, ITEM_TABLES, LORE_TABLES, OVERWORLD_TABLES, UNIVERSE_TABLES, PARAM_TABLES, OLD_TABLES, versionOf, newestFirst, keptFrom, abilitiesIn, classify};

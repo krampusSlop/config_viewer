@@ -8,7 +8,7 @@ import {S} from '../core/state.js';
 import {mapAll} from '../core/remote.js';
 import {rows, text, keyText, noRuby, richText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
-import {seriesRows, participantId, abilityGroups, lcDefault, skillRows, linkedEntities, entityLink, levelsOf, STANCE, skillOf, paramMap} from '../core/queries.js';
+import {seriesRows, participantId, abilityGroups, overworldView, groupRows, lcDefault, skillRows, linkedEntities, entityLink, levelsOf, STANCE, warsRoles, offFieldOnly, skillOf, paramMap} from '../core/queries.js';
 import {roleLevelNote} from '../core/cw.js';
 import {ELEMENT, elementName, monsterLink} from './format.js';
 import {statusBox, nextAction} from './monster.js';
@@ -427,12 +427,15 @@ function eidolonPicker(id){
   return h('div',{class:'row versions',role:'group','aria-label':name+' Eidolon'},h('span',{class:'mute small'},name+':'),list.map(r=>{const on=(S.seriesLevel||1)===r.Level;
     return h('button',{class:on?'on':'','aria-pressed':String(on),onclick:()=>{if(on)return;S.seriesLevel=r.Level;render()}},'Eidolon '+(cond(r)[1]||0))}));
 }
+/* where the texts and values are of an event character that Currency Wars has Off-Field only (King Pom-Pom) */
+const warsLinks=l=>l.map((e,i)=>[i?', ':'',entityLink(e),h('span',{class:'mute small'},' '+e.id)]);
+const warsNote=en=>!offFieldOnly(en)?null:h('div',{class:'note small'},'The numbers here are from the character’s own skill rows (ActivityAvatarSkillConfig). Currency Wars has this character Off-Field only, and the Off-Field version has other skill rows (GridFightBackBESkillConfig). Their texts and numbers are on its page in Currency Wars: ',warsLinks(warsRoles(en)));
 const LEVEL_NOTE='Defaults: 6 for Basic ATK, memosprite skills and memosprite talents; 10 for Skill, Ultimate, character talents, Elation Skill and Assist; otherwise 1. Skills with a lower maximum are capped. Eidolon level bonuses are not applied.';
 function groupName(en,g){
   if(g.event)return g.event;
   if(g.nameKey)return keyText(g.nameKey);
   if(g.nameHash)return text(g.nameHash);
-  const names=g.trigger?skillRows(en).filter(x=>x.SkillTriggerKey===g.trigger).map(x=>en.group==='Monsters'?gameName(x.SkillName):text(x.SkillName)).filter(Boolean):[];
+  const names=g.trigger?skillRows(en).filter(x=>g.attack?x.AttackType===g.attack:x.SkillTriggerKey===g.trigger).map(x=>en.group==='Monsters'?gameName(x.SkillName):text(x.SkillName)).filter(Boolean):[];
   return names.length?[...new Set(names)].join(' / '):undefined;
 }
 
@@ -451,8 +454,9 @@ function namesUsed(o,out,key){
   return out;
 }
 /* The entry's config file: the inputs it declares, with their values on this page, its CustomValues and the file itself
-   (user, 2026-12-13: an input that no ability reads was nowhere on the site). g: the entry's abilityGroups */
-function configBox(en,g){
+   (user, 2026-12-13: an input that no ability reads was nowhere on the site). g: the entry's abilityGroups. key: what remembers which of its boxes are
+   open, as the page of a character has two such files */
+function configBox(en,g,key='config'){
   const cfg=en.config&&S.configs.get(en.config);if(!cfg)return null;
   const dv=cfg.d.DynamicValues||{},inputs=Object.entries(dv.Floats||dv.Values||{}),custom=Object.entries(cfg.d.CustomValues||{}),file=en.config+'.json';
   const table=list=>{
@@ -466,17 +470,23 @@ function configBox(en,g){
         h('td',{class:'formula'},p&&p.value!==undefined?inputValue(p,Number(k)):null),h('td',{class:'mute small'},unused(k)?'not used':byAi(k)?'only used by its AI file':null))}))));
   };
   return h('div',{class:'small add cfgbox'},
-    inputs.length?folded('configInputs','Declared inputs of '+file+' ('+inputs.length+')',()=>table(inputs)):h('div',{class:'mute'},file+' declares no inputs.'),
-    custom.length?folded('configCustom','CustomValues of '+file+' ('+custom.length+')',()=>h('div',{class:'scroll'},h('table',null,custom.map(([k,v])=>h('tr',null,h('td',{class:'mono'},k),h('td',{class:'formula'},fmt(v),customLink(v))))))):null,
-    folded('configRaw','Raw JSON of '+file,()=>h('pre',null,JSON.stringify(cfg.d,null,2))));
+    inputs.length?folded(key+'Inputs','Declared inputs of '+file+' ('+inputs.length+')',()=>table(inputs)):h('div',{class:'mute'},file+' declares no inputs.'),
+    custom.length?folded(key+'Custom','CustomValues of '+file+' ('+custom.length+')',()=>h('div',{class:'scroll'},h('table',null,custom.map(([k,v])=>h('tr',null,h('td',{class:'mono'},k),h('td',{class:'formula'},fmt(v),customLink(v))))))):null,
+    folded(key+'Raw','Raw JSON of '+file,()=>h('pre',null,JSON.stringify(cfg.d,null,2))));
 }
 
 function abilitiesTab(en){
   const g=abilityGroups(en),nav=h('div',{class:'deflist'});
+  /* what a character has in the overworld (user, 2027-01-02): a section below, and its modifiers and task templates in the boxes with the others; the single-file viewer
+     has none of it (class add) */
+  const world=overworldView(en),w=world&&abilityGroups(world),outside=d=>!!w&&(w.files.has(d.file)||w.groups.some(x=>x.names.includes(d.name)));
+  /* the overworld config of another character, which this one names without a skill for the overworld (core/entities.js) */
+  const lender=w&&en.overworldOf!==undefined?S.ents.find(x=>x.group==='Characters'&&x.id===en.overworldOf):null;
+  const both=kind=>w?[...g[kind],...w[kind].filter(d=>!g[kind].includes(d))]:g[kind];
   const namesOf=x=>[...x.groups.flatMap(y=>y.names),...x.mods.map(d=>d.name),...x.templates.map(d=>d.name)];
   /* Voracity Corrosion: the stage's, or Divine Skull's own (ui/corrosion.js) */
   const corrosion=corrosionOf(en,en.row,S.stageCtx),extra=corrosion?corrosionNames(corrosion):[];
-  const own=new Set([...namesOf(g),...extra]),listed=new Set(g.groups.flatMap(x=>x.names));
+  const own=new Set([...namesOf(g),...w?namesOf(w):[],...extra]),listed=new Set(g.groups.flatMap(x=>x.names));
   /* the abilities of linked summoners or servants, without repeating names already listed */
   const others=linkedEntities(en).map(link=>{
     const x=abilityGroups(link.en),groups=x.groups.map(y=>Object.assign({},y,{names:y.names.filter(n=>!listed.has(n))})).filter(y=>y.names.length);
@@ -484,12 +494,12 @@ function abilitiesTab(en){
     return Object.assign(link,{groups,names:new Set(namesOf(x))});
   }).filter(x=>x.groups.length);
   const mine=new Set([...own,...others.flatMap(x=>[...x.names])]);
-  if(!S.def){const first=g.groups.flatMap(x=>x.names).find(n=>S.defs.has(n));S.def=first?S.defs.get(first)[0]:g.mods[0]||null}
+  if(!S.def){const first=[...g.groups,...w?w.groups:[]].flatMap(x=>x.names).find(n=>S.defs.has(n));S.def=first?S.defs.get(first)[0]:g.mods[0]||null}
   /* values come from whichever entity the shown definition belongs to */
-  const link=S.def&&!own.has(S.def.name)&&others.find(x=>x.names.has(S.def.name)),owner=link?link.en:en;
+  const link=S.def&&!own.has(S.def.name)&&others.find(x=>x.names.has(S.def.name)),owner=link?link.en:S.def&&outside(S.def)?world:en;
   const skill=S.def?skillOf(owner,S.def):null,pm=corrosionInputs(corrosion,S.def,paramMap(owner,S.def));
   const entry=(name,d)=>h('button',{class:'item'+(S.def&&(d?S.def===d:S.def.name===name)?' on':''),onclick:()=>{if(d)showDef(d);else openDef(name)},disabled:!d&&!S.defs.has(name)},name,!d&&!S.defs.has(name)?h('span',{class:'badge'},'not defined'):null);
-  for(const [kind,title,items] of [['mods','Modifiers',g.mods],['templates','Task templates',g.templates]])if(items.length){
+  for(const [kind,title,items] of [['mods','Modifiers',both('mods')],['templates','Task templates',both('templates')]])if(items.length){
     /* one that is open on screen (a link led to an entry in it) stays open on the same page, so the list keeps its place */
     const now=$('nav-'+kind),stays=!!now&&now.open&&now.dataset.of===en.key;
     const box=h('details',{class:'navbox',id:'nav-'+kind,'data-of':en.key,open:!!S.navOpen[kind]||stays||items.includes(S.def)},h('summary',{class:'cap'},title+' ('+items.length+')'),h('div',null,[...items].sort((a,b)=>a.name.localeCompare(b.name)).map(d=>entry(d.name,d))));
@@ -497,17 +507,22 @@ function abilitiesTab(en){
     nav.append(box);
   }
   /* class sid: skill IDs, an addition over the single-file viewer (ARCHITECTURE.md) */
-  const groupIds=(of,x)=>of.group==='Light Cones'?[of.skillId]:x.trigger&&!x.skillId?[...new Set(skillRows(of).filter(r=>r.SkillTriggerKey===x.trigger).map(r=>r.SkillID))]:[];
-  const addGroups=(of,groups)=>{for(const x of groups){const nm=groupName(of,x),ids=groupIds(of,x);
+  const groupIds=(of,x)=>of.group==='Light Cones'?[of.skillId]:x.trigger&&!x.skillId?[...new Set(groupRows(of,x).map(r=>r.SkillID))]:[];
+  const addGroups=(of,groups,to=nav)=>{for(const x of groups){const nm=groupName(of,x),ids=groupIds(of,x);
     const part=[h('div',{class:'cap'},x.title,nm?h('span',{class:'nm'},' ('+nm+')'):null,ids.length?h('span',{class:'nm sid'},' · '+ids.map(id=>{const p=participantId(id);return id+(p===undefined?'':' · Participant ID '+p)}).join(', ')):null),...x.names.map(n=>entry(n))];
     /* an event's abilities: a section the single-file viewer does not have */
-    nav.append(...x.event?[h('div',{class:'add'},part)]:part)}};
+    to.append(...x.event?[h('div',{class:'add'},part)]:part)}};
   if(corrosion)nav.append(h('div',{class:'add'},h('div',{class:'cap'},titleOf(corrosion)),extra.map(n=>entry(n))));
   addGroups(en,g.groups);
+  if(w){const part=h('div',{class:'add'},h('div',{class:'linked'},'Overworld abilities',lender?[': ',entityLink(lender)]:null));addGroups(world,w.groups,part);nav.append(part)}
   for(const x of others){nav.append(h('div',{class:'linked'},x.relation+' abilities: ',entityLink(x.en)));addGroups(x.en,x.groups)}
   const controls=h('div',{class:'row defset'},h('label',null,h('input',{type:'checkbox',id:'fx',checked:S.hideFx,onchange:e=>{S.hideFx=e.target.checked;render()}}),' Hide visual, sound, UI and timing details'),/* a skill that follows another character's Eidolon has no skill level: its Eidolon selector instead */
     skill&&skill.row&&seriesRows(skill.row.SkillID).length?eidolonPicker(skill.row.SkillID):levelPicker(owner,levelsOf(skillRows(skill?skill.en:owner))));
-  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis,g.note?h('span',{class:'add'},g.note):null):null,configBox(en,g),controls);
+  const out=h('div',null,g.basis?h('div',{class:'note small'},g.basis,g.note?h('span',{class:'add'},g.note):null,
+    en.overworld?h('span',{class:'add'},' '+(w?w.basis+(lender?' They are those of '+lender.label+': this character’s row names that config (AdventurePlayerID '+en.row.AdventurePlayerID+'), but the character has no skills for the overworld, so they are probably not used.':''):en.overworld+'.json is not in the data folder, so its overworld abilities are unknown.')):null):null,warsNote(en),
+    /* the overworld's modifiers are in the list of the character, but they read the inputs of the other config */
+    configBox(en,!w?g:{...g,groups:g.groups.map(x=>({...x,names:x.names.filter(n=>!(S.defs.get(n)||[]).some(outside))})),mods:g.mods.filter(d=>!outside(d)),templates:g.templates.filter(d=>!outside(d))}),
+    w?configBox(world,w,'overworld'):null,controls);
   if(en.group==='Light Cones')out.append(h('div',{class:'small mute'},'Default superimposition: 5 for 4-star and lower and for 24XXX; otherwise 1.'+(rows('equip').some(r=>r.SkillID===en.skillId)?'':' EquipmentConfig has no row for this Light Cone, so its rarity is unknown.')));
   if(!S.textmap&&g.groups.some(x=>x.trigger))out.append(h('div',{class:'small mute'},'Load TextMapEN.json to see skill names in brackets.'));
   const adf=[...pm.values()].some(x=>/^#ADF_/.test(x.label)&&x.title),beParams=[...pm.values()].some(x=>/^#BattleEvent\[/.test(x.label)),ownNames=[...pm.values()].some(x=>!x.title);
@@ -521,4 +536,4 @@ function abilitiesTab(en){
   out.append(h('div',{class:'split'},nav,view));return out;
 }
 
-export {fieldNode, namesUsed, readInfo, customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, attackTypeName, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, groupName, abilitiesTab, customInputs, folded};
+export {fieldNode, namesUsed, readInfo, customLink, idLink, inputValue, eidolonPicker, REF_KEYS, FX, FX_FIELDS, NEST, isFx, poolSkillName, poolSkills, grantedPools, showDef, openDef, ref, attackTypeName, formula, FLAG_FIELDS, flagNode, inline, LABEL, STAT, HEAL, summary, isMonsterSkill, energyBase, ENUM_INDEX, enumNote, annotate, node, referenceBox, defView, levelPicker, LEVEL_NOTE, warsLinks, warsNote, groupName, abilitiesTab, customInputs, folded};

@@ -76,7 +76,7 @@ function prefetchFor(){
   else if(S.mode==='cw'&&CW_VIEW[S.cwView])keys.push(...CW_VIEW[S.cwView]);
   else if(S.mode==='viewer'&&S.sel){
     const e=S.sel;keys.push(...(e.group==='Items'?['item:'+e.piece,...(hasBook(e)?[bookKey(e)]:[])]:S.tab==='lore'&&hasLore(e)?[loreKey(e)]:hasAi(e)&&isAiTab(S.tab)?[aiKey(e),...T('monster monsterTemplate monsterSkill')]:hasAuto(e)&&isAutoTab(S.tab)?[autoKey(e),'autoplay',...T({Characters:'avatar avatarSkill skillTree',Servants:'servant servantSkill avatar','Battle Events':'beConfig beData beSkill'}[e.group])]:BY_GROUP[e.group][e.group==='Mechanics'?e.id:S.tab]||[]));
-    if(e.config&&S.configNo.has(e.config))keys.push('config:'+S.configNo.get(e.config));
+    for(const c of [e.config,/^(abilities|text)$/.test(S.tab)?e.overworld:null])if(c&&S.configNo.has(c))keys.push('config:'+S.configNo.get(c));
     if(e.group==='Monsters'&&(S.stageCtx||S.wantStage))keys.push(...T('oldRotation'));
   }
   prefetch(keys);

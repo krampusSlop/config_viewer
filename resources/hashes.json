@@ -6782,6 +6782,9 @@
  "-1613204750": [
   "#Skill07_P1_ShieldRatio"
  ],
+ "-1613165138": [
+  "Castorice_OnInput_Flag"
+ ],
  "-1612903051": [
   "WeaponSetupDone"
  ],
@@ -13598,6 +13601,9 @@
  "-1068309576": [
   "_CurrentCharge"
  ],
+ "-1068231674": [
+  "#SkillMaze_P2_BigElationProbability"
+ ],
  "-1067508826": [
   "#SkillP01_P4_SP"
  ],
@@ -14140,6 +14146,9 @@
  ],
  "-1030509054": [
   "_LinkNumber"
+ ],
+ "-1030391965": [
+  "#SkillMaze_P4_SmallElationProbability"
  ],
  "-1030155919": [
   "MDF_AllDamageReduce_Sub"
@@ -20729,6 +20738,9 @@
  "-503980162": [
   "BattleEvent_P2_ADF_Get"
  ],
+ "-503919169": [
+  "#CL_SkipNextMazeBuffRefreshState"
+ ],
  "-503742892": [
   "#SkillPC02_P2_AddTimes"
  ],
@@ -20890,6 +20902,9 @@
  ],
  "-490741416": [
   "#Skill02_P6_DamageReduceRatio"
+ ],
+ "-490572020": [
+  "Acheron_Count"
  ],
  "-490520120": [
   "#SkillRelic_133_4_P3_FunNeed"
@@ -21157,6 +21172,9 @@
  ],
  "-468178573": [
   "_258_PressureSwitchState"
+ ],
+ "-467730458": [
+  "CDF_IsEnterBattle"
  ],
  "-467726499": [
   "Scoring_DamageCount_40008"
@@ -21754,6 +21772,9 @@
  ],
  "-417990390": [
   "Wolf_Skill03_DamageRatio"
+ ],
+ "-417978489": [
+  "#SkillMaze_P5_LifeTime"
  ],
  "-417842750": [
   "_SPRecover_LV1"
@@ -23714,6 +23735,9 @@
  "-260132653": [
   "MaxSP"
  ],
+ "-259873768": [
+  "Is_First_Sprint"
+ ],
  "-259831946": [
   "#PassiveSkillInitiate02_P1_DamageUpRatio"
  ],
@@ -25055,6 +25079,9 @@
  "-164417375": [
   "#SkillRelic_320_2_P4_HealRatio"
  ],
+ "-164356486": [
+  "#SkillMaze_P3_FlowerLayer"
+ ],
  "-164230468": [
   "_Origin100102_SupplementUnits"
  ],
@@ -25963,6 +25990,9 @@
  ],
  "-88646052": [
   "MDF_ImaginaryResistance"
+ ],
+ "-88590370": [
+  "HimekoNova_Return"
  ],
  "-88454784": [
   "_CurrWeakness"
@@ -31202,6 +31232,9 @@
  "306633367": [
   "#SkillRank_Rank02_P1_CriticalChance"
  ],
+ "306703014": [
+  "#CL_InMazeSkill"
+ ],
  "306894129": [
   "EnterBattle_Flag"
  ],
@@ -33550,6 +33583,9 @@
  ],
  "501439929": [
   "#SkillP01_P2_InsertSkillEnergy"
+ ],
+ "501544812": [
+  "#CL_IsInLookAtPhone"
  ],
  "501662452": [
   "MDF_Skill02DamageAddRatio"
@@ -35965,6 +36001,9 @@
  ],
  "690783582": [
   "ABL_KillEnhance"
+ ],
+ "690862303": [
+  "Rappa_00_Achievenment"
  ],
  "691341131": [
   "InSuperDanTalk"
@@ -47789,6 +47828,9 @@
  "1601920495": [
   "MDF_InitStance_LV2"
  ],
+ "1602108186": [
+  "Castorice_OnBattle_Flag"
+ ],
  "1602680128": [
   "MDF_CriticalRatio"
  ],
@@ -52591,6 +52633,9 @@
  ],
  "1984425976": [
   "#SkillMaze_P1_AddBpCount"
+ ],
+ "1984475945": [
+  "#SkillMaze_P5_MazeBuffRatio"
  ],
  "1984599620": [
   "#SkillP01_P2_MaxLayer"

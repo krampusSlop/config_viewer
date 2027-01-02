@@ -1,6 +1,6 @@
 import {stableHash, stem, isObj, xxh64} from './decode.js';
 import {S} from './state.js';
-import {OLD_TABLES, classify, versionOf, newestFirst} from './classify.js';
+import {OLD_TABLES, abilitiesIn, classify, versionOf, newestFirst} from './classify.js';
 import {exRank, buildEntities} from './entities.js';
 import {wordings} from './text.js';
 
@@ -173,6 +173,15 @@ function rebuild(){
   }
   const defined=new Set([...S.defs.values()].flat().map(d=>d.file));
   S.abilityFiles=S.abilityFiles.filter(f=>!S.oldFiles.has(f)||defined.has(f));
+  /* A file of abilities for all characters in the overworld belongs to nobody, like those of global modifiers (Adventure_AbilityCommon: what an attack there does
+     to the Toughness): the configs of more than two list abilities of it, and it is named after none of them. Two can share one of their own, as both
+     Trailblazers of a Path do */
+  const listing=new Map();
+  for(const r of S.tables.overworld||[]){
+    const name=stem(r.PlayerJsonPath||''),c=S.configs.get(name);if(!c)continue;
+    for(const d of abilitiesIn(c.d).flatMap(n=>S.defs.get(n)||[])){if(!listing.has(d.file))listing.set(d.file,new Set());listing.get(d.file).add(name.replace(/_Config$/,'_'))}
+  }
+  for(const [f,names] of listing)if(names.size>2&&![...names].some(n=>stem(f).startsWith(n)))S.sharedFiles.add(f);
   /* what hashes.json says of a hash is final, so a name that was removed from it by hand ("ca6", which has the hash of
      "max") does not come back, and an empty list keeps the number. Every candidate is kept when a hash has several */
   const guess=s=>{const n=stableHash(s),had=S.names.get(n);if(!resolved.has(n)&&had!==s)S.names.set(n,had?had+' or '+s:s)};

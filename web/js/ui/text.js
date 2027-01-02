@@ -1,4 +1,4 @@
-import {abilityGroups, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, mazeBuffParams, mazeBuffOn, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
+import {abilityGroups, overworldView, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, mazeBuffParams, mazeBuffOn, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
 import {$, h, list, cut, round2, withFull} from './dom.js';
 import {withIcon, textIcon, iconed} from './images.js';
 import {guard, need} from '../core/remote.js';
@@ -9,7 +9,7 @@ import {rows, text, keyText, richText, richKeyText, iconOf} from '../core/text.j
 import {words, termsFor, aliasKey, termList} from '../core/terms.js';
 import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
 import {byKey, monsterText, nextActionLine} from './monster.js';
-import {ref, showDef, levelPicker, eidolonPicker, LEVEL_NOTE} from './ability.js';
+import {ref, showDef, levelPicker, eidolonPicker, LEVEL_NOTE, warsNote} from './ability.js';
 import {render} from './app.js';
 import {isCw} from '../core/cw.js';
 import {isUni} from '../core/universe.js';
@@ -181,8 +181,9 @@ function rankArticle(title,r,extra){
 /* a skill's section on the Abilities tab (its group there, by skill ID or trigger; a Light Cone has one group): an
    ability defined in it, or null */
 function abilityOfSkill(en,row){
-  const gs=abilityGroups(en).groups.filter(g=>g.names.some(n=>S.defs.has(n)));
-  const g=en.group==='Light Cones'?gs[0]:gs.find(x=>x.skillId?x.skillId===row.SkillID:x.trigger&&x.trigger===row.SkillTriggerKey);
+  /* those of the overworld come last, so a Technique leads to what it does in battle, where it has that */
+  const world=overworldView(en),gs=[...abilityGroups(en).groups,...world?abilityGroups(world).groups:[]].filter(g=>g.names.some(n=>S.defs.has(n)));
+  const g=en.group==='Light Cones'?gs[0]:gs.find(x=>x.skillId?x.skillId===row.SkillID:x.attack?x.attack===row.AttackType:x.trigger&&x.trigger===row.SkillTriggerKey);
   /* camera abilities are visual only, so another one comes first where there is one */
   const names=g?g.names.filter(n=>S.defs.has(n)):[],name=names.find(n=>!/Camera/i.test(n))||names[0];return name?S.defs.get(name)[0]:null;
 }
@@ -246,7 +247,7 @@ function textTab(en){
   /* a character's page also lists the servant's skills */
   const servants=en.group==='Characters'?linkedEntities(en).map(x=>({en:x.en,sr:skillRows(x.en)})).filter(x=>x.sr.length):[];
   if(!sr.length&&!servants.length&&!ranksOf(en).length&&!(en.group==='Characters'&&traceRows(en).length)&&!mazeBuffs(en).length&&!globals.length)return h('div',{class:'note'},noSkillText(en));
-  const levels=levelsOf([sr,...servants.map(x=>x.sr)].flat()),out=h('div',null,h('div',{class:'row'},levelPicker(en,levels)),(sr.length||servants.length)&&!['Light Cones','Skill pools'].includes(en.group)?h('div',{class:'small mute'},LEVEL_NOTE):null);
+  const levels=levelsOf([sr,...servants.map(x=>x.sr)].flat()),out=h('div',null,h('div',{class:'row'},levelPicker(en,levels)),(sr.length||servants.length)&&!['Light Cones','Skill pools'].includes(en.group)?h('div',{class:'small mute'},LEVEL_NOTE):null,warsNote(en));
   if(!S.textmap)out.append(h('div',{class:'note'},'TextMapEN.json is not loaded, so text appears as hashes.'));
   out.append(...skillArticles(en,sr));
   for(const b of mazeBuffs(en)){const {params,skill}=mazeBuffParams(b),on=mazeBuffOn(b);out.append(h('article',{class:'skill'},h('h3',null,withIcon(b.BuffIcon,'icon',text(b.BuffName)||'Technique buff '+b.ID)),

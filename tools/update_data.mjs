@@ -10,7 +10,7 @@
    folder; if a field of a table names them, and the folder has the files that this field named before; if the site knows a table by its name, or
    by its layout when the folder has none of that kind yet; if it is a table of battle events; if a table is one more of a family of which most are there (ItemConfig…); if they define
    an ability, modifier or template that the new files use, or the scores by which an enemy's skill picks its target; if they are dialogues that the
-   pages of Simulated and Divergent Universe look for, or files that these name; if they are scripts of stages that create a battle event; and if they are a part of a language that is there. New tables that
+   pages of Simulated and Divergent Universe look for, or files that these name; if they are the configs of characters; if they are scripts of stages that create a battle event; and if they are a part of a language that is there. New tables that
    are like others, but none of these, are only listed.
    What disappears. The site's own code (web/js/core) reads the folder before and after. An entry that is gone afterwards is saved in the folder
    of its last version, "4.7", from where the site shows it (web/js/core/classify.js): the rows of its tables that are gone, with their texts. So
@@ -34,7 +34,7 @@ import {fileURLToPath} from 'node:url';
 import {ROOT,config,walk} from './config.mjs';
 import {stop,folders,openHistory,contentName,timeText,langOf} from './history.mjs';
 import {parseGame,stem,isObj,xxh64} from '../web/js/core/decode.js';
-import {STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
+import {STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,OVERWORLD_TABLES,UNIVERSE_TABLES,PARAM_TABLES,OLD_TABLES,versionOf,classify} from '../web/js/core/classify.js';
 import {COLUMNS} from '../web/js/core/universe.js';
 import {MODE,tablesIn,rotationsIn,scheduleOf,reader} from './rotations.mjs';
 import {modeOf} from '../web/js/core/endgame.js';
@@ -53,7 +53,7 @@ const add=(m,k,...v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(...v)};
    as it takes some seconds; unread: kinds in the rules of autoplay that its pages have no words for -> the rules; start: the tasks a fight begins with;
    scripts: those that stages run and that are not here; makers: kinds of tasks that create battle events, and that the site does not know -> where they are;
    counted: events, conditions and values in how points are counted -> the rules, unplaced: scoring groups of which nothing says what they are for;
-   farmTypes: the kinds of farming stages that the site does not know (core/farm.js); of Simulated and Divergent Universe (core/universe.js) absent:
+   configs: those of characters that are not here; farmTypes: the kinds of farming stages that the site does not know (core/farm.js); of Simulated and Divergent Universe (core/universe.js) absent:
    {files, rows: [table, field, value]} that its pages look for in vain, noted: what the site's code can't place, tasks: those of dialogues that it
    does not know -> the entries */
 /* the mode of a rotation, by its table; one of a type that the site does not know, in a table it knows, is of another mode. Of Forgotten Hall's two sections the
@@ -91,12 +91,12 @@ async function readFolder({dir,turns}){
   for(const e of S.ents){
     /* of an ability file: its path, which is another in the folder of an older version */
     const {group}=e,id=typeof e.id==='string'?e.id.replace(/^\d+\.\d+\//,''):e.id,parts=e.cw?[...filled(e.cw,['kind','tab','tabIn','order','seasons','rowOf']),...(e.cw.seasons||[]).map(s=>'Season '+s)]:[],part=(name,there)=>{if(there)parts.push(name)};
-    part('abilities',!e.cw&&group!=='Ability files'&&e.score);part('config',e.config&&S.configs.has(e.config));part('stats',stats[group]&&stats[group].has(id));part('Eidolons',group==='Characters'&&ranks.has(id));
+    part('abilities',!e.cw&&group!=='Ability files'&&e.score);part('config',e.config&&S.configs.has(e.config));part('overworld config',e.overworld&&S.configs.has(e.overworld));part('stats',stats[group]&&stats[group].has(id));part('Eidolons',group==='Characters'&&ranks.has(id));
     part('skills',/^(Characters|Servants|Light Cones|Battle Events|Monsters)$/.test(group)&&skillRows(e).length);
     part('effects',group==='Relics'&&relicRows(e).some(x=>keyText(x.SkillDesc)!==undefined||x.AbilityName));
     part('creator',group==='Battle Events'&&isMade(id));
     part('AI file',group==='Monsters'?aiFiles(e).length&&aiFiles(e).every(p=>S.ai.has(stem(p))):pointsOf(e).some(p=>!p.lost));
-    entry(group,id,e.label,[e.row,e.cfgRow,e.dataRow,e.template],parts);
+    entry(group,id,e.label,[e.row,e.cfgRow,e.dataRow,e.template,e.overworldRow],parts);
     if(group==='Monsters')for(const v of e.variants)entry('Enemy variants',v.MonsterID,gameName(v.MonsterName),[v],[]);
   }
   const more=items.itemMore();for(const {row} of items.itemRows())entry('Items',row.ID,gameName(row.ItemName),[row],filled(more(row)));
@@ -159,7 +159,7 @@ async function readFolder({dir,turns}){
   for(const e of S.ents)for(const p of pointsOf(e))for(const [k,q] of Object.entries(pointsIn(p))){for(const n of rulesIn(q))if(!p.own[n]&&!p.rules[n])lacking.add(n);for(const y of [...unknownInAbility(q),...['AIUltraSkillPriority','AISkillPrecheckPriority'].flatMap(f=>{const w=q[f]??(q.ComplexSkillAIPreCheck||{})[f];return w&&priority(f)[w]===undefined?[f+': '+w]:[]})])add(unread,y,stem(p.path)+' '+k)}
   for(const [n,rule] of S.aiScores)for(const x of unknownIn(rule,priority('AIUpperGroupPriority')))add(unread,x,n);
   if(typeWritten())add(unread,'InBattleBindingType: StageAbility is written out now, so a buff without a type may join a fight in another step','web/js/core/autoplay.js');
-  return {entries,tables,hashes,failed,lacking,unknown,unread,counted,unplaced:loose,start:startTasks(),scripts:missingScripts(),makers:newMakers(),farmTypes:unknownTypes(),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
+  return {entries,tables,hashes,failed,lacking,unknown,unread,counted,unplaced:loose,start:startTasks(),scripts:missingScripts(),makers:newMakers(),farmTypes:unknownTypes(),configs:S.ents.filter(e=>e.group==='Characters'&&e.config&&!S.configs.has(e.config)).map(e=>e.row.JsonPath),absent:uni?uni.absent:{files:[],rows:[]},noted:uni?uni.warnings:[],tasks};
 }
 if(!isMainThread){parentPort.postMessage(await readFolder(workerData));process.exit()}
 /* files that the site's code cannot read would break the site too, so then nothing is changed */
@@ -228,7 +228,7 @@ function placeFor(p){
   }
   return (([...places].sort((a,b)=>b[1]-a[1])[0]||[d])[0]+'/'+base(p)).replace(/^\/+/,'');
 }
-const KNOWN=new Set([STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,UNIVERSE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
+const KNOWN=new Set([STAGE_TABLES,SCORING_TABLES,CW_TABLES,ITEM_TABLES,LORE_TABLES,OVERWORLD_TABLES,UNIVERSE_TABLES].flatMap(Object.keys).concat([...PARAM_TABLES])),PATHS=/"(\w+)"\s*:\s*"((?:[\w .-]+\/)+[\w .-]+\.json)"/g;
 /* the word that the names of all endgame modes' tables begin with: Challenge */
 const ENDGAME=Object.values(MODE).map(m=>m.tables).reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i)});
 /* and those of Simulated and Divergent Universe: each season of the latter brought its own tables, beside those that all have */
@@ -377,9 +377,10 @@ for(const b of steps){
     for(const f of at.get(g)){const p=path.join(NEXT,f);if(!g.startsWith(TABLES)&&!langOf(stem(g)))put(u.version+'/'+f,fs.readFileSync(p));fs.rmSync(p);removed.add(f);wrote.delete(f)}
   }
   let now=await reading(NEXT,called(b));
-  /* definitions that the new files use and that are in none of them, and dialogues that the pages look for */
+  /* definitions that the new files use and that are in none of them, dialogues that the pages look for, and configs of characters that are in another folder than the rest */
   const unknown=m=>[...m.lacking].filter(n=>!before.lacking.has(n)),more=unknown(now).length?defining(b,unknown(now)):new Map();
   for(const p of wanted(now.absent.files,B))more.set(p,'a dialogue of the Universe');
+  for(const p of now.configs)if(B.has(p)&&!at.has(p))more.set(p,'the config of a character');
   for(const p of creating(now.scripts,B))more.set(p,'a script of stages that creates a battle event');
   if(more.size){bring([...more.keys()]);for(const x of more)join.set(...x);now=await reading(NEXT,called(b))}
   /* Affixes and Seasonal Advantages */

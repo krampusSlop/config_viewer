@@ -62,7 +62,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `skills` | every skill row's ID, name, trigger, table and the entries showing it (for the search page) |
 | `statuses` + `text/<lang>/statuses` | every in-battle status effect, for the search page: ID, table, type, whether it can be dispelled, its icon, its modifier and the entries it is used by (see "Modifiers' in-battle statuses"); its name and what its effect is called (`StatusEffect`). 67 KB + 34 KB compressed |
 | `defs` | name, kind, file and parent of every ability, modifier, template and pool; `instances`: modifier names AddModifier makes from a template (`ReferenceModifierName`), which have no definition of their own |
-| `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners, the names the configs listing an ability give its inputs (`inputs`, see "Hashes of names"), the rows that give an ability its parameters (`adf`, `be`, `buffParams`, see "Parameters of abilities"), its modifiers' in-battle statuses (`status`: from MonsterStatusConfig, AvatarStatusConfig or StatusConfig by `ModifierName`), its text |
+| `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners (a character or servant whose config lists one, and which version: 1 Novaflare, 2 in the overworld), the names the configs listing an ability give its inputs (`inputs`, see "Hashes of names"), the rows that give an ability its parameters (`adf`, `be`, `buffParams`, see "Parameters of abilities"), its modifiers' in-battle statuses (`status`: from MonsterStatusConfig, AvatarStatusConfig or StatusConfig by `ModifierName`), its text |
 | `config/<n>` | one character / monster / event / servant config |
 | `table/<kind>` + `text/<lang>/table/<kind>` | one table, and only the game text its rows use (one text file per language) |
 | `text/<lang>/def/<n>`, `labels`, `skills`, `aliases` | the text a definition file uses; the entries' names (`entries`: `[name, subtitle]` for Currency Wars entries, whose subtitle is game text too) and those of the items' categories (`itemCats`); the skills' names; every tooltip term with the underlined strings that stand for it (per language, see below) |
@@ -226,7 +226,7 @@ folder changes nothing, with these exceptions:
   `GridFightEquipRecommendRole`, `GridFightFrontSkill`, `GridFightRoleTagInfo`, `GridFightBackRoleRank` (it shares its shape
   and, for 42 characters, its IDs with `AvatarRankConfig`), `GridFightBackRoleExRank`, `GridFightBackEquipment`,
   `GridFightRankSkillModify`, `GridFightRankAttachment`, `GridFightFrontSpecialSP`, `GridFightBackSkillExtraDesc`, also `StatusConfig`, `ActivityAvatarConfig` and `SpecialAvatar`, which are kept apart from the Viewer's statuses and characters they
-  would join by shape (of `ActivityAvatarConfig`, the characters with a config in `Activity/Avatar` are Characters with the tag Event: `core/entities.js`); for the other indexes and Expected Profit `GridFightTraitLayer`, `GridFightTraitMazebuff`, `GridFightTraitMazebuffPlus`, `GridFightAugmentMazebuff`,
+  would join by shape (some of `ActivityAvatarConfig` are Characters with the tag Event: see "Characters of events"); for the other indexes and Expected Profit `GridFightTraitLayer`, `GridFightTraitMazebuff`, `GridFightTraitMazebuffPlus`, `GridFightAugmentMazebuff`,
   `GridFightTraitRemark`, `GridFightSubTraitBasicInfo`, `GridFightSeasonTraitShow`, `GridFightAugment`, `GridFightSeasonAugment`, `GridFightAugmentRemark`,
   `GridFightPortalBuff`, `GridFightSeasonPortal`, `GridFightPortalRemark`, `GridFightNpcConfig`, `GridFightBasicBonusPoolV2`,
   `GridFightCombinationBonus`, `GridFightPetPal`, `GridFightPetPalEff`, `GridFightPetPalEffHandBook`, `GridFightCamp`,
@@ -243,14 +243,14 @@ folder changes nothing, with these exceptions:
   (`ItemPurpose`, `InventoryTabData`, `ItemComefrom`, `RelicConfig`, `StaminaSaleConfig`, `TextJoinConfig`, `TextJoinItem`, `ItemUseData`, `ItemGiftPackData`, `ItemComposeConfig`, `ItemComposeTag`, and for readables `LocalbookConfig`, `BookSeriesConfig`, `BookSeriesWorld`, all optional: `ITEM_TABLES`;
   the item tables themselves, `ItemConfig`, `ItemConfigRelic`, `ItemPlayerCard`, …, are found by their layout), the characters' stories and factions
   (`AvatarAtlas`, `AvatarCamp`, `AtlasAvatarChangeInfo`, `StoryAtlas`, `StoryAtlasTextmap`, `AtlasUnlockData`, `AtlasUnlockTextmap`, `MultiplePathAvatarAtlas`, `MultiplePathAvatarConfig`, `MainMission`, all
-  optional: `LORE_TABLES`), those of Simulated and Divergent Universe (74 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
+  optional: `LORE_TABLES`), what characters are in the overworld (`AdventurePlayer`, `AdventurePlayerLD`, `AdventurePlayerEnhanced`, all optional: `OVERWORLD_TABLES`; see "Characters in the overworld"), those of Simulated and Divergent Universe (74 tables, nearly all named `Rogue…`, all optional: `UNIVERSE_TABLES`, whose kinds are
   their names; the update script puts them in `configs/universe`), `AvatarPropertyConfig` (the game's stat names) and
   `AvatarStatusConfig` / `AvatarStatusConfigLD` (characters' statuses; by shape they would join MonsterStatusConfig).
   Tables only the build reads are not written to `.data` (`BUILD_ONLY` in `build-data.mjs`: the `PARAM_TABLES`, StatusConfig,
   AvatarStatusConfig, SpecialAvatar, GridFightAugmentMazebuff, GridFightEhanceMazebuff, GridFightRankAttachment, GridFightBackSkillExtraDesc,
   GridFightSpecialModify, GridFightOrb, BattleAchievement, the bonus tables, the rank tables (GridFightDivision…), the quest,
   reward and item tables and all others that only `core/cwseason.js`, `core/items.js`, `core/books.js`, `core/lore.js`, `core/farm.js`, `core/drops.js` and
-  `core/universe.js` read, and `ScoringGroup`, `ScoringConfig`, AchievementData and the tables of events of `core/battlescore.js`). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
+  `core/universe.js` read, the three `AdventurePlayer…` tables, and `ScoringGroup`, `ScoringConfig`, AchievementData and the tables of events of `core/battlescore.js`). Six tables are made by the build: `cwCoin`, ItemConfig's Gold Coin row, `cwTalentItem`, its row of
   what Advantages cost, `cwModify`, GridFightSpecialModify by skill, `cwGives`, what the Bonds' trials and amounts give,
   `cwSupplies`, what every run starts with, and `cwNpcQuest`, the quests that count NPCs. `AvatarConfigEnhanced`
   and the monster `*Unique*`/`*Test*` tables are left out on purpose. "Servant", "BattleEvent",
@@ -273,7 +273,7 @@ folder changes nothing, with these exceptions:
   (`ReadParamList`). A task that sets `#ADF_n` keeps the name. 12 tables are in the data folder only for this
   (`PARAM_TABLES` in `classify.js`, build only, all optional).
 - **Configs** of characters, monsters, servants and Battle Events are found by the file name their table row points to
-  (`JsonPath`, `JsonConfig`, `Config`): they keep their names too, in any folder.
+  (`JsonPath`, `JsonConfig`, `Config`; `PlayerJsonPath` for what a character has in the overworld): they keep their names too, in any folder.
 - **Points of fights** (user, 2026-12-31; all optional, see "Scoring"): known by their names (`SCORING_TABLES` in `classify.js`): `ScoringGroup`, `ScoringConfig`, and only for names `AchievementData`
   and the tables of events that lead from a stage to its event (`FantasticStoryBattleID`, `ActivityRogueAreaConfig`, `StrongChallengeStage`, `ActivityTelevisionLevel`, `ActivityTelevisionStage`,
   `EvolveBuildConstValueCommon`, `EvoBdSCConstValueCommon`).
@@ -958,11 +958,11 @@ A custom value of an enemy that the tables leave out is 0, and is shown and used
 in MonsterConfig is a written 0, and 35 have none, such as `SkillIndex` and `StoryMode`).
 
 A character's config can list abilities of an event under a skill (user, 2026-12-23): Saber's Talent, `SkillP01`, lists three of a story
-fight of 3.4 (`Activity_FateStory_Ability`), which only that fight's Battle Event 100010 uses. They have a section of their own at the end of
-the list, "Event abilities (FateStory)", after "Not listed in the config" (`abilityGroups` in `core/queries.js`; class `add`), and the note
+fight of 3.4 (`Activity_FateStory_Ability`), which only that fight's Battle Event 100010 uses. They have a section of their own, "Event abilities (FateStory)",
+the last of this config's, after "Not listed in the config" (`abilityGroups` in `core/queries.js`; class `add`), and the note
 above the list says so. The rule needs no upkeep: an ability whose file is in `ConfigAbility/Activity`, listed under a skill
 (`SkillAbilityList`) that does not start with it (it is no `EntryAbility`, `PrepareAbility` or passive in `AbilityList`), in the config of a character,
-servant or Currency Wars version. Event characters (configs in `ConfigCharacter/Activity`), enemies and Battle Events are left as they are. In
+servant or Currency Wars version. Characters with a config in `ConfigCharacter/Activity`, enemies and Battle Events are left as they are. In
 4.8 that is only Saber, normal and Currency Wars. So the skill's link opens the character's own ability, the event's abilities are not shown
 with that skill's values, and of the event's file only modifiers declared under the listed abilities count as the character's.
 
@@ -1001,6 +1001,37 @@ ByCompareAllWaveMonsterRank gets the rank name after the number, "3 (Elite)" (`M
 `add`): 1 Minion, 2 MinionLv2, 3 Elite, 4 LittleBoss, 5 BigBoss. Inferred: no table pairs them, but the game lists
 the ranks in this order everywhere (MapRotationGlobalConfig, GameCoreConstValue MonsterRankScore, MazeConfig
 WeakPointParaByMonsterRank); the user's understanding is the same.
+
+## Characters of events
+The Viewer's Characters are the rows of `AvatarConfig` and `…LD`, after them those of events (tag Event), and last those of `AvatarConfigTrial` (tag Trial), in this order in every list (`characterOrder` in `core/entities.js`).
+Those of events are the rows of `ActivityAvatarConfig` ("Activity" is the files' word for an event)
+- with a config in `ConfigCharacter/Activity/Avatar`, and any that an ability turns a character into (`NewAvatarID`; user, 2026-12-15);
+- that Currency Wars has as characters (`AvatarID` of `GridFightRoleBasicInfo`; user, 2027-01-02: "for now just add king pom pom", "the currency wars seasons are Events anyway"): in 4.8 only King Pom-Pom (6042), and none without the Currency Wars tables.
+  The Overview has a link to the character's page there. The skills have names but no descriptions in `ActivityAvatarSkillConfig`, and other parameters than in the fights: Currency Wars has the character Off-Field only, with skill rows for that version (the Skill 200% in the one, 800% at 1★ in the other).
+  For such a character (`offFieldOnly` in `core/queries.js`) the tabs Abilities and Skill text say so, with a link (`warsNote` in `ui/ability.js`), and the page of an ability file, which takes the values of the character whose config lists the ability, doesn't take these (`givesValues`).
+
+The table's other 13 (4.8) belong to events with a mode of their own and are not on the site: 6026 to 6030, 6036 to 6041, 8901 and 8902.
+What the files of an event character define is its own, whatever its name, so the Abilities tab lists the rest of them under "Not listed in the config". Its files are those of its skills: what is always on
+(`AbilityList` of the config) is in a file for all characters, `Avatar_Common_Ability`, of which only what it uses counts, and modifiers that are under no ability, as on every character's page.
+An update brings the config of a new one, in whichever folder it is ("the config of a character" in `tools/update_data.mjs`).
+
+## Characters in the overworld
+A character has a second config for the overworld (user, 2027-01-02: "use the AdventurePlayer table to assign each character their LocalPlayer Config … add the localplayer abilities
+below the ones from the avatar config"; class `add`), in `Config/ConfigCharacter/LocalPlayer`, with abilities in a file of its own (`LocalPlayer_…_Ability`).
+- **Whose it is** (`overworld` in `core/entities.js`, kept in `boot`): `PlayerJsonPath` of the row in `AdventurePlayer` or `AdventurePlayerLD` that the character's `AdventurePlayerID` names, so a trial character
+  has that of the character it is. Characters that only fight have no skill for the overworld (an `AttackType` `Maze` or `MazeNormal`) and name March 7th's row, as if to fill the field: in 4.8 King Pom-Pom and the five
+  that enemies turn a character into. The tab lists those abilities, too (user, 2027-01-02: "i don't see it on the site"), and says whose they are and that they are probably not used (`overworldOf`, kept in `boot`: the
+  `AvatarID` of that row). `AdventurePlayerEnhanced` has the rows of the Novaflare versions; in 4.8 all ten name the config of the normal version, one of its own would be used
+  (`overworldNova`).
+- **On the Abilities tab**, below all that comes from the other config: "Overworld abilities" (`overworldGroups` in `core/queries.js`), by the skills that the config starts them with: `NormalAtk`, the overworld attack;
+  `MazeSkill`, the Technique; `MazeCommonPassve…` (the game's spelling), always on. That the first two are the character's skills of these kinds is told by their names, and for the Technique also by the inputs, which
+  are its parameters. The attack's rows have no `SkillTriggerKey`, so both are found by their `AttackType`. The modifiers and task templates of these files are in the boxes with the others (in 4.8 they have no templates).
+- **Its values** come from its own config, which has a box below the other one with the same three parts. So `overworldView(en)` is the character with that config, as `novaView` is the one of the Novaflare version;
+  a definition of these files is read with it, also where the character's Technique buff names a modifier of them, and on the page of the file.
+- **Shared:** `Adventure_AbilityCommon` (what an attack that starts a fight does to the Toughness) is listed by all of them and belongs to nobody. Told by the data: a file whose abilities the configs of more than two characters list, and that is named
+  after none of them (`indexer.js`). Two can share one: the female Trailblazer of the Remembrance uses an ability of the male one's file.
+- On the Skill text tab the overworld attack leads to its ability here; a Technique leads to what it does in battle, where it has that, else here.
+- A config that is not there: the note above the list says so. Without the tables nothing is said, and the page is as it was.
 
 ## Currency Wars
 A section of its own (top bar button, `S.mode` `cw` and `cwsearch`), like Stages, built from the GridFight tables

@@ -1,6 +1,7 @@
 import {withIcon} from '../ui/images.js';
 import {stableHash, stem, isObj, val} from './decode.js';
 import {S} from './state.js';
+import {abilitiesIn as listedIn} from './classify.js';
 import {rows, text, keyText} from './text.js';
 import {uniqueBy, variantKey, withOverride} from './entities.js';
 import {h, fmt} from '../ui/dom.js';
@@ -12,16 +13,37 @@ import {uniAbilities, uniAbilityBasis} from './universe.js';
 
 /* the event's file (ConfigAbility/Activity) an ability is in, if it is in no other */
 const eventFile=name=>{const defs=S.defs.get(name)||[];return defs.length&&defs.every(d=>/(^|\/)ConfigAbility\/Activity\//.test(d.file))?defs[0].file:undefined};
+/* the files that define these names, without those that belong to nobody: using a global modifier does not pull in the whole file */
+const fileOf=names=>new Set([...names].flatMap(n=>(S.defs.get(n)||[]).map(d=>d.file)).filter(f=>!S.sharedFiles.has(f)));
+/* definitions from a set of files, in their original order */
+const from=(map,files)=>{const {order}=S.index;return [...files].flatMap(f=>map.get(f)||[]).sort((a,b)=>order.get(a)-order.get(b))};
+/* What a character has in the overworld (user, 2027-01-02), by the skills of its config there (overworldView): the attack, the Technique, and what is always on
+   (UseType Passive; the game writes MazeCommonPassve). attack: the AttackType of the skill's rows, as those of the overworld attack have no SkillTriggerKey; that
+   NormalAtk is the attack and MazeSkill the Technique is told by their names, and for the Technique also by the config's inputs, which are its row's parameters.
+   files: those whose modifiers and templates are the character's */
+const OVERWORLD_SKILLS={NormalAtk:['MazeNormal','overworld attack'],MazeSkill:['Maze','Technique']};
+function overworldGroups(en){
+  const {d}=S.configs.get(en.config),skills=new Map(),groups=[],used=new Set(),{abilitiesIn,defsIn}=S.index;
+  const skill=(name,names,passive)=>{if(!skills.has(name))skills.set(name,{names:[],passive});skills.get(name).names.push(...names.filter(Boolean))};
+  const add=(title,names,extra)=>{const n=[...new Set(names)].filter(x=>!used.has(x));if(n.length){groups.push({title,names:n,...extra});n.forEach(x=>used.add(x))}};
+  for(const s of d.SkillList||[])skill(s.Name,[s.EntryAbility,s.PrepareAbility],s.UseType==='Passive');
+  for(const s of d.SkillAbilityList||[])skill(s.Skill,s.AbilityList||[]);
+  for(const [name,{names,passive}] of skills){const [attack,what]=OVERWORLD_SKILLS[name]||[];add(name+(what?': '+what:passive?': passive':''),names,attack&&{trigger:name,attack})}
+  add('Other abilities in the config',listedIn(d));
+  const files=fileOf(used),base=en.config.replace(/_Config$/,'')+'_',count=[...used].filter(n=>(S.defs.get(n)||[]).some(d=>d.kind==='ability')).length;
+  add('Not listed in the config',from(abilitiesIn,[...files].filter(f=>stem(f).startsWith(base))).map(d=>d.name),{unnamed:true});
+  const defs=from(defsIn,files);
+  return {groups,basis:'Overworld abilities come from '+en.config+'.json.',note:'',mods:defs.filter(d=>d.kind==='modifier'),templates:defs.filter(d=>d.kind==='template'),count,files};
+}
 function abilityGroups(en,countOnly){
-  const groups=[],used=new Set();let basis='',note='';
+  if(en.outside)return overworldGroups(en);
+  const groups=[],used=new Set();let basis='',note='',own=null;
   /* unnamed: in its file or named like it, but no config or table names them */
   const add=(title,names,extra)=>{const n=[...new Set(names)];if(n.length){groups.push(Object.assign({title,names:n},extra));n.forEach(x=>used.add(x))}};
-  const {abilities,abilitiesIn,defsIn,order}=S.index;
-  /* definitions from a set of files, in their original order */
-  const from=(map,files)=>[...files].flatMap(f=>map.get(f)||[]).sort((a,b)=>order.get(a)-order.get(b));
+  const {abilities,abilitiesIn,defsIn}=S.index;
   const cfg=en.config&&S.configs.get(en.config);
-  /* An event's abilities that a character's config lists under a skill without starting it with them get a section of their own at the
-     end (user, 2026-12-23): Saber's Talent lists three of a story fight of 3.4 (Activity_FateStory_Ability), which only that fight's
+  /* An event's abilities that a character's config lists under a skill without starting it with them get a section of their own, the last
+     of the config's (user, 2026-12-23): Saber's Talent lists three of a story fight of 3.4 (Activity_FateStory_Ability), which only that fight's
      Battle Event uses. By the folder of the file, not by name; an event's own characters keep theirs. File -> {names, skills} */
   const events=new Map(),player=(['Characters','Servants'].includes(en.group)||hasVersions(en))&&!!cfg&&!/(^|\/)ConfigCharacter\/Activity\//.test(cfg.path);
   const fromConfig=()=>{
@@ -85,14 +107,15 @@ function abilityGroups(en,countOnly){
     add('Eidolon abilities',rest(ranksOf(en).flatMap(r=>r.RankAbility||[])));
   }
   add('Technique buff modifier (AvatarMazeBuff)',mazeBuffs(en).map(r=>r.ModifierName).filter(n=>n&&!used.has(n)));
-  /* global modifier files belong to nobody, so using one of their names does not pull the whole file in */
-  const fileOf=names=>new Set([...names].flatMap(n=>(S.defs.get(n)||[]).map(d=>d.file)).filter(f=>!S.sharedFiles.has(f)));
   if(en.group==='Characters'&&en.prefix){
     /* skill pools that the character's own files grant by name (e.g. Himeko • Nova's assist) */
     for(const p of grantedPools(fileOf(used)))for(const sk of poolSkills(p.pool))add('Granted skill '+sk.id+(sk.name?' '+sk.name:'')+(sk.title?' “'+sk.title+'”':'')+' (skill pool '+p.name+')',sk.abilities.filter(n=>!used.has(n)),{trigger:sk.name,skillId:sk.id});
     const mineFiles=fileOf(used);
-    /* an event character's files hold only its own abilities, also under other names (March 7th's SwordTrainingAbility_…) */
-    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>(en.sub==='Event'||d.name.startsWith(en.prefix+'_'))&&!used.has(d.name)).map(d=>d.name),{unnamed:true});
+    /* An event character: the files of its skills hold only its own abilities, also under other names (March 7th's SwordTrainingAbility_…, King Pom-Pom's
+       StageAbility_GridFight_S2_Pam_00). Those of what is always on are for all characters (Avatar_Common_Ability). What it has in the overworld is a list of its own */
+    if(en.sub==='Event')own=fileOf(groups.filter(g=>g.trigger).flatMap(g=>g.names));
+    const outside=new Set(own&&S.configs.has(en.overworld)?listedIn(S.configs.get(en.overworld).d):[]);
+    add('Not listed in the config',from(abilitiesIn,mineFiles).filter(d=>(own&&own.has(d.file)&&!outside.has(d.name)||d.name.startsWith(en.prefix+'_'))&&!used.has(d.name)).map(d=>d.name),{unnamed:true});
   }
   /* a monster's own files are the used files named after it; shared "Common" files are not */
   let ownFiles=null;
@@ -108,17 +131,17 @@ function abilityGroups(en,countOnly){
   }
   for(const [f,x] of events){
     add('Event abilities',[...x.names].filter(n=>!used.has(n)),{event:stem(f).replace(/^Activity_/,'').replace(/_Ability(?=_|$)/,'')});
-    note+=' It also lists abilities from an event’s file ('+stem(f)+'.json) under '+[...x.skills].join(', ')+'; the skill does not start with them, so they have a section of their own at the end.';
+    note+=' It also lists abilities from an event’s file ('+stem(f)+'.json) under '+[...x.skills].join(', ')+'; the skill does not start with them, so they have a section of their own.';
   }
   const count=[...used].filter(n=>(S.defs.get(n)||[]).some(d=>d.kind==='ability')).length;
   if(countOnly)return {count,files:fileOf(used)};
   const files=fileOf(used);
   if(en.group==='Ability files')files.add(en.file);
   /* characters, servants and single files own their whole file; shared files, and an event's, only give modifiers declared under their
-     own abilities */
+     own abilities. Of a file that is not the own one of an event's character also those that are under no ability */
   const ownFile=['Characters','Servants','Ability files'].includes(en.group);
   const near=ownFile?from(defsIn,files):S.index.all;
-  const pick=kind=>near.filter(d=>d.kind===kind&&(ownFile&&!events.has(d.file)||used.has(d.parent)||ownFiles&&ownFiles.has(d.file)));
+  const pick=kind=>near.filter(d=>d.kind===kind&&(ownFile&&!events.has(d.file)&&(!own||own.has(d.file)||!d.parent)||used.has(d.parent)||ownFiles&&ownFiles.has(d.file)));
   return {groups,basis,note,mods:pick('modifier'),templates:pick('template'),count};
 }
 
@@ -177,10 +200,18 @@ function novaView(en){
   if(!en||en.nova||!hasNova(en))return en;
   if(!novaViews.has(en)){
     const config=novaConfig(en);
-    novaViews.set(en,Object.assign({},en,{nova:true,base:en,config:config||en.config,ownConfig:!!config,
+    novaViews.set(en,Object.assign({},en,{nova:true,base:en,config:config||en.config,ownConfig:!!config,overworld:en.overworldNova||en.overworld,
       row:Object.assign({},en.row,{SkillList:novaIds(en.row.SkillList,'avatarSkill','SkillID'),RankIDList:novaIds(en.row.RankIDList,'avatarRank','RankID')})}));
   }
   return novaViews.get(en);
+}
+/* A character, in the version on screen, as it is in the overworld: with the config that it has there (en.overworld, core/entities.js), and so with other abilities, modifiers
+   and inputs; its skills are the same. null where it has none, or where that is not in the data folder */
+const overworldViews=new WeakMap();
+function overworldView(en){
+  if(!en||!en.overworld||!S.configs.has(en.overworld))return null;
+  if(!overworldViews.has(en))overworldViews.set(en,Object.assign({},en,{config:en.overworld,overworld:undefined,outside:true}));
+  return overworldViews.get(en);
 }
 /* servant IDs seen so far are 10000 + the summoner's character ID */
 const isServant=en=>!!en&&(en.group==='Servants'||en.group==='Battle Events'&&/^Servant_/.test(en.config||''));
@@ -272,15 +303,22 @@ const rowAtLevel=(list,en)=>pickRow(list,seriesRows(list[0].SkillID).length?S.se
 
 const STANCE={Stance_One:[0,'single target'],Stance_All:[1,'all targets'],Stance_Spread:[2,'adjacent targets']};
 const ownerName=def=>def.kind==='ability'?def.name:def.parent;
+/* the rows of a group's skill: of one granted through a skill pool its row in CommonAvatarSkillConfig, by skill ID */
+const groupRows=(en,g)=>g.skillId?rows('commonSkill').filter(r=>r.SkillID===g.skillId):!g.trigger?[]:skillRows(en).filter(r=>g.attack?r.AttackType===g.attack:r.SkillTriggerKey===g.trigger);
+/* The entries that an event character has in Currency Wars (core/entities.js). If there is only an Off-Field version, that one has skill rows of its own (GridFightRoleStar
+   BESkillIDList), and the values of the character's rows are not those of the fights: King Pom-Pom, IsFakeAvatar 1, has 600% for the Ultimate in them and 1600% there at 1★ */
+const warsRoles=en=>en.group==='Characters'&&en.sub==='Event'?S.ents.filter(e=>e.cw&&e.cw.char&&e.cw.avatar===en.id):[];
+const offFieldOnly=en=>{const l=warsRoles(en);return l.length>0&&l.every(e=>!e.cw.versions.includes('Front'))};
+/* on the page of an ability file the values are those of the character or servant whose config lists the ability, if they are those of its fights */
+const givesValues=e=>e.group==='Servants'||e.group==='Characters'&&!offFieldOnly(e);
 /* the entity and skill an ability belongs to; for a plain file view, look for a character or servant whose config lists it */
 function skillOf(en,def){
   const name=ownerName(def);if(!name)return null;
   let ctx=en;
-  if(en.group==='Ability files'&&S.remote){const o=def.owners[name];ctx=o&&S.ents.find(x=>x.key===o[0]);if(ctx&&o[1])ctx=novaView(ctx);if(!ctx)return null}
-  else if(en.group==='Ability files'){ctx=(isNovaName(name)?S.ents.map(novaView):S.ents).find(x=>(x.group==='Characters'||x.group==='Servants')&&x.config&&S.configs.has(x.config)&&(S.configs.get(x.config).d.SkillAbilityList||[]).some(s=>(s.AbilityList||[]).includes(name)));if(!ctx)return null}
+  if(en.group==='Ability files'&&S.remote){const o=def.owners[name];ctx=o&&S.ents.find(x=>x.key===o[0]);if(ctx&&o[1])ctx=o[1]===2?overworldView(ctx):novaView(ctx);if(!ctx)return null}
+  else if(en.group==='Ability files'){ctx=(isNovaName(name)?S.ents.map(novaView):S.ents).find(x=>x.config&&S.configs.has(x.config)&&(S.configs.get(x.config).d.SkillAbilityList||[]).some(s=>(s.AbilityList||[]).includes(name))&&givesValues(x));if(!ctx)return null}
   const g=abilityGroups(ctx).groups.find(x=>x.trigger&&x.names.includes(name));if(!g)return null;
-  /* skills granted through a skill pool: their row in CommonAvatarSkillConfig, by skill ID */
-  const list=g.skillId?rows('commonSkill').filter(r=>r.SkillID===g.skillId):skillRows(ctx).filter(r=>r.SkillTriggerKey===g.trigger);
+  const list=groupRows(ctx,g);
   return {en:ctx,trigger:g.skillId&&list[0]?list[0].SkillTriggerKey:g.trigger,list,row:list.length?rowAtLevel(list,ctx):null};
 }
 
@@ -396,4 +434,4 @@ function stats(list,level,ascended){
     SPD:num('SpeedBase','BaseSpeed'),'CRIT Rate':num('CriticalChance'),'CRIT DMG':num('CriticalDamage'),Taunt:num('BaseAggro')}};
 }
 
-export {PARTICIPANT_TERM, participantId, abilityGroups, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, novaIds, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeBuffParams, mazeBuffOn, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, skillOf, inputLabel, paramMap, stats, isNovaName};
+export {PARTICIPANT_TERM, participantId, abilityGroups, overworldView, groupRows, relicRows, properties, lcDefault, lcRowAtLevel, skillRows, NOVA, novaIds, coreName, hasNova, novaConfig, novaViews, novaView, isServant, summonerOf, summonersOf, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, traceBlocks, mazeBuffs, mazeBuffParams, mazeBuffOn, mazeLabel, levelsOf, pickRow, defaultLevel, seriesRows, rowAtLevel, STANCE, ownerName, warsRoles, offFieldOnly, givesValues, skillOf, inputLabel, paramMap, stats, isNovaName};

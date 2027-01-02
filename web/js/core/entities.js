@@ -1,7 +1,7 @@
 import {stableHash, stem, isObj, val} from './decode.js';
 import {S} from './state.js';
 import {rows, text, keyText, noTags} from './text.js';
-import {abilityGroups, hasNova, novaView} from './queries.js';
+import {abilityGroups, hasNova, novaView, overworldView} from './queries.js';
 import {h, list} from '../ui/dom.js';
 import {cwEntities, plotEntities, roleEntities, servantEntities, hasVersions, cwView} from './cw.js';
 import {moreEntities} from './cwmore.js';
@@ -60,11 +60,19 @@ function buildEntities(){
   const e=[];
   /* event characters (user, 2026-12-15: "some enemies can give playable "characters" to the player"): those with a config in
      Activity/Avatar, and any that an ability turns a character into (NewAvatarID). Enemies do that with three of them (core/scans.js),
-     the game lends the others for a battle. The Alloy Pommies of that folder are Battle Events; the table's other characters belong
-     to modes of their own */
-  const turned=new Set(S.index.all.flatMap(d=>[...idsIn(d.body,newCharacterId)]));
-  const event=rows('activityAvatar').filter(r=>/\/Activity\/Avatar\//.test(r.JsonPath||'')||turned.has(r.AvatarID));
-  for(const r of [...rows('avatar'),...event]){const path=stem(r.JsonPath||'').replace(/_Config$/,'');const player=/^Avatar_Player(Boy|Girl)_/.test(path);e.push({group:'Characters',id:r.AvatarID,label:player?trailblazerName(r):text(r.AvatarName)||path.replace(/^Avatar_/,'').replace(/_00$/,''),sub:player?path.replace(/^Avatar_/,''):event.includes(r)?'Event':/Trial/.test(stem(r.__file))?'Trial':'',row:r,prefix:path,config:stem(r.JsonPath||'')})}
+     the game lends the others for a battle. The Alloy Pommies of that folder are Battle Events. Also those that Currency Wars has as
+     characters (King Pom-Pom; user, 2027-01-02: "the currency wars seasons are Events anyway"). The table's others belong to events with a mode of their own */
+  const turned=new Set(S.index.all.flatMap(d=>[...idsIn(d.body,newCharacterId)])),inWars=new Set(rows('cwRole').map(r=>r.AvatarID));
+  const event=rows('activityAvatar').filter(r=>/\/Activity\/Avatar\//.test(r.JsonPath||'')||turned.has(r.AvatarID)||inWars.has(r.AvatarID));
+  /* The config that a character has in the overworld (user, 2027-01-02: "use the AdventurePlayer table to assign each character their LocalPlayer Config"): that of
+     the row that it names (AdventurePlayerID), so trial characters have that of the character they are. Those that only fight (what enemies turn a character into,
+     King Pom-Pom) have no skill for the overworld and name March 7th's row; the user looked for it there, too ("i don't see it on the site"). overworldOf: whose it is then */
+  const first=(kind,key)=>{const m=new Map();for(const r of rows(kind))if(!m.has(r[key]))m.set(r[key],r);return m},outside=first('overworld','ID'),outsideNova=first('overworldNova','ID'),
+    walks=new Set(rows('avatarSkill').filter(r=>/^Maze/.test(r.AttackType||'')).map(r=>r.SkillID));
+  const overworld=r=>{const own=outside.get(r.AdventurePlayerID),nova=own&&outsideNova.get(own.ID);
+    return own?{overworld:stem(own.PlayerJsonPath||''),overworldNova:nova&&nova.PlayerJsonPath!==own.PlayerJsonPath?stem(nova.PlayerJsonPath||''):undefined,
+      overworldOf:walks.size&&own.AvatarID!==r.AvatarID&&!(r.SkillList||[]).some(id=>walks.has(id))?own.AvatarID:undefined,overworldRow:own}:{}};
+  for(const r of [...rows('avatar'),...event]){const path=stem(r.JsonPath||'').replace(/_Config$/,'');const player=/^Avatar_Player(Boy|Girl)_/.test(path);e.push({group:'Characters',id:r.AvatarID,label:player?trailblazerName(r):text(r.AvatarName)||path.replace(/^Avatar_/,'').replace(/_00$/,''),sub:player?path.replace(/^Avatar_/,''):event.includes(r)?'Event':/Trial/.test(stem(r.__file))?'Trial':'',row:r,prefix:path,config:stem(r.JsonPath||''),...overworld(r)})}
   /* versions of a character that share a name (March 7th) are told apart by Path; "name" keeps the plain one */
   for(const c of e)c.name=c.label;
   for(const c of e)if(new Set(e.filter(x=>x.name===c.name).map(x=>x.row.AvatarBaseType)).size>1)c.label+=' ('+pathText(c.row.AvatarBaseType)+')';
@@ -106,6 +114,7 @@ function buildEntities(){
     /* internal and file names, so that a search by file name finds the entry */
     const files=[x.prefix,x.file&&stem(x.file),...views.flatMap((v,i)=>[v.config,...[...gs[i].files].map(stem)])];
     if(hasNova(x)){const v=novaView(x);files.push(v.config,...[...abilityGroups(v,true).files].map(stem))}
+    {const v=overworldView(x),g=v&&abilityGroups(v,true);if(v){files.push(v.config,...[...g.files].map(stem));x.score+=g.count}}
     x.files=[...new Set(files.filter(Boolean))].join(' ');
   }
   S.ents=e;
