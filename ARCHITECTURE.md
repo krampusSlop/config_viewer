@@ -60,7 +60,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 | `boot` | entities for the sidebar, table sizes, config names |
 | `search` | per entry: file names and skill IDs for search (loaded on first use of the search box) |
 | `skills` | every skill row's ID, name, trigger, table and the entries showing it (for the search page) |
-| `statuses` + `text/<lang>/statuses` | every in-battle status effect, for the search page: ID, table, type, whether it can be dispelled, its modifier and the entries it is used by (see "Modifiers' in-battle statuses"); its name and what its effect is called (`StatusEffect`). 50 KB + 34 KB compressed |
+| `statuses` + `text/<lang>/statuses` | every in-battle status effect, for the search page: ID, table, type, whether it can be dispelled, its icon, its modifier and the entries it is used by (see "Modifiers' in-battle statuses"); its name and what its effect is called (`StatusEffect`). 67 KB + 34 KB compressed |
 | `defs` | name, kind, file and parent of every ability, modifier, template and pool; `instances`: modifier names AddModifier makes from a template (`ReferenceModifierName`), which have no definition of their own |
 | `def/<n>` | one source file's definitions, its "mentioned by" links, its abilities' owners, the names the configs listing an ability give its inputs (`inputs`, see "Hashes of names"), the rows that give an ability its parameters (`adf`, `be`, `buffParams`, see "Parameters of abilities"), its modifiers' in-battle statuses (`status`: from MonsterStatusConfig, AvatarStatusConfig or StatusConfig by `ModifierName`), its text |
 | `config/<n>` | one character / monster / event / servant config |
@@ -161,7 +161,7 @@ an entry's own mode. `#/universe/search?q=TEXT&show=curios&group=stars3,negative
 The way up (user, 2026-12-12): every page but the home page, `#/cw`, `#/universe` and the stage pages has a path above its title
 (`ui/crumbs.js`: "Currency Wars › Store Items", "Viewer › Characters"; real links, so they open in new tabs), and the top
 bar's button of the section you are in goes to its landing page (from another section it returns to where you were there).
-`#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&faction=101&sort=hp&dir=asc`; a faction by its number in `AvatarCamp`): entries with IDs and what matched,
+`#/search?q=TEXT` is the search page (Enter in the search box or "Advanced search", `ui/search.js`; filters: `show=characters&type=regular&rarity=5&path=Warrior&element=Fire&faction=101&sort=hp&dir=asc`; a faction by its number in `AvatarCamp`; battle events by team and subtype, with the values of `BattleEventConfig`: `show=battle-events&team=TeamDark&subtype=AssistEvent`; user, 2027-01-02): entries with IDs and what matched,
 skills by ID or name (from `skills`), status effects by ID, name or what their effect is called (`show=status-effects`, from `statuses`; user, 2026-12-24), ability definitions by name. Entries the lists hide (`e.hidden`: FateRin and
 GridFight skill pools) and their pool definitions are left out unless "Include hidden entries" is ticked (`&hidden=1`). An address that names nothing shows "Nothing here" and
 stays in the address bar. Another entity or stage page starts at the
@@ -566,7 +566,8 @@ removed by an ability that names it. Certain: `DispelStatus` has a switch `OnlyC
 as three abilities do in 4.8. In 4.8 that is 3,251 of the 4,366 definitions with a status. A `DispelStatus` without a
 `BuffType` takes off debuffs.
 
-The search page finds the effects by name (user, 2026-12-24: "they should be searchable by name like skills are"). Its column
+The search page finds the effects by name (user, 2026-12-24: "they should be searchable by name like skills are") and shows their
+icons (`StatusIconPath`; 2027-01-02) on the dark square of the Abilities tab, as most of them are white. Its column
 "Used by" has the entries whose Abilities tab lists the effect's modifier: the build goes through the tabs of all entries
 (`abilityGroups`) in every version and variant, and a link opens the first version that lists it. Where no entry does, it has those
 that list what mentions the modifier ("mentioned by"), or what mentions that, and so on ("mentioned indirectly by"; the way

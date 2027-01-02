@@ -479,9 +479,11 @@ async function build(id,tmp,log){
      none) and the entries whose Abilities tab lists that modifier, each as [entry, definition to open, version]. version: the one that has it, where
      the one the entry's page starts with does not (Novaflare or not, On-Field or Off-Field, a monster's variant). Where no entry lists it, as one in a
      file for all (GlobalModifier_…) or one without a definition (made from a template, or a status that another modifier shows): the entries that
-     list what mentions it, at that; where none does, what mentions that, and so on. ways: for these, the definitions in between, by the one to open */
-  const statusFiles=[...new Set(statusRows.map(r=>stem(r.__file||'')))];
-  write('statuses',{files:statusFiles,list:statusRows.map(r=>{
+     list what mentions it, at that; where none does, what mentions that, and so on. ways: for these, the definitions in between, by the one to open.
+     icon: the number of its icon in icons, one for each effect (user, 2027-01-02: "Status Effects in advanced search results to show icons like they do in viewer") */
+  const statusFiles=[...new Set(statusRows.map(r=>stem(r.__file||'')))],statusIcons=new Map();
+  for(const r of statusRows){const p=r.StatusIconPath||'';gatherImages(p);if(!statusIcons.has(p))statusIcons.set(p,statusIcons.size)}
+  write('statuses',{files:statusFiles,icons:[...statusIcons.keys()],icon:statusRows.map(r=>statusIcons.get(r.StatusIconPath||'')),list:statusRows.map(r=>{
     const defs=(state.defs.get(r.ModifierName)||[]).filter(d=>d.kind==='modifier'),by=new Map();
     const ways={},seen=new Set([r.ModifierName]);let found=[false,false];
     const add=(d,way)=>{const l=[...listedBy.get(d)||[]].filter(([i])=>!found[+(i<0)]),no=defNo.get(d);for(const [i,version] of l)if(!by.has(i))by.set(i,[i,no,version]);if(l.length&&way.length&&!ways[no])ways[no]=way};

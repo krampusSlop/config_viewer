@@ -28,14 +28,21 @@ const KIND_NAME={ability:'Ability',modifier:'Modifier',template:'Task template',
 /* ----- filters (user, 2026-12-15: "add advanced search to Viewer …, sorting by base hp/atk/def/spd for characters and light cones"):
    what to show (a group of entries, skills, status effects or ability definitions), and for characters and Light Cones type, rarity, Path, element,
    faction (user, 2026-12-26; type, element and faction: characters only) and the base stat to sort by. With any of the latter, or one of the two chosen, they are listed with their base stats, also without a text.
-   The items have a table and filters of their own (ui/items.js): category, type, effect (food), world and bookshelf (readables), rarity, visibility, and what to sort by -----*/
-const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],visible:[],path:[],element:[],faction:[],sort:'',dir:'desc'};
+   The items have a table and filters of their own (ui/items.js): category, type, effect (food), world and bookshelf (readables), rarity, visibility, and what to sort by.
+   Battle events have theirs, too: team and subtype (user, 2027-01-02: "add to Advanced search filtering of battle events by team and bysubtype") -----*/
+const NO_SEARCH_FILTER={show:'all',category:[],type:[],effect:[],world:[],bookshelf:[],rarity:[],visible:[],path:[],element:[],faction:[],team:[],subtype:[],sort:'',dir:'desc'};
 const STAT_KEYS=['hp','atk','def','spd'],STAT_GROUPS={characters:'Characters','light-cones':'Light Cones'};
 /* the kinds of characters, in the order of characterOrder (user, 2026-12-15: "filtering by regular event or trial") */
-const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','visible','path','element','faction'],ONLY_CHARACTERS=['type','element','faction'];
+const TYPES=['regular','event','trial'],LISTS=['category','type','effect','world','bookshelf','rarity','visible','path','element','faction','team','subtype'],ONLY_CHARACTERS=['type','element','faction'];
 /* what else than a group of entries can be shown alone: found by its name (status effects: user, 2026-12-24) */
 const NAMED={skills:'Skills','status-effects':'Status effects',definitions:'Ability definitions'};
+/* [key, name, field of BattleEventConfig], named as on their Overview. One that only BattleEventData has has neither */
+const EVENTS='battle-events',EVENT_FILTERS=[['team','Team','Team'],['subtype','Subtype','EventSubType']],eventValue=(e,field)=>(e.cfgRow||{})[field];
+/* these filters mean nothing to other entries: they go when something else is shown, and clearing them stays there */
+const OWN_FILTERS=['items',EVENTS];
 const narrowing=f=>LISTS.some(k=>f[k].length);
+/* numbers in names as numbers: Battle Event 2 before Battle Event 100 */
+const byName=new Intl.Collator(undefined,{numeric:true}).compare;
 const searchParams=x=>{const f=x||NO_SEARCH_FILTER;return [f.show!=='all'?'show='+f.show:null,...LISTS.map(k=>f[k].length?k+'='+f[k].join(','):null),f.sort?'sort='+f.sort:null,f.sort&&f.dir==='asc'?'dir=asc':null].filter(Boolean)};
 function readSearchFilter(q){
   const words=s=>[...new Set(String(s||'').split(',').filter(x=>/^\w+$/.test(x)))],yesNo=l=>l.filter(x=>['yes','no'].includes(x)).slice(0,1);
@@ -43,6 +50,7 @@ function readSearchFilter(q){
   /* the types, effects and worlds are those of the chosen categories, so without one there is none to choose */
   const category=show==='items'?words(q.category).filter(k=>itemCats().some(c=>c.key===k)):[],ofCategory=s=>category.length?words(s):[];
   if(show==='items')return {...NO_SEARCH_FILTER,show,category,type:ofCategory(q.type),effect:ofCategory(q.effect),world:ofCategory(q.world),bookshelf:yesNo(ofCategory(q.bookshelf)),rarity:words(q.rarity),visible:yesNo(words(q.visible)),sort:ITEM_SORT.some(([k])=>k===q.sort)?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
+  if(show===EVENTS)return {...NO_SEARCH_FILTER,show,team:words(q.team),subtype:words(q.subtype)};
   return !stat?{...NO_SEARCH_FILTER,show}:{...NO_SEARCH_FILTER,show,type:show==='light-cones'?[]:words(q.type).filter(x=>TYPES.includes(x)),rarity:words(q.rarity),path:words(q.path),element:show==='light-cones'?[]:words(q.element),faction:show==='light-cones'?[]:words(q.faction),sort:STAT_KEYS.includes(q.sort)&&!(show==='light-cones'&&q.sort==='spd')?q.sort:'',dir:q.dir==='asc'?'asc':'desc'};
 }
 /* Enter in the search box, and the sidebar's link. On the search page the filters stay; from elsewhere it starts without them */
@@ -68,19 +76,22 @@ function filterBox(f){
   const set=patch=>{S.searchFilter={...f,...patch};render()};
   const btn=(kids,on,onclick,title)=>h('button',{class:on?'on':'','aria-pressed':String(on),onclick,title},kids);
   const line=(label,kids)=>h('div',{class:'fline'},h('span',{class:'cap'},label),h('div',{class:'chips',role:'group','aria-label':label},kids));
-  const show=s=>set(f.show!=='items'&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],faction:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
+  /* a button for each value that there is, by name */
+  const chips=(key,label,all)=>[...new Set(all.filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b)))).map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})));
+  const show=s=>set(!OWN_FILTERS.includes(f.show)&&(s==='all'||STAT_GROUPS[s])?{show:s,...(s==='light-cones'?{type:[],element:[],faction:[],sort:f.sort==='spd'?'':f.sort}:{})}:{...NO_SEARCH_FILTER,show:s});
   const here=GROUPS.filter(g=>g==='Items'?hasItems():S.ents.some(e=>e.group===g)),out=h('div',{class:'filters'},
     line('Show',[['all','All'],...here.map(g=>[SLUG[g],g]),...Object.entries(NAMED)].map(([k,l])=>btn(l,f.show===k,()=>show(k)))));
   if(f.show==='all'||STAT_GROUPS[f.show]){
-    const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones';
-    const chips=(key,label,all=list.map(x=>x[key]))=>{const values=[...new Set(all.filter(Boolean))].sort((a,b)=>String(label(a)).localeCompare(String(label(b))));return values.map(v=>btn(label(v),f[key].includes(v),()=>set({[key]:f[key].includes(v)?f[key].filter(x=>x!==v):[...f[key],v].sort()})))};
+    const list=(f.show==='all'?Object.values(STAT_GROUPS):[STAT_GROUPS[f.show]]).flatMap(statRows),cones=f.show==='light-cones',every=key=>list.map(x=>x[key]);
     const names=new Map(list.flatMap(x=>x.factions).map(x=>[x.id,x.name])),factions=chips('faction',v=>names.get(v),[...names.keys()]);
-    out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★').reverse()),line('Path',chips('path',pathText)),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v)),factions.length?line('Faction',factions):'',
+    out.append(cones?'':line('Type',TYPES.map(t=>btn(t[0].toUpperCase()+t.slice(1),f.type.includes(t),()=>set({type:f.type.includes(t)?f.type.filter(x=>x!==t):[...f.type,t].sort()})))),line('Rarity',chips('rarity',v=>v+'★',every('rarity')).reverse()),line('Path',chips('path',pathText,every('path'))),cones?'':line('Element',chips('element',v=>ELEMENT[v]||v,every('element'))),factions.length?line('Faction',factions):'',
       line('Sort by base',STAT_KEYS.filter(k=>!(cones&&k==='spd')).map(k=>sortButton(f,k))));
   }
   if(f.show==='items')out.append(...itemFilter(f,{line,btn,set},line('Sort by',ITEM_SORT.map(([k,label,first])=>sortButton(f,k,label,first)))).filter(Boolean));
-  /* the items stay on screen: "All" is one click away */
-  if(searchParams(f).length>(f.show==='items'?1:0))out.append(h('button',{class:'link small',onclick:()=>set({...NO_SEARCH_FILTER,show:f.show==='items'?'items':'all'})},'Clear filters'));
+  if(f.show===EVENTS)out.append(...EVENT_FILTERS.map(([key,label,field])=>{const l=chips(key,v=>v,S.ents.filter(e=>SLUG[e.group]===EVENTS).map(e=>eventValue(e,field)));return l.length?line(label,l):''}));
+  /* the items and the battle events stay on screen: "All" is one click away */
+  const own=OWN_FILTERS.includes(f.show);
+  if(searchParams(f).length>(own?1:0))out.append(h('button',{class:'link small',onclick:()=>set({...NO_SEARCH_FILTER,show:own?f.show:'all'})},'Clear filters'));
   return out;
 }
 /* highest first (first: 'asc' for lowest first, as names and IDs are); again: the other way round; a third time: not sorted */
@@ -145,7 +156,7 @@ function searchPage(){
   }
   const title=h('h2',null,'Search',q?[': ',h('span',{class:'mono'},q)]:null),box=filterBox(f);
   const hint=h('p',{class:'mute'},'Type in the search box and press Enter'+(NAMED[f.show]?'.':', or choose a filter.')+' Names and IDs (also of skills and status effects), file names and ability definition names are searched.');
-  const withStats=!!STAT_GROUPS[f.show]||narrowing(f)||!!f.sort;
+  const events=f.show===EVENTS,withStats=!!STAT_GROUPS[f.show]||!events&&(narrowing(f)||!!f.sort);
   if(!q&&!withStats&&(f.show==='all'||NAMED[f.show]))return h('div',{class:'searchpage'},title,box,hint);
   const missing=(q?['search','skills','defs',...(['all','status-effects'].includes(f.show)?['statuses']:[]),...(f.show==='all'&&hasItems()?['items']:[])]:[]).filter(k=>!isLoaded(k));if(missing.length)throw new Pending(missing);
   if(withStats){
@@ -158,11 +169,14 @@ function searchPage(){
   const extra=q?need('search'):[],num=/^\d+$/.test(q),withHidden=!!S.searchHidden;
   const matches=e=>(e.label+' '+(e.sub||'')+' '+e.id+' '+(extra[e.no]||'')).toLowerCase().includes(low);
   /* the entries of Currency Wars and of Simulated and Divergent Universe have their own section and search page */
-  const hidden=S.ents.filter(e=>e.hidden&&!isCw(e)),hiddenMatches=hidden.filter(matches).length;
+  const shown=e=>inShow(SLUG[e.group]);
+  /* hidden ones matter to their own list and to the lists that name who uses something: not to the battle events, which have none */
+  const hidden=S.ents.filter(e=>e.hidden&&!isCw(e)&&(shown(e)||['skills','status-effects','definitions'].includes(f.show))),hiddenMatches=hidden.filter(e=>shown(e)&&matches(e)).length;
   const hiddenPools=new Set(hidden.filter(e=>e.group==='Skill pools').map(e=>e.id));
 
   /* entries: what the sidebar finds, all of it, with the reason */
-  const ents=S.ents.filter(e=>!isCw(e)&&!isUni(e)&&inShow(SLUG[e.group])&&(withHidden||!e.hidden)&&matches(e)).map(e=>{
+  const chosen=e=>!events||EVENT_FILTERS.every(([k,,field])=>!f[k].length||f[k].includes(eventValue(e,field)));
+  const ents=S.ents.filter(e=>!isCw(e)&&!isUni(e)&&shown(e)&&(withHidden||!e.hidden)&&chosen(e)&&matches(e)).map(e=>{
     if(!q)return {e,exact:false,why:'',rank:0};
     const exact=String(e.id)===q||(e.ids||[]).some(x=>String(x)===q)||skillsOf(e.no).some(s=>String(s[0])===q);
     const variant=e.group==='Monsters'&&(e.ids||[]).find(x=>String(x).includes(low)&&x!==e.id);
@@ -170,7 +184,7 @@ function searchPage(){
     const why=e.label.toLowerCase().includes(low)?'name':String(e.id).includes(low)?'ID':(e.sub||'').toLowerCase().includes(low)?'subtitle'
       :variant?'variant '+variant:skill?'skill '+skill[0]+(skill[3]?' ('+skill[3]+')':''):'file name';
     return {e,exact,why,rank:exact?0:e.label.toLowerCase().startsWith(low)?1:2};
-  }).sort((a,b)=>a.rank-b.rank||GROUPS.indexOf(a.e.group)-GROUPS.indexOf(b.e.group)||String(a.e.label).localeCompare(b.e.label));
+  }).sort((a,b)=>a.rank-b.rank||GROUPS.indexOf(a.e.group)-GROUPS.indexOf(b.e.group)||byName(a.e.label,b.e.label));
 
   /* skills, by ID or name */
   const sk=q?need('skills'):{list:[],files:[]},skills=!inShow('skills')?[]:sk.list.filter(s=>String(s[0]).includes(low)||s[3].toLowerCase().includes(low))
@@ -205,13 +219,15 @@ function searchPage(){
   /* its modifier: the definitions, or the templates it is made from (S.instances), and their files */
   const effectRow=s=>{
     const d=need('defs').all[s.modifier],same=d?S.defs.get(d.name).filter(x=>x.kind==='modifier'):[],from=d?null:S.instances.get(s.modifier);
-    return h('tr',{class:String(s.id)===q?'idmatch':null},h('td',{class:'mono nw',title:s.table},String(s.id)),h('td',null,s.name||h('span',{class:'mute'},'no name'),s.effect&&s.effect!==s.name?h('div',{class:'mute small'},'effect “'+s.effect+'”'):null),
+    return h('tr',{class:String(s.id)===q?'idmatch':null},h('td',{class:'mono nw',title:s.table},String(s.id)),h('td',null,h('div',{class:'named'},imgEl(s.icon,'','icon'),h('div',null,s.name||h('span',{class:'mute'},'no name'),s.effect&&s.effect!==s.name?h('div',{class:'mute small'},'effect “'+s.effect+'”'):null))),
       h('td',null,s.type,s.dispel?null:[s.type?', ':'',unremovable()]),
       h('td',{class:'mono'},d||from?h('button',{class:'link',onclick:()=>openDefinition(d||{kind:'made',from})},d?d.name:s.modifier):[s.modifier,h('span',{class:'badge nw'},'not defined')],same.length>1?h('span',{class:'badge nw'},same.length+' definitions'):null),
       h('td',{class:'mono small'},from?'from '+from.join(', '):[...new Set(same.map(x=>fileName(x.file)))].join(', ')||'–'),h('td',null,listedBy(s)));
   };
   const parts=[
-    section('ents','Entries',ents,['Name','Type','Subtitle','ID','Matched'],x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,entry(x.e)),h('td',null,x.e.group,x.e.typeName?h('span',{class:'mute small'},' '+x.e.typeName):null,x.e.hidden?h('span',{class:'mute small'},' (hidden)'):null),h('td',{class:'mute'},x.e.sub||''),h('td',{class:'mono'},String(x.e.id)),h('td',{class:'mute small'},x.why))),
+    /* battle events alone: what they can be filtered by instead of their type, which is the same for all */
+    section('ents','Entries',ents,['Name',...(events?EVENT_FILTERS.map(x=>x[1]):['Type','Subtitle']),'ID','Matched'],x=>h('tr',{class:x.exact?'idmatch':null},h('td',null,entry(x.e)),
+      events?EVENT_FILTERS.map(([,,field])=>h('td',null,eventValue(x.e,field)||'–')):[h('td',null,x.e.group,x.e.typeName?h('span',{class:'mute small'},' '+x.e.typeName):null,x.e.hidden?h('span',{class:'mute small'},' (hidden)'):null),h('td',{class:'mute'},x.e.sub||'')],h('td',{class:'mono'},String(x.e.id)),h('td',{class:'mute small'},x.why))),
     section('skills','Skills',skills,['Skill ID','Name','Trigger','Table','Used by'],s=>h('tr',{class:String(s[0])===q?'idmatch':null},h('td',{class:'mono'},String(s[0])),h('td',null,s[3]||h('span',{class:'mute'},'no name')),h('td',{class:'mono'},s[2]),h('td',{class:'mute small'},sk.files[s[1]]),h('td',null,owners(s)))),
     section('statuses','Status effects',effects,['Status ID','Name','Type','Modifier','File','Used by'],effectRow),
     section('defs','Ability definitions',defs,['Name','Kind','File','Inside'],d=>h('tr',null,h('td',{class:'mono'},h('button',{class:'link',onclick:()=>openDefinition(d)},d.name)),h('td',null,KIND_NAME[d.kind]||d.kind),h('td',{class:'mono small'},fileName(d.file)),h('td',{class:'mono small'},d.parent||''))),

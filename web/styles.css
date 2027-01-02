@@ -121,7 +121,9 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:14px 0}
 .card{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
 /* search page */
-.searchpage table{width:100%;margin:4px 0 6px}.searchpage td .thumb{width:20px;height:20px;margin-right:6px;vertical-align:middle}
+.searchpage table{width:100%;margin:4px 0 6px}.searchpage td .thumb,.searchpage td .icon{width:20px;height:20px;margin-right:6px;vertical-align:middle}.searchpage td .icon{border-radius:4px}
+/* an icon beside a name that can take several lines */
+.named{display:flex;align-items:flex-start}.named .icon{flex:none;margin-top:1px}
 .results{margin:16px 0}.results h3{margin:0 0 4px}tr.idmatch td{background:var(--sunk)}
 /* status effects: only the long names of modifiers and files break inside a word */
 .statuses td:not(.mono),.statuses td:not(.mono) .link{overflow-wrap:break-word}.statuses td:last-child{min-width:220px}
