@@ -90,7 +90,10 @@ summary{cursor:pointer}
 .warn{display:inline-block;margin-left:6px;width:1.4em;height:1.4em;line-height:1.4em;border-radius:50%;background:var(--warn);color:var(--panel);font:700 12px/1.4em var(--body);text-align:center;vertical-align:middle;cursor:help}
 .skipped ul{margin:4px 0;padding-left:18px;max-height:30vh;overflow:auto;overflow-wrap:anywhere}
 .skipped summary{cursor:pointer;text-decoration:underline}
-.terms{cursor:pointer;border-radius:4px}.terms:hover{background:var(--sunk)}.popup{max-width:min(720px,92vw);max-height:85vh;overflow:auto;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:14px 16px}.popup::backdrop{background:#0008}.popup>.row{justify-content:space-between;margin-bottom:8px}.term{margin:10px 0}
+.terms{cursor:pointer;border-radius:4px}.terms:hover{background:var(--sunk)}.popup{max-width:min(720px,92vw);max-height:85vh;overflow:auto;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:0 16px 14px}.popup::backdrop{background:#0008}.term{margin:10px 0}
+/* the head stays in view when the rest is scrolled; its background reaches over the gap below it */
+.popup>.row{justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -16px 8px;padding:14px 16px 0;background:var(--bg);box-shadow:0 8px var(--bg)}
+.popup.tabbed{width:min(720px,92vw)}.tabbed>.row{flex-wrap:nowrap;align-items:flex-end;padding-top:10px;border-bottom:1px solid var(--line);box-shadow:none}.tabbed>.row>button{margin-bottom:6px}.tabbed .tabs{margin:0;border:0}
 .tip,.src{cursor:help;text-decoration:underline dotted}
 .desc{white-space:pre-wrap;max-width:70ch}.desc mark{background:none;color:var(--num);font-weight:700}
 @media (max-width:760px){html,body{height:auto}.shell,.split{grid-template-columns:minmax(0,1fr)}.deflist{position:static;overflow:visible}.side{max-height:240px}.tabs{gap:0}.tabs button{padding-inline:8px}}
@@ -111,6 +114,14 @@ body.waiting main{opacity:.55;transition:opacity .15s .12s}
 .thumb{width:24px;height:24px;object-fit:contain;border-radius:50%;background:var(--sunk);vertical-align:middle;margin-right:6px}
 .icon{width:32px;height:32px;object-fit:contain;background:#2b2f40;border-radius:6px;vertical-align:middle;margin-right:8px}
 .inlineicon{width:18px;height:18px;object-fit:contain;vertical-align:text-bottom;margin-right:4px}
+/* an icon in a text (ui/images.js textIcon): an em space is the square of the text's size that the game gives it, so that a line under the text goes on below it, and the picture
+   lies on that. tint: a picture in the colour of its text. own: the stretch of text that an icon is in, in the game's colour; darker on a light page */
+:root{--iconback:#2b2f40;--ownpart:60%}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--iconback:none;--ownpart:100%}}:root[data-theme="dark"]{--iconback:none;--ownpart:100%}
+.own{color:color-mix(in srgb,var(--own) var(--ownpart),#000)}
+.texticon.drawn{position:relative}.texticon.drawn::before{content:"\2003\2060"}.texticon:is(.drawn,.object)>:first-child{font-size:0}
+.texticon .pic{position:absolute;left:0;top:50%;width:1em;height:1em;transform:translateY(-50%);background:var(--iconback);border-radius:.2em}.texticon img{display:block;width:100%;height:100%;object-fit:contain}
+.texticon.tint .pic{background:currentColor;border-radius:0;isolation:isolate;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}.texticon.tint img{mix-blend-mode:multiply}
+.texticon.object::before{content:"OBJ";display:inline-block;box-sizing:border-box;width:2.5em;height:2.5em;margin:0 .1em;border:1px dashed;border-radius:.3em;font:600 .4em/2.3em var(--body);text-align:center;vertical-align:.55em}
 .portrait{width:96px;height:96px;object-fit:contain;background:var(--sunk);border-radius:8px}
 .bossname .portrait{display:block;margin:0 auto 6px}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:8px 0}

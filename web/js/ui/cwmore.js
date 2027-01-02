@@ -3,7 +3,7 @@
    (#/cw/bond/ID, …), their tables on the search page. Model: core/cwmore.js; the section's other pages: ui/cw.js. */
 import {S} from '../core/state.js';
 import {need} from '../core/remote.js';
-import {rows, text, richText, richKeyText} from '../core/text.js';
+import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
 import {val, stem} from '../core/decode.js';
 import {STORE_BOND, affixRow, affixBuffsLeft, SEASON1_CAMPS, KIND, KIND_ABILITIES, PLANES, BOND_TYPE, opponentEnemies} from '../core/cwmore.js';
 import {ALL_SEASONS, cwSeasons, tabOf, seasonName, kindEnts, kindById, cwById, roleById, roleEnts, plotEnts, equipEnts, cwSeason, inSeason, seasonOf, COST_TABS, TAB_NAME} from '../core/cw.js';
@@ -465,7 +465,7 @@ function itemText(en){
   if(en.cw.coin)return r.ItemDesc?description(r.ItemDesc,[]):null;
   const t=richKeyText(r.Desc);return t?descriptionText(t,[]):null;
 }
-const itemPlain=en=>{const r=en.row||{};return isForge(en)?plainText(r.ForgeDesc):en.cw.coin?plainText(r.ItemDesc):(richKeyText(r.Desc)||'').replace(/<[^>]*>/g,'')};
+const itemPlain=en=>{const r=en.row||{};return isForge(en)?plainText(r.ForgeDesc):en.cw.coin?plainText(r.ItemDesc):(keyText(r.Desc)||'').replace(/<[^>]*>/g,'')};
 /* what one is opened for: EquipNum things of its kind, one to choose. The data does not say which can come up, so the
    season's equipment of the type, or characters of the cost, are listed as a help */
 const EQUIP_TAB={Basic:'basic',Craftable:'advanced',Radiant:'privileged',Emblem:'emblem'};

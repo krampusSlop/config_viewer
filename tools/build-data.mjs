@@ -120,7 +120,12 @@ async function build(id,tmp,log){
     };
     visit(value);return [...out];
   };
-  const pick=(keys,map)=>{const out={};for(const [k,h] of keys)if(Object.hasOwn(map,h))out[k]=map[h];return out};
+  /* the icons in the texts (core/text.js): the page needs the paths of their pictures, and these belong on the list of pictures. Name → path, undefined where
+     TextSpriteConfig has no such name or is not there; of all languages, so complete after the last one */
+  const {ICON,iconOf}=await imp('text.js'),textIcons=new Map();
+  state.textIcons=Object.fromEntries((state.tables.textSprite||[]).map(r=>[r.SpriteName,r.SpritePath]));
+  const noteIcons=t=>{for(const [,attrs] of String(t).matchAll(ICON)){const {name,path}=iconOf(attrs);if(name)textIcons.set(name,path);if(path)gatherImages(path)}};
+  const pick=(keys,map)=>{const out={};for(const [k,h] of keys)if(Object.hasOwn(map,h)){out[k]=map[h];noteIcons(map[h])}return out};
   /* text/<language>/<name>: written now for the default language, at the end for the others */
   /* without: what is loaded before it anyway, whose texts need not come twice */
   const writeText=(name,value,without)=>{const had=new Set(without?textKeys(without).map(([k])=>k):[]),keys=textKeys(value).filter(([k,h])=>!had.has(k)&&(languages.length>1||Object.hasOwn(textmap,h)));chunks.push({name,keys});write(`text/${lang}/${name}`,pick(keys,textmap))};
@@ -132,7 +137,7 @@ async function build(id,tmp,log){
   /* tables only the build reads (the browser gets what is made from them): not written */
   const BUILD_ONLY=new Set(['avatarNova','abilityParams','status','avatarStatus','specialAvatar','cwAugmentBuff','cwRankBonus','cwGoodsBuff','cwOrb','cwSpecialModify','cwBackExtra','battleAchievement','cwBonus','cwComboBonus','cwRankStage','cwRankInfo','cwRankName','itemOld','cwSeasonModule','questRewardConfig','questTabGroup','questTab','quest','finishWay','reward','item',
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','constValueOld','cwStreak','cwRating','cwTutorial',
-    'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
+    'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','textSprite','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
     'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
@@ -511,9 +516,6 @@ async function build(id,tmp,log){
     return o;
   });
   write('search',search);
-  write('boot',{language:lang,languages,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,auto:autoAt.size>0||undefined,universe:uni?{count:uniFiles.list.length,modes:uni.modes.length,kinds:uniFiles.kinds}:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
-  write('imagepaths',[...images].sort());
-  write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 
   /* names in every language: the entries' (made by the same code, with that language's TextMap) and the skills' */
   /* a Currency Wars entry's subtitle is game text too (its type: Diamond, Hacking Component, …), so it comes as [label, sub] */
@@ -557,9 +559,9 @@ async function build(id,tmp,log){
    /* and those of Simulated and Divergent Universe, whose terms are in other rows than the texts */
    if(uni)for(const {text,terms:ids} of textsWithTerms(uniFiles.pieces)){const key=String(text.Hash),k=key+'|'+ids.join(',');if(!seen.has(k)){seen.add(k);termTexts.push({key,ids,k,part:'universe'})}}}
   const lookup=(map,key)=>{if(/^-?\d+$/.test(key))return map[key];if(!keyHash.has(key))keyHash.set(key,String(xxh64(key)));return map[keyHash.get(key)]};
-  /* the underlined phrases as the page shows them, in order, without linked-skill phrases (✵, ∞) and empty ones */
+  /* the underlined phrases as the page shows them, in order, without those with an icon, which stand for linked skills, and empty ones */
   const underlines=raw=>[...noWrapTags(String(raw)).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/<\/?(color|unbreak|i|b|size)(=[^>]*)?>/gi,'')
-    .matchAll(/<u>([\s\S]*?)<\/u>/gi)].map(m=>noRuby(m[1]).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim()).filter(p=>!/[✵∞]/.test(p)&&aliasKey(p));
+    .matchAll(/<u>([\s\S]*?)<\/u>/gi)].filter(m=>!/<icon\b/i.test(m[1])).map(m=>noRuby(m[1]).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim()).filter(p=>aliasKey(p));
   const termNames=ids=>ids.map(id=>{const r=termRows.get(id);return {id,name:(r&&gameName(r.ExtraEffectName))||'Term '+id}});
   /* the texts with underlines in one language (copies of one text once, when distinct): phrases and the terms the
      rules place for each */
@@ -629,6 +631,13 @@ async function build(id,tmp,log){
     globalThis.gc?.();
     log(`  text in ${l}: ${Object.keys(map).length} strings, term aliases: ${aliases}, ${((Date.now()-t1)/1000).toFixed(1)} s`);
   }
+
+  /* last, as the icons in the texts of every language belong to both: what the page starts with, and the pictures that the data mentions */
+  const icons=new Map([...textIcons].filter(([,p])=>p).sort(([a],[b])=>a<b?-1:1)),unknownIcons=[...textIcons.keys()].filter(n=>!icons.has(n)).sort();
+  if(textIcons.size)log(`  icons in texts: ${textIcons.size}`+(unknownIcons.length?`, without a picture's path in TextSpriteConfig: ${unknownIcons.join(', ')}`:''));
+  write('boot',{language:lang,languages,textIcons:icons.size?Object.fromEntries(icons):undefined,counts,items:index?{cats:index.cats}:undefined,endgameTables:endgameTables.length?endgameTables:undefined,auto:autoAt.size>0||undefined,universe:uni?{count:uniFiles.list.length,modes:uni.modes.length,kinds:uniFiles.kinds}:undefined,entities,configs:configs.map(([n,c])=>[n,c.path]),defCount:all.length,fileCount:files.length,built:new Date().toISOString(),skipped,failed});
+  write('imagepaths',[...images].sort());
+  write('itemimagepaths',[...itemPictures].filter(p=>!images.has(p)).sort());
 
   /* nothing is published unless every file written is still there */
   const found=walk(tmp,()=>true).length;

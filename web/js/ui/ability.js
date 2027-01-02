@@ -1,11 +1,12 @@
 import {$, h, fmt, list, round2} from './dom.js';
+import {iconed} from './images.js';
 import {afterRender} from './router.js';
 import {startInView} from './deflist.js';
 import {tabsOf} from './lore.js';
 import {decode, evaluate, stem, isObj, short, val, stableHash} from '../core/decode.js';
 import {S} from '../core/state.js';
 import {mapAll} from '../core/remote.js';
-import {rows, text, keyText} from '../core/text.js';
+import {rows, text, keyText, noRuby, richText} from '../core/text.js';
 import {gameName, OVERRIDE_NOTE, overrideNote, namedValues} from '../core/entities.js';
 import {seriesRows, participantId, abilityGroups, lcDefault, skillRows, linkedEntities, entityLink, levelsOf, STANCE, skillOf, paramMap} from '../core/queries.js';
 import {roleLevelNote} from '../core/cw.js';
@@ -225,7 +226,7 @@ function inline(v,key,ctx){
   if(v.IsDynamic===false&&v.FixedValue)return h('span',{class:'formula'},fmt(v.FixedValue.Value||0));
   if(/TargetAlias$/.test(v.$type||'')&&k.length===2&&'Alias' in v)return v.Alias;
   if(k.length===1&&k[0]==='Value'&&typeof v.Value!=='object')return inline(v.Value,key,ctx);
-  if(k.length===1&&k[0]==='Hash'){const n=S.names.get(Number(v.Hash)),t=text(v);return h('span',null,n||t||'hash '+v.Hash)}
+  if(k.length===1&&k[0]==='Hash'){const n=S.names.get(Number(v.Hash)),t=noRuby(richText(v));return h('span',null,n||t&&iconed(t)||'hash '+v.Hash)}
   return null;
 }
 const LABEL={SuccessTaskList:'then',FailedTaskList:'else',Predicate:'if',PredicateList:'conditions',CallbackConfig:'run',_CallbackList:'callbacks'};

@@ -57,7 +57,7 @@ Event handlers made with `h()` are wrapped in `guard()`, which does the same. Ru
 ## Data files (`.data/<build id>/`)
 | File | Content |
 |---|---|
-| `boot` | entities for the sidebar, table sizes, config names |
+| `boot` | entities for the sidebar, table sizes, config names, the paths of the icons in texts (`textIcons`, see "Icons in texts") |
 | `search` | per entry: file names and skill IDs for search (loaded on first use of the search box) |
 | `skills` | every skill row's ID, name, trigger, table and the entries showing it (for the search page) |
 | `statuses` + `text/<lang>/statuses` | every in-battle status effect, for the search page: ID, table, type, whether it can be dispelled, its icon, its modifier and the entries it is used by (see "Modifiers' in-battle statuses"); its name and what its effect is called (`StatusEffect`). 67 KB + 34 KB compressed |
@@ -364,6 +364,20 @@ folder changes nothing, with these exceptions:
   above the word in descriptions and dropped elsewhere (names, titles, search); `{F#her}{M#him}` becomes "her/him";
   of `{LAYOUT_MOBILE#…}{LAYOUT_CONTROLLER#…}{LAYOUT_KEYBOARD#…}` the PC wording is kept; `{SPACE}` is a space;
   `{NICKNAME}` is "Trailblazer" (in English, in every language). `<s>` is shown struck through, `<align>` dropped.
+- **Icons in texts** (user, 2027-01-02): `<icon SpriteName=AvatarCyrene id=0 width=1 height=1>` names a picture, whose path `TextSpriteConfig` has (140 names in 4.8). A few
+  texts have the path itself (`<icon SpritePath=… color=ffffff>`), or `SpritePath=#1`, a path that only the run has. In the site's texts of 4.8 there are three names: those of
+  Himeko • Nova and of Cyrene, which mark what opens their linked skills, and `RogueCoin` in a text of Curio 9259.
+  - Three cases. Without the table a character stands for the icon: ✵ and ∞, which look like the icons of Himeko • Nova and Cyrene, and U+FFFC for all others. With the table but
+    without the picture it is the same, with the picture's path on hover. With both it is the picture (`textIcon` in `ui/images.js`, for `gameText` and `prose`). Names, search words
+    and hover texts always have the character (`text`, `keyText` and `noTags` in `core/text.js`; `richText` and `richKeyText` keep the tag).
+  - Only the build reads the table. It notes the icons in the texts of every language (`noteIcons`): `boot` gets their paths, `imagepaths` their pictures, and the log says which have no path.
+  - As in the game (user's screenshots) the icon has the colour of the text around it, and so has that stretch of text (`iconsInColour` in `ui/text.js`; class `own`, darker on a light
+    page); all other colours of descriptions are dropped. That the game colours the pictures themselves fits its English texts of 4.8: every picture in coloured text is a white one
+    (1,040 places), and the coloured ones are between white tags (1,131) or in text without a colour (189). Six pictures were not there to look at.
+  - Where a skill's text has an icon, a click opens the linked skills, as in the game, with the text's terms on a second tab (user, 2027-01-02; `popup` in `ui/text.js`: each part of
+    the window is a tab, one part alone has a title). It goes by the icon, not by the underline: in Portuguese the phrase has none, and in French Cyrene's icon stands
+    in the middle of it. An underlined phrase with an icon is not matched to the text's terms.
+  - Chrome gives U+FFFC no width, so the page draws the sign for it, OBJ in a dashed square (`.object` in `styles.css`).
 - **Texts that name other texts** are filled in when a TextMap is read (`fillIn` in `core/indexer.js`; 2026-12-22, for the Items):
   `{TextID#key}` stands for the text with that key, mostly a place; `#{name:…,key}` for one with a number of the player's own in it;
   `{TEXTJOIN#n}` for a wording the player chooses in the game, here its default, or where that is empty the first that is not (`TextJoinConfig` DefaultItem →
@@ -895,7 +909,7 @@ The texts of the 1,140 items of that category, books, letters and notices, on th
 ## Texts to read
 `prose` in `ui/prose.js` sets stories, lore and readables as the game does; descriptions (`gameText`) go without most of this. Checked by reading the raw texts a second time with other
 code and comparing lines, sides, sizes, colours and readings as drawn: the same for all 1,140 readables in all 13 languages (2026-12-22).
-- **Tags:** italics, bold, underlined, struck through, `<align>`, `<size>`, `<color>`, a reading above a word (`{RUBY_B#…}`), pictures (`{Img#1}`: the first of LocalBookImagePath; without
+- **Tags:** italics, bold, underlined, struck through, `<align>`, `<size>`, `<color>`, icons, a reading above a word (`{RUBY_B#…}`), pictures (`{Img#1}`: the first of LocalBookImagePath; without
   the image its file name). An end without its start is left out. Anything else in < > is text, like the face <(￣︶￣)>.
 - **Colours** are the theme's, as the game's are for its dark pages: red, light blue, gold.
 - **Sizes** are relative to the normal one, which no table gives. Taken: 22. It is more than 20, as the answers in a form are smaller than its headings (190454), and less than 25, as the

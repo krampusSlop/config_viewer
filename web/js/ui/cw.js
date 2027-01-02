@@ -848,7 +848,7 @@ function cwPage(){
 const equipTagName=id=>{const t=rows('cwTag').find(x=>x.TagID===id);return (t&&plainText(t.EquipTagDesc))||'Tag '+id};
 const matchTags=(have,want,mode)=>!want.length||(mode==='all'?want.every(t=>have.includes(t)):want.some(t=>have.includes(t)));
 /* a description as plain text, for searching */
-const plainDesc=(hash,params)=>{const t=hash?richText(hash):undefined;return t===undefined?'':cwText(t,params).replace(/<[^>]*>/g,'').replace(/#\d+\[\w+\]%?/g,'')};
+const plainDesc=(hash,params)=>{const t=hash?text(hash):undefined;return t===undefined?'':cwText(t,params).replace(/<[^>]*>/g,'').replace(/#\d+\[\w+\]%?/g,'')};
 function filterBox(f,equip,plots,chars,kinds){
   const set=patch=>{S.cwFilter={...f,...patch};render()};
   const seasons=cwSeasons(),season=cwSeason();

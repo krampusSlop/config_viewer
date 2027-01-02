@@ -22,6 +22,8 @@ const SCORING_TABLES={ScoringGroup:'scoringGroup',ScoringConfig:'scoringRule',Fa
 /* what belongs to the items (core/items.js); the item tables themselves are found by their layout, below. RelicConfig: the set of
    each relic piece */
 const ITEM_TABLES={ItemPurpose:'itemPurpose',InventoryTabData:'itemTab',ItemComefrom:'itemFrom',RelicConfig:'relicItem',StaminaSaleConfig:'staminaSale',TextJoinConfig:'textJoin',TextJoinItem:'textJoinItem',
+  /* the pictures of the icons in texts, by name (core/text.js) */
+  TextSpriteConfig:'textSprite',
   /* what using an item gives */
   ItemUseData:'itemUse',ItemGiftPackData:'giftPack',
   /* the recipes of the Omni-Synthesizer and the tags it sorts them by: names for the kinds of food */

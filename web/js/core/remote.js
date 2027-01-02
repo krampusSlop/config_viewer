@@ -250,7 +250,7 @@ async function start(dataRoot){
   lang=langs.includes(want)?want:b.language;
   /* the entries' names in the chosen language (the build's default language is in boot) */
   const labels=await getJson(`text/${lang}/labels`).catch(()=>null);
-  S.remote=true;S.textmap={};S.imageFiles=images.files||{};
+  S.remote=true;S.textmap={};S.textIcons=b.textIcons||{};S.imageFiles=images.files||{};
   /* a label, or [label, subtitle] where the subtitle is game text too (Currency Wars types) */
   const named=(x,l)=>typeof l==='string'?{...x,label:l}:Array.isArray(l)?{...x,label:l[0],sub:l[1]}:x;
   S.ents=b.entities.map((x,i)=>makeEntity(labels?named(x,labels.entries[i]):x,i));

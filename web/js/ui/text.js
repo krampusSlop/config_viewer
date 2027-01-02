@@ -1,11 +1,11 @@
 import {abilityGroups, PARTICIPANT_TERM, participantId, traceBlocks, relicRows, properties, lcRowAtLevel, skillRows, linkedEntities, entityLink, ranksOf, exRanksOf, traceRows, mazeBuffs, mazeBuffParams, mazeBuffOn, levelsOf, seriesRows, rowAtLevel} from '../core/queries.js';
 import {$, h, list, cut, round2, withFull} from './dom.js';
-import {withIcon} from './images.js';
+import {withIcon, textIcon, iconed} from './images.js';
 import {guard, need} from '../core/remote.js';
 import {afterRender} from './router.js';
 import {xxh64, val, stem} from '../core/decode.js';
 import {S} from '../core/state.js';
-import {rows, text, keyText, richText, richKeyText} from '../core/text.js';
+import {rows, text, keyText, richText, richKeyText, iconOf} from '../core/text.js';
 import {words, termsFor, aliasKey, termList} from '../core/terms.js';
 import {uniqueBy, pathText, variantKey, gameName} from '../core/entities.js';
 import {byKey, monsterText, nextActionLine} from './monster.js';
@@ -30,26 +30,46 @@ function noSkillText(en){
 /* text without the readings over words */
 const plainOf=el=>{const c=el.cloneNode(true);c.querySelectorAll('rt').forEach(x=>x.remove());return c.textContent};
 function underlined(u,terms){
+  /* with an icon it stands for linked skills (withTerms), not for a term */
+  if(u.querySelector('.texticon'))return;
   const phrase=plainOf(u).trim();let found=termsFor(phrase,terms);
   /* no rule places it: the underlined strings each listed term stands for in this language (text/<lang>/aliases,
      loaded the first time one is needed), when exactly one listed term has this one */
-  if(!found.length&&terms&&terms.length&&!/[✵∞]/.test(phrase)){const A=need('aliases'),k=aliasKey(phrase),c=terms.filter(t=>A.has(t.id)&&A.get(t.id).has(k));if(c.length===1)found=c}
+  if(!found.length&&terms&&terms.length){const A=need('aliases'),k=aliasKey(phrase),c=terms.filter(t=>A.has(t.id)&&A.get(t.id).has(k));if(c.length===1)found=c}
   if(found.length){u.className='tip';u.title=found.map(t=>(found.length>1||words(t.name).join(' ')!==words(phrase).join(' '))&&!t.plain.toLowerCase().startsWith(t.name.toLowerCase())?t.name+': '+t.plain:t.plain).join('\n\n');return}
-  if(!/[✵∞]/.test(phrase))u.title=terms&&terms.length?'Underlined in the game text, but none of the terms this text lists matches it':'Underlined in the game text; this text lists no terms';
+  u.title=terms&&terms.length?'Underlined in the game text, but none of the terms this text lists matches it':'Underlined in the game text; this text lists no terms';
 }
-/* game text: colour and style tags are dropped, #n[fmt] is filled from ParamList; underlined phrases get their terms */
+/* The tags for colours are dropped, but not around an icon: the game draws it in the colour of its text, and the two mark what opens linked skills. So that stretch becomes
+   <own=#DE7A66>…</own>, and the icon's tag gets the colour. In most languages it is an underlined phrase; in Portuguese it has the colour alone, and in French Cyrene's
+   icon stands in the middle of it */
+function iconsInColour(s){
+  if(!/<icon\b/i.test(s))return s;
+  const parts=s.split(/(<\/?color\b[^>]*>|<icon\b[^>]*>)/i),open=[];
+  parts.forEach((p,i)=>{
+    if(!(i%2))return;
+    if(/^<icon/i.test(p)){const on=open[open.length-1];if(on&&on.colour&&!/\bcolor=/i.test(p)){parts[i]=p.slice(0,-1)+' color='+on.colour+'>';parts[on.i]='<own='+on.colour+'>';on.icon=true}return}
+    parts[i]='';
+    if(p[1]!=='/')open.push({i,colour:iconOf(p).colour});else if((open.pop()||{}).icon)parts[i]='</own>';
+  });
+  return parts.join('');
+}
+/* game text: colour and style tags are dropped (but see above), #n[fmt] is filled from ParamList; underlined phrases get their terms */
 function gameText(str,params,terms){
-  const clean=String(str).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/\\n/g,'\n').replace(/<\/?(color|unbreak|i|b|size|align)(=[^>]*)?>/gi,'');
+  const clean=iconsInColour(String(str)).replace(/\{NICKNAME\}/g,'Trailblazer').replace(/\\n/g,'\n').replace(/<\/?(color|unbreak|i|b|size|align)(=[^>]*)?>/gi,'');
   const out=h('div',{class:'desc'});let last=0,at=out;
-  for(const m of clean.matchAll(/<(\/?)u>|#(\d+)\[(i|f\d)\](%?)|\{RUBY_B#([^}]*)\}([\s\S]*?)\{RUBY_E#\}|<s>([\s\S]*?)<\/s>/gi)){
+  /* the end of an underlined phrase or of a coloured stretch, and of what is open in it */
+  const close=e=>{for(;e&&at!==e.parentNode;at=at.parentNode)if(at.tagName==='U')underlined(at,terms)};
+  for(const m of clean.matchAll(/<(\/?)u>|#(\d+)\[(i|f\d)\](%?)|\{RUBY_B#([^}]*)\}([\s\S]*?)\{RUBY_E#\}|<s>([\s\S]*?)<\/s>|<icon\b([^>]*)>|<\/?own(?:=([^>]*))?>/gi)){
     at.append(...withFull(clean.slice(last,m.index)));last=m.index+m[0].length;
     /* a reading over a word (furigana) */
-    if(m[5]!==undefined){at.append(h('ruby',null,m[6],h('rt',null,m[5])));continue}
+    if(m[5]!==undefined){at.append(h('ruby',null,iconed(m[6]),h('rt',null,m[5])));continue}
     /* a word struck through */
-    if(m[7]!==undefined){at.append(h('s',null,m[7]));continue}
+    if(m[7]!==undefined){at.append(h('s',null,iconed(m[7])));continue}
+    if(m[8]!==undefined){at.append(textIcon(m[8]));continue}
+    if(m[9]!==undefined){const e=h('span',{class:'own',style:'--own:'+m[9]});at.append(e);at=e;continue}
+    if(m[0]==='</own>'){close(at.closest('.own'));continue}
     if(m[2]===undefined){
-      if(!m[1]){if(at===out)out.append(at=h('u'))}
-      else if(at!==out){underlined(at,terms);at=out}
+      if(m[1])close(at.closest('u'));else if(!at.closest('u')){const e=h('u');at.append(e);at=e}
       continue;
     }
     const p=params&&params[m[2]-1];
@@ -62,11 +82,21 @@ function gameText(str,params,terms){
 /* a text's terms: the row's own list only, as in game (phrases without a listed entry get no explanation there either) */
 const termsOf=ids=>(ids||[]).map(id=>{const r=byKey('extraEffect','ExtraEffectID').get(id);if(!r)return {id,name:'Term '+id,body:h('div',{class:'mute'},rows('extraEffect').length?'not in ExtraEffectConfig':'ExtraEffectConfig is not in the data folder, so there is no explanation.'),plain:''};const body=textBody(r.ExtraEffectDesc,r.DescParamList);return {id,name:gameName(r.ExtraEffectName)||'Term '+id,body,plain:plainOf(body)}});
 const termIds=(row,f)=>row[termList(f)]||[];
-function popup(title,kids){
-  const d=h('dialog',{class:'popup','aria-label':title},h('div',{class:'row'},h('b',null,title),h('button',{onclick:()=>d.close()},'Close')),kids);
+/* a window over the page with one or more parts, each [title, content]. Several are tabs, the first of them open; each keeps its place when scrolled, and the window has the height
+   of the highest, so that the tabs stay where they are on a click */
+function popup(...parts){
+  const several=parts.length>1,bodies=parts.map(p=>h('div',null,p[1])),titles=parts.map(([title],i)=>several?h('button',{role:'tab',onclick:()=>show(i)},title):h('b',null,title)),scrolled=parts.map(()=>0);
+  let open=0;
+  const d=h('dialog',{class:several?'popup tabbed':'popup','aria-label':parts.map(p=>p[0]).join(' and ')},h('div',{class:'row'},several?h('div',{class:'tabs',role:'tablist'},titles):titles,h('button',{onclick:()=>d.close()},'Close')),bodies);
+  const show=n=>{
+    scrolled[open]=d.scrollTop;open=n;
+    bodies.forEach((b,i)=>{b.hidden=i!==n});titles.forEach((t,i)=>{t.classList.toggle('on',i===n);t.setAttribute('aria-selected',String(i===n))});
+    d.scrollTop=scrolled[n];
+  };
   d.addEventListener('close',()=>d.remove());
   d.addEventListener('click',e=>{if(e.target===d)d.close()});
   document.body.append(d);d.showModal();
+  if(several){const most=Math.max(...parts.map((p,i)=>{show(i);return d.offsetHeight}));show(0);d.style.minHeight='min('+most+'px,85vh)'}
 }
 /* skills tied to certain characters (Companion Protocols, Cyrene's Odes): same owner, so the same ID apart from the last two digits */
 const linkedSkillIds=skillId=>{const n=Math.floor(skillId/100),own=r=>Math.floor(r.SkillID/100)===n;return [...new Set([...rows('skillLink').filter(own),...rows('servantSkillLink').filter(own).sort((a,b)=>a.Order-b.Order)].map(r=>r.SkillID))]};
@@ -78,12 +108,14 @@ function linkedSkills(ids){
     return h('article',{class:'skill'},h('h3',null,withIcon(row.SkillIcon,'icon',text(row.SkillName)||'Skill '+id)),h('div',{class:'small mute'},'ID '+id+(row.Level?' · Lv. '+row.Level:'')),linkedBlock(id),textBlock(row,'Description','SkillDesc',row.ParamList||[]));
   });
 }
-/* clicking the text opens its terms, or the linked skills when an underlined phrase carries a character's icon; selecting text does not */
+/* clicking the text opens its terms, and where it has an icon the linked skills, with the terms as a second tab: in the game the linked skills are what opens there (user, 2027-01-02);
+   selecting text opens nothing */
 function withTerms(raw,ids,make,row){
-  const linked=row&&row.SkillID&&/<u>(?:<[^>]*>)*[✵∞]/i.test(raw||'')?linkedSkillIds(row.SkillID):[];
+  const linked=row&&row.SkillID&&/<icon\b/i.test(raw||'')?linkedSkillIds(row.SkillID):[];
   if(!linked.length&&!(ids||[]).length)return make();
   const terms=termsOf(ids),box=make(terms);
-  const open=guard(()=>linked.length?popup('Linked skills',linkedSkills(linked)):popup('Terms',termsOf(ids).map(t=>h('div',{class:'term'},h('b',null,t.name),h('span',{class:'mute small'},' '+t.id),t.body))));
+  const open=guard(()=>popup(...[linked.length?['Linked skills',linkedSkills(linked)]:null,
+    terms.length?['Terms',termsOf(ids).map(t=>h('div',{class:'term'},h('b',null,t.name),h('span',{class:'mute small'},' '+t.id),t.body))]:null].filter(Boolean)));
   box.classList.add('terms');box.tabIndex=0;box.setAttribute('role','button');
   box.addEventListener('click',()=>{const sel=getSelection();if(sel&&!sel.isCollapsed&&sel.containsNode(box,true))return;open()});
   box.addEventListener('keydown',e=>{if(e.target===box&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}});

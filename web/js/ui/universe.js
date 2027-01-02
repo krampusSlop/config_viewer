@@ -76,7 +76,7 @@ const IN_RUN='This number is set during the run; the files do not have it';
 function oneOf(l){
   if(l.length<2)return h('span',null,l[0]||'');
   const paths=new Set(Object.values(uniInfo().types).map(t=>t.name)),what='one of '+l.length+(l.every(x=>paths.has(x))?' Paths':'');
-  return l.length<4?h('span',{class:'tip',title:'One of these, which depends on the run'},l.join(' / ')):h('button',{class:'link',title:l.join(', '),onclick:ev=>{ev.preventDefault();ev.stopPropagation();popup('Depends on the run: '+what,[h('ul',null,l.map(x=>h('li',null,x)))])}},'['+what+']');
+  return l.length<4?h('span',{class:'tip',title:'One of these, which depends on the run'},l.join(' / ')):h('button',{class:'link',title:l.join(', '),onclick:ev=>{ev.preventDefault();ev.stopPropagation();popup(['Depends on the run: '+what,h('ul',null,l.map(x=>h('li',null,x)))])}},'['+what+']');
 }
 /* how a text rounds its numbers, in their order (#1[i], #2[f1]) */
 const formsOf=t=>[...String(richText(t)).matchAll(/#\d+(?:\[(i|f\d)\])?/g)].map(m=>m[1]);
@@ -85,8 +85,7 @@ function uniText(hash,{levels=[[]],forms,values,terms,refs}={}){
   const make=found=>{
     let at=-1;const parts=[],put=x=>OPEN+(parts.push(x)-1)+CLOSE;
     const shown=(v,form,pct)=>{const x=Number(v)*(pct?100:1);return !form?fmt(x)+(pct||''):form==='i'?round2(x,pct):cut(x.toFixed(+form.slice(1)),x,pct)};
-    /* a picture in the line, such as that of Cosmic Fragments */
-    const s=String(raw).replace(/<icon\b[^>]*?SpriteName=(\w+)[^>]*>/gi,(m,name)=>put(h('span',{class:'mute small',title:'The game shows a picture here'},' '+name+' '))).replace(/#\{(\w+):([^}]*)\}(?:\[(?:i|f\d)\])?/g,(m,k,id)=>{const r=refs&&refs[k+':'+id];return put(r?entryLink(r[0],r[1],plain(r[2])):unknownNumber(m,k==='blackboard'||k==='gblackboard'?IN_RUN+' ('+id+')':'The data names something here that is on no page: '+k+' '+id))})
+    const s=String(raw).replace(/#\{(\w+):([^}]*)\}(?:\[(?:i|f\d)\])?/g,(m,k,id)=>{const r=refs&&refs[k+':'+id];return put(r?entryLink(r[0],r[1],plain(r[2])):unknownNumber(m,k==='blackboard'||k==='gblackboard'?IN_RUN+' ('+id+')':'The data names something here that is on no page: '+k+' '+id))})
       .replace(/#(\d+)(?:\[(i|f\d)\])?(%?)/g,(m,n,form,pct)=>{
         at++;
         if(values){
