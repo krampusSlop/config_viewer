@@ -377,6 +377,9 @@ folder changes nothing, with these exceptions:
   - Where a skill's text has an icon, a click opens the linked skills, as in the game, with the text's terms on a second tab (user, 2027-01-02; `popup` in `ui/text.js`: each part of
     the window is a tab, one part alone has a title). It goes by the icon, not by the underline: in Portuguese the phrase has none, and in French Cyrene's icon stands
     in the middle of it. An underlined phrase with an icon is not matched to the text's terms.
+  - The characters of a linked skill are those `AvatarSkillLink` and `AvatarServantSkillLink` name (`linkedBlock` in `ui/text.js`). An ID that `MultiplePathAvatarConfig` has as
+    BaseAvatarID stands for the character on every Path (8001 and 1001 at Himeko • Nova's Companion Protocols, whose ability asks for groups with all their versions); any other
+    stands for its version alone (8007 at Cyrene's Ode to Genesis, whose ability asks for 8007 and 8008, the Trailblazers of Remembrance; user, 2027-01-02).
   - Chrome gives U+FFFC no width, so the page draws the sign for it, OBJ in a dashed square (`.object` in `styles.css`).
 - **Texts that name other texts** are filled in when a TextMap is read (`fillIn` in `core/indexer.js`; 2026-12-22, for the Items):
   `{TextID#key}` stands for the text with that key, mostly a place; `#{name:…,key}` for one with a number of the player's own in it;

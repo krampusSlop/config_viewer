@@ -139,7 +139,7 @@ async function build(id,tmp,log){
     'offeringType','offeringLevel','cwGuide','cwSeasonGuide','cwRoute','cwNode','cwNodeType','cwNodePlugIn','cwPenalty','cwBonusRule','cwBranchRule','cwBranchAdd','cwOrbShow','cwAugmentAdd','cwTeaHeal','cwExpScore','cycleReward','cwScoreReward','constValue','constValueOld','cwStreak','cwRating','cwTutorial',
     'itemPurpose','itemTab','itemFrom','itemFromOld','relicItem','staminaSale','textJoin','textJoinItem','textSprite','itemUse','giftPack','compose','composeTag','book','bookSeries','bookWorld',
     'monsterDrop','planeEvent','cocoon','mappingInfo','farmElement','ornament','farmOpen','farmTab','farmGuide','farmGroup','mazePlane','world',
-    'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','pathAvatar','mission',...Object.values(UNIVERSE_TABLES)]);
+    'scoringGroup','scoringRule','stageEvent','eventConst','achievement','oldRotationTables','avatarAtlas','avatarCamp','factionChange','story','storyName','storyUnlock','storyUnlockText','pathAtlas','mission',...Object.values(UNIVERSE_TABLES)]);
   /* Trailblaze Levels carry what they give, as the browser has neither the rewards nor all items */
   if(state.tables.playerLevel)state.tables.playerLevel=items.playerLevels();
   const counts={},rowAt=new Map();

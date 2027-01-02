@@ -15,13 +15,13 @@ import {roleVersion} from './cw.js';
 import {hasBook, bookKey} from '../core/books.js';
 import {hasUniverse, pageKey} from '../core/universe.js';
 const T=s=>s.split(' ').map(k=>'table:'+k);
-const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink seriesSkill extraEffect servant beData');
+const CHARACTER=T('avatar baseType avatarSkill skillTree'),LINKS=T('skillLink servantSkillLink pathAvatar seriesSkill extraEffect servant beData');
 const BY_GROUP={
   Characters:{overview:[...CHARACTER,...T('avatarComefrom avatarPromo servant beData'),'materials','profiles'],abilities:[...CHARACTER,...T('globalBuff mazeBuff mazeDefault avatarExRank avatarRank commonSkill servant servantSkill elationSkill')],text:[...CHARACTER,...LINKS,...T('servantSkill globalBuff mazeBuff mazeDefault avatarRank avatarExRank elationSkill')]},
   Monsters:{overview:[...T('monster monsterTemplate monsterSkill monsterCamp eliteGroup hardLevel'),'scans','drops'],abilities:T('monster monsterTemplate monsterSkill'),text:T('monster monsterTemplate monsterSkill guide guidePhase guideSkill guideSkillText guideTag guideDifficulty guideText extraEffect')},
   'Battle Events':{overview:[...T('beConfig beData'),'creators','autoplay'],abilities:T('beConfig beData beSkill elationSkill'),text:T('beConfig beData beSkill extraEffect elationSkill')},
-  Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink seriesSkill extraEffect avatarRank skillTree')},
-  'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink')},
+  Servants:{overview:T('servant avatar'),abilities:T('servant servantSkill avatar avatarSkill avatarRank avatarExRank skillTree'),text:T('servant servantSkill avatar skillLink servantSkillLink pathAvatar seriesSkill extraEffect avatarRank skillTree')},
+  'Light Cones':{overview:T('equip equipPromo equipSkill baseType'),abilities:T('equip equipSkill'),text:T('equip equipSkill extraEffect seriesSkill skillLink servantSkillLink pathAvatar')},
   Relics:{overview:T('relicSet relicPiece relicSkill'),abilities:T('relicSkill'),text:T('relicSkill extraEffect')},
   /* by page (core/mechanics.js) */
   Mechanics:{'voracity-corrosion':T('invasion invasionParam invasionBuff invasionSupport stageBuff'),'break-level-multiplier':T('breakDamage'),'elation-level-multiplier':T('elationDamage'),'trailblaze-level':T('playerLevel'),autoplay:['autoplay'],'battle-rules':['rules',...T('avatarProperty cwProperty')],'names-for-the-code':['codenames'],constants:['constants'],scoring:['scoring',...T('chGroup chMaze chGroupExtra chMazeExtra chTierce peakGroup peakLevel peakBoss')]},
@@ -32,7 +32,7 @@ const BY_GROUP={
     offfield:T('cwRole cwBackRank cwBackExRank cwBackCone cwRankSkill cwRoleStar cwProperty avatarProperty extraEffect beSkill cwItem'),
     abilities:[...T('cwRoleStar beConfig beData beSkill cwConst avatar avatarSkill'),'cwskills'],text:[...T('cwRoleStar beConfig beData beSkill extraEffect avatar avatarSkill cwProperty avatarProperty cwItem'),'cwskills']},
   'Currency Wars servants':{overview:[...T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar beConfig beData beSkill avatar avatarSkill servantSkill'),'cwskills'],
-    abilities:[...T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar cwConst beConfig beData beSkill avatar avatarSkill servantSkill'),'cwskills'],text:T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar beConfig beData beSkill servantSkill servantSkillLink skillLink extraEffect cwProperty avatarProperty cwItem')},
+    abilities:[...T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar cwConst beConfig beData beSkill avatar avatarSkill servantSkill'),'cwskills'],text:T('servant cwServantStar cwServantSkill cwBackServant cwRoleStar beConfig beData beSkill servantSkill servantSkillLink skillLink pathAvatar extraEffect cwProperty avatarProperty cwItem')},
   'Currency Wars Plot Armor':{overview:T('cwPlot cwPlotTag cwPlotRemark cwPlotRecom cwRole cwTrait cwItem activityAvatar'),abilities:T('cwPlot cwPlotBuff')},
   'Currency Wars Bonds':{overview:T('cwTrait cwTraitShow cwTraitLayer cwTraitBuff cwTraitBuffPlus cwTraitRemark cwSubTrait cwRole cwPlot cwProperty avatarProperty cwItem beConfig beData'),abilities:T('cwTrait cwSubTrait')},
   'Currency Wars Investment Strategies':{overview:T('cwAugment cwAugmentRemark cwTrait cwItem cwProperty avatarProperty'),abilities:T('cwAugment')},

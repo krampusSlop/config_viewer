@@ -146,19 +146,22 @@ function shortBlock(row,f,params,key,title,first){
 /* a Currency Wars entry opens in its own section; an enemy as it was in a past version (core/endgame.js view) is its entry */
 function openEntity(e,ctx){if(isCw(e))return e.cwv?openCwView(e):openCw(e);if(isUni(e))return openUni(e);Object.assign(S,{sel:e.group==='Monsters'?S.ents[e.no]:e,tab:tabFor(e,S.tab),def:null,wantDef:null,notFound:null,skillLevel:null,stageCtx:ctx||null,wantStage:null,mode:'viewer'});render();afterRender(()=>{$('main').scrollTop=0})}
 /* AvatarSkillLink lists the characters tied to a skill; every version of a listed character is included */
+/* the characters a skill is linked to (AvatarSkillLink, AvatarServantSkillLink). An ID that is the BaseAvatarID of several versions (MultiplePathAvatarConfig) stands for the character
+   on every Path: 8001 at Companion Protocol: Verdict, 1001 at Decimation. Any other stands for its version alone: 8007 at Ode to Genesis, which is for the Trailblazer (Remembrance)
+   only, as its text and Demiurge's ability have it (user, 2027-01-02). Without that table the first version's ID counts as the base */
 function linkedBlock(skillId){
   const ids=rows('skillLink').filter(r=>r.SkillID===skillId).flatMap(r=>r.LinkToAvatarIDList||[]).concat(rows('servantSkillLink').filter(r=>r.SkillID===skillId).map(r=>r.LinkToAvatarID));
   if(!ids.length)return null;
-  const chars=S.ents.filter(e=>e.group==='Characters').sort((a,b)=>a.id-b.id),found=new Map();
+  const chars=S.ents.filter(e=>e.group==='Characters').sort((a,b)=>a.id-b.id),bases=new Set(rows('pathAvatar').map(r=>r.BaseAvatarID)),found=new Map();
   const button=(e,label)=>h('button',{class:'link',title:'ID '+e.id,onclick:()=>openEntity(e)},label);
   for(const id of ids){
     const me=chars.find(e=>e.id===id);
     if(!me){found.set(id,'Avatar '+id+' (not in the data)');continue}
-    const key=variantKey(me);if(found.has(key))continue;
+    const key=variantKey(me),all=chars.filter(e=>variantKey(e)===key);
     /* one entry per Path, so the two Trailblazers of a Path appear once */
-    const versions=uniqueBy(chars.filter(e=>variantKey(e)===key).reverse(),e=>e.row.AvatarBaseType).reverse();
-    const name=key==='Avatar_Player'?'Trailblazer':me.name;
-    found.set(key,versions.length>1?[name+' (',versions.map((e,i)=>[i?', ':'',button(e,pathText(e.row.AvatarBaseType))]),')']:button(me,name));
+    const versions=(bases.size?bases.has(id):all[0]===me)?uniqueBy(all.reverse(),e=>e.row.AvatarBaseType).reverse():[me];
+    if(versions.length===1){found.set(me.label,button(me,me.label));continue}
+    found.set(key,[(key==='Avatar_Player'?'Trailblazer':gameName(me.row.AvatarName)||me.name)+' (',versions.map((e,i)=>[i?', ':'',button(e,pathText(e.row.AvatarBaseType))]),')']);
   }
   return h('div',null,h('div',{class:'cap'},'Linked characters'),h('div',null,[...found.values()].map((x,i)=>h('span',null,i?'; ':'',x))));
 }
